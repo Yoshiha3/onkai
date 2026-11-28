@@ -1,3 +1,4 @@
+import { resolveDrumLanes } from '@core/drumKits'
 import {
   canRedo,
   canUndo,
@@ -159,13 +160,16 @@ export function createProjectSlice(
     },
 
     moveSelectedNotes: (deltaTick, deltaPitch) => {
-      const { project, selectedTrackId, selectedNoteIds } = get()
+      const { project, selectedTrackId, selectedNoteIds, mergedSounds } = get()
       if (selectedNoteIds.length === 0 || (deltaTick === 0 && deltaPitch === 0)) return null
       const track = project.tracks.find((t) => t.id === selectedTrackId)
       if (!track) return null
       const spec = getTrackTypeSpec(track.type)
       const minPitch = spec.minPitch
-      const maxPitch = spec.maxPitch
+      const maxPitch = spec.usesDrumLanes
+        ? resolveDrumLanes(mergedSounds.instruments.find((i) => i.id === track.instrumentId))
+            .length - 1
+        : spec.maxPitch
       const maxTicks = project.bars * TICKS_PER_BAR
       const idSet = new Set(selectedNoteIds)
 
@@ -210,7 +214,7 @@ export function createProjectSlice(
     },
 
     pasteNotes: (targetTick) => {
-      const { project, selectedTrackId, clipboardNotes, clipboardTrackType } = get()
+      const { project, selectedTrackId, clipboardNotes, clipboardTrackType, mergedSounds } = get()
       if (clipboardNotes.length === 0) return null
       const targetTrack = project.tracks.find((t) => t.id === selectedTrackId)
       if (!targetTrack) return null
@@ -222,12 +226,16 @@ export function createProjectSlice(
         return null
       }
       const targetSpec = getTrackTypeSpec(targetTrack.type)
+      const maxPitch = targetSpec.usesDrumLanes
+        ? resolveDrumLanes(mergedSounds.instruments.find((i) => i.id === targetTrack.instrumentId))
+            .length - 1
+        : targetSpec.maxPitch
       const maxTicks = project.bars * TICKS_PER_BAR
       const pasted = cloneNotesForPaste(clipboardNotes, targetTick, maxTicks, () =>
         createId('note')
       ).map((note) => ({
         ...note,
-        pitch: clamp(note.pitch, targetSpec.minPitch, targetSpec.maxPitch)
+        pitch: clamp(note.pitch, targetSpec.minPitch, maxPitch)
       }))
       const rawEndTick = getNotesEndTick(pasted)
       if (pasted.length === 0 || rawEndTick === null) return null

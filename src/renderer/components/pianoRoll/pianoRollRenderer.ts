@@ -41,6 +41,7 @@ export interface PianoRollRenderParams {
   isPlaying: boolean
   marquee: MarqueeRect | null
   theme: ThemeTokens
+  drumLanes?: readonly { readonly pitch: number; readonly label: string }[]
 }
 
 /**
@@ -64,7 +65,8 @@ export function renderPianoRollFrame(params: PianoRollRenderParams): void {
     playheadTick,
     isPlaying,
     marquee,
-    theme
+    theme,
+    drumLanes
   } = params
 
   const trackColor = theme.trackPalette[track.colorIndex % 6] ?? '#3b6ea5'
@@ -216,7 +218,8 @@ export function renderPianoRollFrame(params: PianoRollRenderParams): void {
   for (let pitch = visible.maxPitch; pitch >= visible.minPitch; pitch--) {
     const viewY = pitchToContentY(pitch, metrics) - scrollTop
     if (metrics.isDrum) {
-      const lane = DRUM_LANES.find((l) => l.pitch === pitch)
+      const lanes = drumLanes ?? DRUM_LANES
+      const lane = lanes.find((l) => l.pitch === pitch)
       ctx.fillStyle = theme.textPrimary
       ctx.font = '11px -apple-system, BlinkMacSystemFont, sans-serif'
       ctx.fillText(lane?.label ?? `Drum ${pitch}`, 10, viewY + metrics.rowHeight / 2)

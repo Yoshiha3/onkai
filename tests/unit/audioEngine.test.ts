@@ -203,7 +203,7 @@ describe('SynthVoice & DrumVoice', () => {
     expect(ctx._filters[0].frequency.setValueAtTime).toHaveBeenCalledWith(1800, 2.0)
   })
 
-  it('triggers all drum lanes (including electronic cymbal) plus fallback and caches noise buffer per AudioContext', () => {
+  it('triggers all default drum lanes, caches noise buffer, supports custom drum params, and ignores out-of-range pitches', () => {
     const ctx = createFakeAudioContext()
     const drum = new DrumVoice()
 
@@ -223,10 +223,10 @@ describe('SynthVoice & DrumVoice', () => {
     expect(ctx.createBuffer.mock.calls[0][1]).toBeGreaterThanOrEqual(
       Math.floor(ctx.sampleRate * 2.0)
     )
-    expect(ctx._oscillators.length).toBeGreaterThanOrEqual(12)
-    expect(ctx._bufferSources.length).toBeGreaterThanOrEqual(8)
+    expect(ctx._oscillators.length).toBeGreaterThanOrEqual(11)
+    expect(ctx._bufferSources.length).toBeGreaterThanOrEqual(7)
 
-    // Verify dedicated electronic crash cymbal synthesis (splash burst + wash + subtle metallic shimmer)
+    // Verify cymbal synthesis (filtered noise + metallic square oscillators)
     const cymbalCtx = createFakeAudioContext()
     const cymbalLane = DRUM_LANES.find((l) => l.id === 'cymbal')!
     expect(cymbalLane).toBeDefined()
@@ -239,8 +239,39 @@ describe('SynthVoice & DrumVoice', () => {
       velocity: 0.85
     })
     expect(cymbalCtx._oscillators.filter((o) => o.type === 'square')).toHaveLength(6)
-    expect(cymbalCtx._bufferSources).toHaveLength(2)
-    expect(cymbalCtx._filters.length).toBeGreaterThanOrEqual(6)
+    expect(cymbalCtx._bufferSources).toHaveLength(1)
+    expect(cymbalCtx._filters.length).toBeGreaterThanOrEqual(2)
+
+    // Verify custom data-driven drum kit with a custom lane (pitch 9 when inherited)
+    const customCtx = createFakeAudioContext()
+    const customKit: InstrumentDef = {
+      id: 'sample:kit',
+      name: 'Custom Kit',
+      type: 'drum',
+      inheritDefaultDrumLanes: true,
+      drum: {
+        gainScale: 0.9,
+        lanes: [
+          {
+            id: 'cowbell',
+            label: 'Cowbell',
+            tone: { waveform: 'square', startFreq: 560, decay: 0.12 }
+          }
+        ]
+      }
+    }
+    drum.trigger({
+      context: customCtx as unknown as BaseAudioContext,
+      destination: customCtx.destination,
+      pitch: 9,
+      startTime: 1.0,
+      durationSeconds: 0.1,
+      velocity: 0.8,
+      instrument: customKit
+    })
+    expect(customCtx._oscillators).toHaveLength(1)
+    expect(customCtx._oscillators[0].type).toBe('square')
+    expect(customCtx._oscillators[0].frequency.setValueAtTime).toHaveBeenCalledWith(560, 1.0)
   })
 })
 

@@ -1,6 +1,6 @@
 import { getAudibleTrackIds } from '@core/musicMath'
 import { getTrackTypeSpec } from '@core/trackTypes'
-import { PPQN, TICKS_PER_BAR, type VisualizerPreset } from '@core/types'
+import { DRUM_LANES, PPQN, TICKS_PER_BAR, type VisualizerPreset } from '@core/types'
 import { drawRoundedRect, pitchToVisualYRatio } from './canvasUtils'
 import type { VisualizerFrameState, VisualizerRenderer } from './types'
 
@@ -69,6 +69,9 @@ export class MinimalFlowRenderer implements VisualizerRenderer {
       if (!audibleIds.has(track.id)) continue
       const color = trackColors[track.colorIndex % trackColors.length] ?? preset.waveColor
       const isDrum = getTrackTypeSpec(track.type).usesDrumLanes
+      const drumLaneCount = isDrum
+        ? Math.max(DRUM_LANES.length, ...track.notes.map((n) => n.pitch + 1))
+        : undefined
 
       for (const offset of loopOffsets) {
         for (const note of track.notes) {
@@ -78,7 +81,7 @@ export class MinimalFlowRenderer implements VisualizerRenderer {
 
           const x = playheadX + (nStart - currentTick) * pxPerTick
           const w = Math.max(8, note.durationTick * pxPerTick)
-          const yRatio = pitchToVisualYRatio(note.pitch, isDrum)
+          const yRatio = pitchToVisualYRatio(note.pitch, isDrum, drumLaneCount)
           const y = padTop + yRatio * usableHeight
           const h = isDrum ? 8 : 12
           const isActive = nStart <= currentTick && nEnd >= currentTick

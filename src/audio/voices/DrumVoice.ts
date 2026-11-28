@@ -1,20 +1,8 @@
-import { DRUM_LANES, type DrumLaneId } from '@core/types'
+import { resolveDrumLanes } from '@core/drumKits'
+import type { DrumMetallicParams, DrumNoiseParams, DrumToneParams } from '@core/types'
 import type { AudioVoice, VoiceTriggerParams } from '../types'
 
-type DrumLaneHandler = (
-  context: BaseAudioContext,
-  destination: AudioNode,
-  time: number,
-  gainLevel: number
-) => void
-
 const NOISE_BUFFER_DURATION_SEC = 2.4
-// Classic 808-style inharmonic metallic frequencies in true crash cymbal register
-const CYMBAL_METALLIC_FREQS = [205.3, 304.4, 369.6, 522.7, 540.0, 800.0] as const
-
-const DRUM_LANE_BY_PITCH = new Map<number, DrumLaneId>(
-  DRUM_LANES.map((lane) => [lane.pitch, lane.id])
-)
 
 function createNoiseBuffer(context: BaseAudioContext, durationSeconds: number): AudioBuffer {
   const length = Math.max(1, Math.floor(context.sampleRate * durationSeconds))
@@ -39,261 +27,125 @@ export class DrumVoice implements AudioVoice {
     return cached
   }
 
-  private readonly laneHandlers: Record<DrumLaneId, DrumLaneHandler> = {
-    kick: (ctx, dest, time, gain) => this.triggerKick(ctx, dest, time, gain),
-    snare: (ctx, dest, time, gain) => this.triggerSnare(ctx, dest, time, gain),
-    'hihat-closed': (ctx, dest, time, gain) =>
-      this.triggerHiHat(ctx, dest, time, gain * 0.65, 0.06),
-    'hihat-open': (ctx, dest, time, gain) => this.triggerHiHat(ctx, dest, time, gain * 0.65, 0.28),
-    clap: (ctx, dest, time, gain) => this.triggerClap(ctx, dest, time, gain * 0.75),
-    rim: (ctx, dest, time, gain) => this.triggerRim(ctx, dest, time, gain * 0.7),
-    'tom-low': (ctx, dest, time, gain) => this.triggerTom(ctx, dest, time, gain * 0.85, 115, 58),
-    'tom-high': (ctx, dest, time, gain) => this.triggerTom(ctx, dest, time, gain * 0.85, 185, 95),
-    cymbal: (ctx, dest, time, gain) => this.triggerCymbal(ctx, dest, time, gain * 0.95)
-  }
-
   trigger(params: VoiceTriggerParams): void {
-    const { context, destination, pitch, startTime, velocity } = params
-    const gain = Math.max(0.05, Math.min(1, velocity)) * 0.6
-    const laneId = DRUM_LANE_BY_PITCH.get(pitch)
-    if (laneId) {
-      this.laneHandlers[laneId](context, destination, startTime, gain)
-    } else {
-      this.triggerKick(context, destination, startTime, gain * 0.6)
+    const { context, destination, pitch, startTime, velocity, instrument } = params
+    const lanes = resolveDrumLanes(instrument)
+    const lane = lanes[pitch]
+    if (!lane) return
+
+    const kitScale = instrument?.drum?.gainScale ?? 1.0
+    const laneScale = lane.gainScale ?? 1.0
+    const baseGain = Math.max(0.05, Math.min(1, velocity)) * 0.6 * kitScale * laneScale
+
+    if (lane.tone) {
+      this.triggerTone(context, destination, startTime, baseGain, lane.tone)
+    }
+    if (lane.noise) {
+      this.triggerNoise(context, destination, startTime, baseGain, lane.noise)
+    }
+    if (lane.metallic) {
+      this.triggerMetallic(context, destination, startTime, baseGain, lane.metallic)
     }
   }
 
-  private triggerKick(
+  private triggerTone(
     context: BaseAudioContext,
     destination: AudioNode,
     time: number,
-    gainLevel: number
+    baseGain: number,
+    cfg: DrumToneParams
   ): void {
     const osc = context.createOscillator()
     const env = context.createGain()
-    osc.type = 'sine'
-    osc.frequency.setValueAtTime(145, time)
-    osc.frequency.exponentialRampToValueAtTime(42, time + 0.11)
+    const decay = Math.max(0.015, cfg.decay)
+    const startFreq = Math.max(20, cfg.startFreq)
+    const gainLevel = Math.max(0.001, baseGain * (cfg.gain ?? 1.0))
+
+    osc.type = cfg.waveform
+    osc.frequency.setValueAtTime(startFreq, time)
+    if (typeof cfg.endFreq === 'number' && cfg.endFreq > 0 && cfg.endFreq !== startFreq) {
+      const pitchDecay = Math.max(0.005, cfg.pitchDecay ?? decay * 0.5)
+      osc.frequency.exponentialRampToValueAtTime(Math.max(20, cfg.endFreq), time + pitchDecay)
+    }
 
     env.gain.setValueAtTime(gainLevel, time)
-    env.gain.exponentialRampToValueAtTime(0.001, time + 0.24)
+    env.gain.exponentialRampToValueAtTime(0.001, time + decay)
 
     osc.connect(env)
     env.connect(destination)
     osc.start(time)
-    osc.stop(time + 0.26)
+    osc.stop(time + decay + 0.02)
   }
 
-  private triggerSnare(
+  private triggerNoise(
     context: BaseAudioContext,
     destination: AudioNode,
     time: number,
-    gainLevel: number
+    baseGain: number,
+    cfg: DrumNoiseParams
   ): void {
-    // Noise component
-    const noise = context.createBufferSource()
-    noise.buffer = this.getNoiseBuffer(context)
-    const hp = context.createBiquadFilter()
-    hp.type = 'highpass'
-    hp.frequency.setValueAtTime(1100, time)
-    const noiseEnv = context.createGain()
-    noiseEnv.gain.setValueAtTime(gainLevel * 0.75, time)
-    noiseEnv.gain.exponentialRampToValueAtTime(0.001, time + 0.16)
+    const offsets = cfg.burstOffsets && cfg.burstOffsets.length > 0 ? cfg.burstOffsets : [0]
+    const decay = Math.max(0.015, cfg.decay)
+    const startFreq = Math.max(40, cfg.filterFreq)
+    const gainLevel = Math.max(0.001, baseGain * (cfg.gain ?? 0.6))
 
-    noise.connect(hp)
-    hp.connect(noiseEnv)
-    noiseEnv.connect(destination)
-    noise.start(time)
-    noise.stop(time + 0.18)
-
-    // Body tone
-    const osc = context.createOscillator()
-    const oscEnv = context.createGain()
-    osc.type = 'triangle'
-    osc.frequency.setValueAtTime(210, time)
-    osc.frequency.exponentialRampToValueAtTime(110, time + 0.08)
-    oscEnv.gain.setValueAtTime(gainLevel * 0.55, time)
-    oscEnv.gain.exponentialRampToValueAtTime(0.001, time + 0.11)
-
-    osc.connect(oscEnv)
-    oscEnv.connect(destination)
-    osc.start(time)
-    osc.stop(time + 0.12)
-  }
-
-  private triggerHiHat(
-    context: BaseAudioContext,
-    destination: AudioNode,
-    time: number,
-    gainLevel: number,
-    decay: number
-  ): void {
-    const noise = context.createBufferSource()
-    noise.buffer = this.getNoiseBuffer(context)
-    const hp = context.createBiquadFilter()
-    hp.type = 'highpass'
-    hp.frequency.setValueAtTime(6500, time)
-    const env = context.createGain()
-    env.gain.setValueAtTime(gainLevel * 0.5, time)
-    env.gain.exponentialRampToValueAtTime(0.001, time + decay)
-
-    noise.connect(hp)
-    hp.connect(env)
-    env.connect(destination)
-    noise.start(time)
-    noise.stop(time + decay + 0.02)
-  }
-
-  private triggerClap(
-    context: BaseAudioContext,
-    destination: AudioNode,
-    time: number,
-    gainLevel: number
-  ): void {
-    const offsets = [0, 0.012, 0.024]
     for (const offset of offsets) {
+      const t = time + Math.max(0, offset)
       const noise = context.createBufferSource()
       noise.buffer = this.getNoiseBuffer(context)
-      const bp = context.createBiquadFilter()
-      bp.type = 'bandpass'
-      bp.frequency.setValueAtTime(1600, time + offset)
-      bp.Q.setValueAtTime(1.2, time + offset)
+
+      const filter = context.createBiquadFilter()
+      filter.type = cfg.filterType
+      filter.frequency.setValueAtTime(startFreq, t)
+      if (typeof cfg.filterEndFreq === 'number' && cfg.filterEndFreq > 0) {
+        filter.frequency.exponentialRampToValueAtTime(Math.max(40, cfg.filterEndFreq), t + decay)
+      }
+      if (typeof cfg.filterQ === 'number' && cfg.filterQ > 0) {
+        filter.Q.setValueAtTime(cfg.filterQ, t)
+      }
 
       const env = context.createGain()
-      env.gain.setValueAtTime(gainLevel * 0.6, time + offset)
-      env.gain.exponentialRampToValueAtTime(0.001, time + offset + 0.11)
+      env.gain.setValueAtTime(gainLevel, t)
+      env.gain.exponentialRampToValueAtTime(0.0008, t + decay)
 
-      noise.connect(bp)
-      bp.connect(env)
+      noise.connect(filter)
+      filter.connect(env)
       env.connect(destination)
-      noise.start(time + offset)
-      noise.stop(time + offset + 0.13)
+      noise.start(t)
+      noise.stop(t + decay + 0.02)
     }
   }
 
-  private triggerRim(
+  private triggerMetallic(
     context: BaseAudioContext,
     destination: AudioNode,
     time: number,
-    gainLevel: number
+    baseGain: number,
+    cfg: DrumMetallicParams
   ): void {
-    const osc = context.createOscillator()
+    if (cfg.freqs.length === 0) return
+    const decay = Math.max(0.02, cfg.decay)
+    const gainLevel = Math.max(0.001, baseGain * (cfg.gain ?? 0.1))
+
+    const hp = context.createBiquadFilter()
+    hp.type = 'highpass'
+    hp.frequency.setValueAtTime(Math.max(40, cfg.filterFreq ?? 3200), time)
+
     const env = context.createGain()
-    osc.type = 'triangle'
-    osc.frequency.setValueAtTime(840, time)
-    osc.frequency.exponentialRampToValueAtTime(420, time + 0.025)
-    env.gain.setValueAtTime(gainLevel * 0.6, time)
-    env.gain.exponentialRampToValueAtTime(0.001, time + 0.04)
+    env.gain.setValueAtTime(0.0001, time)
+    env.gain.linearRampToValueAtTime(gainLevel, time + 0.005)
+    env.gain.exponentialRampToValueAtTime(0.0006, time + decay)
 
-    osc.connect(env)
+    hp.connect(env)
     env.connect(destination)
-    osc.start(time)
-    osc.stop(time + 0.05)
-  }
 
-  private triggerTom(
-    context: BaseAudioContext,
-    destination: AudioNode,
-    time: number,
-    gainLevel: number,
-    startFreq: number,
-    endFreq: number
-  ): void {
-    const osc = context.createOscillator()
-    const env = context.createGain()
-    osc.type = 'sine'
-    osc.frequency.setValueAtTime(startFreq, time)
-    osc.frequency.exponentialRampToValueAtTime(endFreq, time + 0.16)
-    env.gain.setValueAtTime(gainLevel * 0.75, time)
-    env.gain.exponentialRampToValueAtTime(0.001, time + 0.22)
-
-    osc.connect(env)
-    env.connect(destination)
-    osc.start(time)
-    osc.stop(time + 0.24)
-  }
-
-  private triggerCymbal(
-    context: BaseAudioContext,
-    destination: AudioNode,
-    time: number,
-    gainLevel: number
-  ): void {
-    // 1. Clean broadband splash burst for a natural, uncolored crash attack
-    const burstNoise = context.createBufferSource()
-    burstNoise.buffer = this.getNoiseBuffer(context)
-
-    const burstHp = context.createBiquadFilter()
-    burstHp.type = 'highpass'
-    burstHp.frequency.setValueAtTime(1200, time)
-
-    const burstLp = context.createBiquadFilter()
-    burstLp.type = 'lowpass'
-    burstLp.frequency.setValueAtTime(10500, time)
-
-    const burstEnv = context.createGain()
-    burstEnv.gain.setValueAtTime(gainLevel * 0.56, time)
-    burstEnv.gain.exponentialRampToValueAtTime(gainLevel * 0.12, time + 0.065)
-    burstEnv.gain.exponentialRampToValueAtTime(0.0008, time + 0.2)
-
-    burstNoise.connect(burstHp)
-    burstHp.connect(burstLp)
-    burstLp.connect(burstEnv)
-    burstEnv.connect(destination)
-    burstNoise.start(time)
-    burstNoise.stop(time + 0.22)
-
-    // 2. Open, uncolored crash wash with natural high-frequency decay sweep
-    const washNoise = context.createBufferSource()
-    washNoise.buffer = this.getNoiseBuffer(context)
-
-    const washHp = context.createBiquadFilter()
-    washHp.type = 'highpass'
-    washHp.frequency.setValueAtTime(1900, time)
-
-    const washLp = context.createBiquadFilter()
-    washLp.type = 'lowpass'
-    washLp.frequency.setValueAtTime(12000, time)
-    washLp.frequency.exponentialRampToValueAtTime(3800, time + 1.9)
-
-    const washEnv = context.createGain()
-    washEnv.gain.setValueAtTime(0.0001, time)
-    washEnv.gain.linearRampToValueAtTime(gainLevel * 0.44, time + 0.004)
-    washEnv.gain.exponentialRampToValueAtTime(gainLevel * 0.22, time + 0.24)
-    washEnv.gain.exponentialRampToValueAtTime(0.0006, time + 1.95)
-
-    washNoise.connect(washHp)
-    washHp.connect(washLp)
-    washLp.connect(washEnv)
-    washEnv.connect(destination)
-    washNoise.start(time)
-    washNoise.stop(time + 2.02)
-
-    // 3. Subtle metallic shimmer underneath so it reads as cymbal rather than plain noise
-    const metalHp = context.createBiquadFilter()
-    metalHp.type = 'highpass'
-    metalHp.frequency.setValueAtTime(3200, time)
-
-    const metalLp = context.createBiquadFilter()
-    metalLp.type = 'lowpass'
-    metalLp.frequency.setValueAtTime(9500, time)
-
-    const metalEnv = context.createGain()
-    metalEnv.gain.setValueAtTime(0.0001, time)
-    metalEnv.gain.linearRampToValueAtTime(gainLevel * 0.08, time + 0.005)
-    metalEnv.gain.exponentialRampToValueAtTime(0.0006, time + 1.65)
-
-    metalHp.connect(metalLp)
-    metalLp.connect(metalEnv)
-    metalEnv.connect(destination)
-
-    for (const freq of CYMBAL_METALLIC_FREQS) {
+    for (const freq of cfg.freqs) {
       const osc = context.createOscillator()
       osc.type = 'square'
-      osc.frequency.setValueAtTime(freq, time)
-      osc.connect(metalHp)
+      osc.frequency.setValueAtTime(Math.max(20, freq), time)
+      osc.connect(hp)
       osc.start(time)
-      osc.stop(time + 1.72)
+      osc.stop(time + decay + 0.05)
     }
   }
 }

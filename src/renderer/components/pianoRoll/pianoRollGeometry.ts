@@ -118,11 +118,15 @@ export interface NoteHitResult {
 export function createPianoRollMetrics(
   isDrum: boolean,
   bars: number,
-  pxPerBeat: number
+  pxPerBeat: number,
+  drumLaneCount?: number
 ): PianoRollMetrics {
   const spec = isDrum ? TRACK_TYPE_SPECS.drum : TRACK_TYPE_SPECS.synth
   const minPitch = spec.minPitch
-  const maxPitch = spec.maxPitch
+  const maxPitch =
+    isDrum && typeof drumLaneCount === 'number' && drumLaneCount > 0
+      ? drumLaneCount - 1
+      : spec.maxPitch
   const rowCount = maxPitch - minPitch + 1
   const rowHeight = isDrum ? DRUM_ROW_HEIGHT : SYNTH_ROW_HEIGHT
   const pxPerTick = pxPerBeat / PPQN

@@ -90,11 +90,58 @@ export interface SynthParams {
   gainScale?: number
 }
 
+export type DrumNoiseFilterType = 'highpass' | 'bandpass' | 'lowpass'
+
+export interface DrumToneParams {
+  waveform: SynthWaveform
+  startFreq: number
+  endFreq?: number
+  pitchDecay?: number
+  decay: number
+  gain?: number
+}
+
+export interface DrumNoiseParams {
+  filterType: DrumNoiseFilterType
+  filterFreq: number
+  filterEndFreq?: number
+  filterQ?: number
+  decay: number
+  gain?: number
+  burstOffsets?: readonly number[]
+}
+
+export interface DrumMetallicParams {
+  freqs: readonly number[]
+  filterFreq?: number
+  decay: number
+  gain?: number
+}
+
+export interface DrumLaneDef {
+  id: string
+  label?: string
+  gainScale?: number
+  tone?: DrumToneParams
+  noise?: DrumNoiseParams
+  metallic?: DrumMetallicParams
+}
+
+export interface DrumKitParams {
+  gainScale?: number
+  lanes?: readonly DrumLaneDef[]
+}
+
 export interface InstrumentDef {
   id: string
   name: string
   type: TrackType
   synth?: SynthParams
+  drum?: DrumKitParams
+  /** Populated by pack merging to identify the source pack */
+  packId?: string
+  packName?: string
+  inheritDefaultDrumLanes?: boolean
 }
 
 export interface VisualizerPreset {
@@ -116,6 +163,8 @@ export interface PackMetadata {
   version: string
   author: string
   description: string
+  /** Sound packs only: inherit default drum lanes for omitted lanes when true (default: false) */
+  inheritDefaultDrumLanes?: boolean
 }
 
 export interface BasePack {

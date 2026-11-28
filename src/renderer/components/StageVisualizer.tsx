@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { resolveDrumLanes } from '@core/drumKits'
 import { getTrackTypeSpec } from '@core/trackTypes'
 import { pitchToVisualYRatio } from '@visualizers/canvasUtils'
 import { createDefaultVisualizerRegistry } from '@visualizers/VisualizerRegistry'
@@ -17,6 +18,7 @@ export function StageVisualizer() {
   const setViewMode = useProjectStore((s) => s.setViewMode)
   const preset = useProjectStore((s) => s.mergedTheme.visualizer)
   const activeThemePackIds = useProjectStore((s) => s.mergedTheme.activeThemePackIds)
+  const instruments = useProjectStore((s) => s.mergedSounds.instruments)
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const ripplesRef = useRef<ActiveRipple[]>([])
@@ -37,10 +39,12 @@ export function StageVisualizer() {
     const unsubscribe = audioEngine.onNoteTrigger((evt) => {
       const colors = paletteRef.current
       const track = project.tracks.find((t) => t.id === evt.trackId)
-      const yRatio = pitchToVisualYRatio(
-        evt.note.pitch,
-        track ? getTrackTypeSpec(track.type).usesDrumLanes : false
-      )
+      const isDrum = track ? getTrackTypeSpec(track.type).usesDrumLanes : false
+      const drumLaneCount =
+        isDrum && track
+          ? resolveDrumLanes(instruments.find((i) => i.id === track.instrumentId)).length
+          : undefined
+      const yRatio = pitchToVisualYRatio(evt.note.pitch, isDrum, drumLaneCount)
 
       ripplesRef.current.push({
         xRatio: 0.28,
@@ -54,7 +58,7 @@ export function StageVisualizer() {
       }
     })
     return unsubscribe
-  }, [project.tracks])
+  }, [project.tracks, instruments])
 
   useEffect(() => {
     let rafId = 0

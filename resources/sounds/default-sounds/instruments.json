@@ -85,6 +85,135 @@
   {
     "id": "basic-kit",
     "name": "Basic Rhythm Kit",
-    "type": "drum"
+    "type": "drum",
+    "drum": {
+      "gainScale": 1.0,
+      "lanes": [
+        {
+          "id": "kick",
+          "label": "Kick",
+          "gainScale": 1.0,
+          "tone": {
+            "waveform": "sine",
+            "startFreq": 145,
+            "endFreq": 42,
+            "pitchDecay": 0.11,
+            "decay": 0.24,
+            "gain": 1.0
+          }
+        },
+        {
+          "id": "snare",
+          "label": "Snare",
+          "gainScale": 1.0,
+          "tone": {
+            "waveform": "triangle",
+            "startFreq": 210,
+            "endFreq": 110,
+            "pitchDecay": 0.08,
+            "decay": 0.11,
+            "gain": 0.55
+          },
+          "noise": {
+            "filterType": "highpass",
+            "filterFreq": 1100,
+            "decay": 0.16,
+            "gain": 0.75
+          }
+        },
+        {
+          "id": "hihat-closed",
+          "label": "Closed HH",
+          "gainScale": 0.65,
+          "noise": {
+            "filterType": "highpass",
+            "filterFreq": 6500,
+            "decay": 0.06,
+            "gain": 0.5
+          }
+        },
+        {
+          "id": "hihat-open",
+          "label": "Open HH",
+          "gainScale": 0.65,
+          "noise": {
+            "filterType": "highpass",
+            "filterFreq": 6500,
+            "decay": 0.28,
+            "gain": 0.5
+          }
+        },
+        {
+          "id": "clap",
+          "label": "Clap",
+          "gainScale": 0.75,
+          "noise": {
+            "filterType": "bandpass",
+            "filterFreq": 1600,
+            "filterQ": 1.2,
+            "decay": 0.11,
+            "gain": 0.6,
+            "burstOffsets": [0, 0.012, 0.024]
+          }
+        },
+        {
+          "id": "rim",
+          "label": "Rim",
+          "gainScale": 0.7,
+          "tone": {
+            "waveform": "triangle",
+            "startFreq": 840,
+            "endFreq": 420,
+            "pitchDecay": 0.025,
+            "decay": 0.04,
+            "gain": 0.6
+          }
+        },
+        {
+          "id": "tom-low",
+          "label": "Low Tom",
+          "gainScale": 0.85,
+          "tone": {
+            "waveform": "sine",
+            "startFreq": 115,
+            "endFreq": 58,
+            "pitchDecay": 0.16,
+            "decay": 0.22,
+            "gain": 0.75
+          }
+        },
+        {
+          "id": "tom-high",
+          "label": "High Tom",
+          "gainScale": 0.85,
+          "tone": {
+            "waveform": "sine",
+            "startFreq": 185,
+            "endFreq": 95,
+            "pitchDecay": 0.16,
+            "decay": 0.22,
+            "gain": 0.75
+          }
+        },
+        {
+          "id": "cymbal",
+          "label": "Cymbal",
+          "gainScale": 0.95,
+          "noise": {
+            "filterType": "highpass",
+            "filterFreq": 2100,
+            "filterEndFreq": 4200,
+            "decay": 1.85,
+            "gain": 0.52
+          },
+          "metallic": {
+            "freqs": [205.3, 304.4, 369.6, 522.7, 540.0, 800.0],
+            "filterFreq": 3200,
+            "decay": 1.65,
+            "gain": 0.08
+          }
+        }
+      ]
+    }
   }
 ]

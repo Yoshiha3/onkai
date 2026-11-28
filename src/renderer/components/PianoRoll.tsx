@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { resolveDrumLanes } from '@core/drumKits'
 import { getTrackTypeSpec, TRACK_TYPE_SPECS } from '@core/trackTypes'
 import { formatNoteDrawKeyLabel } from '@core/types'
 import { audioEngine } from '../audioContext'
@@ -35,6 +36,7 @@ export function PianoRoll() {
   const noteDrawKey = useProjectStore((s) => s.settings.noteDrawKey)
   const lastNoteDurationTick = useProjectStore((s) => s.lastNoteDurationTick)
   const activeThemePackIds = useProjectStore((s) => s.mergedTheme.activeThemePackIds)
+  const instruments = useProjectStore((s) => s.mergedSounds.instruments)
   const undo = useProjectStore((s) => s.undo)
   const redo = useProjectStore((s) => s.redo)
   const canUndoFlag = useProjectStore((s) => s.history.past.length > 0)
@@ -50,10 +52,18 @@ export function PianoRoll() {
   const track = project.tracks.find((t) => t.id === selectedTrackId) ?? project.tracks[0]
   const trackSpec = track ? getTrackTypeSpec(track.type) : TRACK_TYPE_SPECS.synth
   const isDrum = trackSpec.usesDrumLanes
+  const trackInstrument = useMemo(
+    () => (track ? instruments.find((i) => i.id === track.instrumentId) : undefined),
+    [instruments, track]
+  )
+  const drumLanes = useMemo(
+    () => (isDrum ? resolveDrumLanes(trackInstrument) : undefined),
+    [isDrum, trackInstrument]
+  )
 
   const metrics = useMemo(
-    () => createPianoRollMetrics(Boolean(isDrum), project.bars, pxPerBeat),
-    [isDrum, project.bars, pxPerBeat]
+    () => createPianoRollMetrics(Boolean(isDrum), project.bars, pxPerBeat, drumLanes?.length),
+    [isDrum, project.bars, pxPerBeat, drumLanes?.length]
   )
 
   const interaction = usePianoRollInteraction({
@@ -209,7 +219,8 @@ export function PianoRoll() {
             playheadTick: audioEngine.getCurrentTick(),
             isPlaying: audioEngine.getIsPlaying(),
             marquee: session.marquee,
-            theme: themeRef.current
+            theme: themeRef.current,
+            drumLanes
           })
           ctx.restore()
         }
@@ -219,7 +230,16 @@ export function PianoRoll() {
 
     rafId = requestAnimationFrame(draw)
     return () => cancelAnimationFrame(rafId)
-  }, [project, track, selectedNoteIds, gridDivision, viewport, metrics, interaction.sessionRef])
+  }, [
+    project,
+    track,
+    selectedNoteIds,
+    gridDivision,
+    viewport,
+    metrics,
+    drumLanes,
+    interaction.sessionRef
+  ])
 
   const zoomByStep = (delta: number): void => {
     const newPxPerBeat = clampPxPerBeat(pxPerBeat + delta)
