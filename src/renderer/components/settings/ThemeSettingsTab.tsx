@@ -16,7 +16,7 @@ export function ThemeSettingsTab({ onRequestRestoreSamples }: SettingsTabProps) 
       packs={availableThemePacks}
       activePackIds={activeThemePackIds}
       pinnedBaseId={DEFAULT_THEME_PACK_ID}
-      hint="標準ベーステーマ（Minimal Light）は常に有効です。ダークテーマや追加テーマを上に重ねて配色・フォント・Stage Mode の見た目を変更できます（音源には影響しません）。"
+      hint="標準ベーステーマ（Minimal Light）は常に有効です。ダークテーマや追加テーマを上に重ねて配色・フォント・Stage Mode の見た目を変更できます。"
       folderButtonLabel="テーマフォルダを開く"
       testIdPrefix="theme"
       onChangeActiveIds={(ids) => void updateSettings({ activeThemePackIds: ids })}

@@ -79,7 +79,7 @@ export function SoundPacksSettingsTab({ onRequestRestoreSamples }: SettingsTabPr
     <div className={styles.body}>
       <p className={styles.hint} data-testid="sound-packs-scope-hint">
         {isProjectOpen
-          ? `この設定は現在の曲（「${projectTitle}」）にのみ適用されます。有効化した音源パックの音色をトラックの音色メニューから選択できます（標準ベースは常に有効・上書きなし）。`
+          ? `この設定は現在の曲「${projectTitle}」にのみ適用されます。有効化した音源パックの音色をトラックの音色メニューから選択できます。`
           : '音源パックは曲ごとに設定します。曲を開いた状態で設定画面を開くと、その曲で使うパックを有効化できます。'}
       </p>
 
