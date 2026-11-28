@@ -11,7 +11,7 @@ flowchart TD
     UI["UI Layer (src/renderer/components/)<br/>Home / Transport / TrackList / PianoRoll / Stage / Settings"]
     App["Application Layer (src/renderer/)<br/>actions.ts / audioContext.ts / useProjectStore / themeTokens"]
     Mod["Pluggable Modules<br/>codecs / persistence / audio / visualizers / packs / platform"]
-    Core["Domain Core (src/core/) — 外部依存ゼロ<br/>types / musicMath / history / demoProject"]
+    Core["Domain Core (src/core/) — 外部依存ゼロ<br/>types / trackTypes / drumKits / musicMath / history / demoProject"]
     OS["Electron Main & Preload<br/>ファイルI/O / プロジェクト管理 / パック読込 / 設定永続化"]
 
     UI --> App
@@ -26,17 +26,17 @@ flowchart TD
 
 ### ディレクトリと責務
 
-| ディレクトリ                 | 責務                                                                                                       | 主なファイル                                                                                                           |
-| :--------------------------- | :--------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------- |
-| `src/core/`                  | 音楽ドメイン型・トラック種別仕様・時間計算・編集ロジック・Undo/Redo（React / Electron / Web Audio 非依存） | `types.ts`, `trackTypes.ts`, `musicMath.ts`, `history.ts`, `demoProject.ts`                                            |
-| `src/codecs/`                | プロジェクトの保存・読込フォーマット抽象（差し替え可能）                                                   | `types.ts`, `CodecRegistry.ts`, `SimpleJsonV1Codec.ts`                                                                 |
-| `src/persistence/`           | 保存方式（自動保存 / 手動保存）の差し替え可能な戦略モジュール                                              | `types.ts`, `SaveStrategyRegistry.ts`, `DebouncedAutoSaveStrategy.ts`, `ManualSaveStrategy.ts`                         |
-| `src/packs/`                 | テーマパック／音源パックの独立優先順位マージ・表示順変換・CSS 動的適用                                     | `packMerger.ts`, `packOrder.ts`, `themeApplier.ts`                                                                     |
-| `src/audio/`                 | `BaseAudioContext` 共通設計の音源・レジストリ・単調増加スケジューラ・音声書き出し                          | `scheduler.ts`, `AudioEngine.ts`, `VoiceRegistry.ts`, `AudioExporterRegistry.ts`, `voices/`, `exporters/`              |
-| `src/visualizers/`           | Stage Mode 描画プラグイン（差し替え可能）                                                                  | `types.ts`, `VisualizerRegistry.ts`, `MinimalFlowRenderer.ts`, `canvasUtils.ts`                                        |
-| `src/platform/`              | OS/ファイルI/O 抽象インターフェース・共有型安全 IPC 契約（Electron / インメモリ実装）                      | `types.ts`, `ipcContract.ts`, `ElectronPlatformAdapter.ts`, `MemoryPlatformAdapter.ts`                                 |
-| `src/main/` & `src/preload/` | Electron Main プロセス・自動生成 IPC ブリッジ・機能別 IPC ハンドラ・永続化リポジトリ                       | `main/index.ts`, `main/ipc/`, `projectRepository.ts`, `settingsRepository.ts`, `packRepository.ts`, `preload/index.ts` |
-| `src/renderer/`              | 薄い React UI・アプリ操作窓口・スライス分割された状態ストア                                                | `actions.ts`, `audioContext.ts`, `themeTokens.ts`, `store/useProjectStore.ts`, `store/slices/`, `components/`          |
+| ディレクトリ                 | 責務                                                                                                                         | 主なファイル                                                                                                           |
+| :--------------------------- | :--------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------- |
+| `src/core/`                  | 音楽ドメイン型・トラック種別仕様・ドラムキット解決・時間計算・編集ロジック・Undo/Redo（React / Electron / Web Audio 非依存） | `types.ts`, `trackTypes.ts`, `drumKits.ts`, `musicMath.ts`, `history.ts`, `demoProject.ts`                             |
+| `src/codecs/`                | プロジェクトの保存・読込フォーマット抽象（差し替え可能）                                                                     | `types.ts`, `CodecRegistry.ts`, `SimpleJsonV1Codec.ts`                                                                 |
+| `src/persistence/`           | 保存方式（自動保存 / 手動保存）の差し替え可能な戦略モジュール                                                                | `types.ts`, `SaveStrategyRegistry.ts`, `DebouncedAutoSaveStrategy.ts`, `ManualSaveStrategy.ts`                         |
+| `src/packs/`                 | JSONC パース・テーマ優先順位マージ・曲ごとの音源パック解決＆不足検出・CSS 動的適用                                           | `jsonc.ts`, `packMerger.ts`, `packOrder.ts`, `themeApplier.ts`                                                         |
+| `src/audio/`                 | `BaseAudioContext` 共通設計の音源・レジストリ・単調増加スケジューラ・音声書き出し                                            | `scheduler.ts`, `AudioEngine.ts`, `VoiceRegistry.ts`, `AudioExporterRegistry.ts`, `voices/`, `exporters/`              |
+| `src/visualizers/`           | Stage Mode 描画プラグイン（差し替え可能）                                                                                    | `types.ts`, `VisualizerRegistry.ts`, `MinimalFlowRenderer.ts`, `canvasUtils.ts`                                        |
+| `src/platform/`              | OS/ファイルI/O 抽象インターフェース・共有型安全 IPC 契約（Electron / インメモリ実装）                                        | `types.ts`, `ipcContract.ts`, `ElectronPlatformAdapter.ts`, `MemoryPlatformAdapter.ts`                                 |
+| `src/main/` & `src/preload/` | Electron Main プロセス・自動生成 IPC ブリッジ・機能別 IPC ハンドラ・永続化リポジトリ                                         | `main/index.ts`, `main/ipc/`, `projectRepository.ts`, `settingsRepository.ts`, `packRepository.ts`, `preload/index.ts` |
+| `src/renderer/`              | 薄い React UI・アプリ操作窓口・スライス分割された状態ストア                                                                  | `actions.ts`, `audioContext.ts`, `themeTokens.ts`, `store/useProjectStore.ts`, `store/slices/`, `components/`          |
 
 ---
 
@@ -78,7 +78,7 @@ flowchart TD
 ### ビジュアライザー演出を追加する（`VisualizerRenderer`）
 
 1. `src/visualizers/` に `VisualizerRenderer`（`id`, `name`, `render(ctx, frame, preset)`）を実装します。
-2. `src/visualizers/VisualizerRegistry.ts` の `createDefaultVisualizerRegistry()` に登録し、テーマパックの `visualizer.json` で `"rendererId": "<登録したID>"` を指定すれば切り替えられます。
+2. `src/visualizers/VisualizerRegistry.ts` の `createDefaultVisualizerRegistry()` に登録し、テーマパックの `visualizer.jsonc` で `"rendererId": "<登録したID>"` を指定すれば切り替えられます。
 
 ### 音源ボイスを追加・差し替える（`AudioVoice`）
 
