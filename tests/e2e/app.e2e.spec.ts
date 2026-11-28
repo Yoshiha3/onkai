@@ -266,6 +266,14 @@ test.describe('Onkai Electron E2E', () => {
         'aria-checked',
         'true'
       )
+      await win.getByTestId('sound-restore-samples-btn').click()
+      await win.waitForSelector('[data-testid="restore-samples-modal"]')
+      await win.getByTestId('restore-samples-cancel-btn').click()
+      await expect(win.getByTestId('restore-samples-modal')).toHaveCount(0)
+      await win.getByTestId('sound-restore-samples-btn').click()
+      await win.waitForSelector('[data-testid="restore-samples-modal"]')
+      await win.getByTestId('restore-samples-confirm-btn').click()
+      await expect(win.getByTestId('restore-samples-modal')).toHaveCount(0)
       await win.screenshot({ path: join(ARTIFACT_DIR, 'settings-sounds.png') })
 
       const darkBg = await win.evaluate(() =>

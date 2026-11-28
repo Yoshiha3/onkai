@@ -1,6 +1,7 @@
 import { DEFAULT_SOUND_PACK_ID, type SoundPack } from '@core/types'
 import { getSoundPackCategory, type SoundPackCategory } from '@packs/packMerger'
 import { useProjectStore } from '../../store/useProjectStore'
+import type { SettingsTabProps } from '../SettingsModal'
 import styles from '../SettingsModal.module.css'
 
 const SOUND_CATEGORY_SECTIONS: readonly {
@@ -12,7 +13,7 @@ const SOUND_CATEGORY_SECTIONS: readonly {
   { id: 'drum', label: 'ドラム' }
 ]
 
-export function SoundPacksSettingsTab() {
+export function SoundPacksSettingsTab({ onRequestRestoreSamples }: SettingsTabProps) {
   const viewMode = useProjectStore((s) => s.viewMode)
   const projectTitle = useProjectStore((s) => s.project.title)
   const availableSoundPacks = useProjectStore((s) => s.availableSoundPacks)
@@ -122,7 +123,11 @@ export function SoundPacksSettingsTab() {
         </button>
         <button
           type="button"
-          onClick={() => void restoreSamplePacks('sounds')}
+          onClick={() =>
+            onRequestRestoreSamples
+              ? onRequestRestoreSamples('sounds')
+              : void restoreSamplePacks('sounds')
+          }
           data-testid="sound-restore-samples-btn"
         >
           サンプルを再生成

@@ -1,8 +1,9 @@
 import { DEFAULT_THEME_PACK_ID } from '@core/types'
 import { useProjectStore } from '../../store/useProjectStore'
+import type { SettingsTabProps } from '../SettingsModal'
 import { PackListPanel } from './PackListPanel'
 
-export function ThemeSettingsTab() {
+export function ThemeSettingsTab({ onRequestRestoreSamples }: SettingsTabProps) {
   const availableThemePacks = useProjectStore((s) => s.availableThemePacks)
   const activeThemePackIds = useProjectStore((s) => s.settings.activeThemePackIds)
   const updateSettings = useProjectStore((s) => s.updateSettings)
@@ -21,7 +22,11 @@ export function ThemeSettingsTab() {
       onChangeActiveIds={(ids) => void updateSettings({ activeThemePackIds: ids })}
       onOpenFolder={() => void openFolder('themes')}
       onReload={() => void reloadThemePacks()}
-      onRestoreSamples={() => void restoreSamplePacks('themes')}
+      onRestoreSamples={() =>
+        onRequestRestoreSamples
+          ? onRequestRestoreSamples('themes')
+          : void restoreSamplePacks('themes')
+      }
     />
   )
 }

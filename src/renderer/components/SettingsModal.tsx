@@ -1,16 +1,38 @@
-import { useState, type ComponentType } from 'react'
+import { useEffect, useState, type ComponentType } from 'react'
+import type { SamplePackKind } from '@platform/types'
 import { useProjectStore } from '../store/useProjectStore'
 import { EditorSettingsTab } from './settings/EditorSettingsTab'
 import { SoundPacksSettingsTab } from './settings/SoundPacksSettingsTab'
 import { StorageSettingsTab } from './settings/StorageSettingsTab'
 import { ThemeSettingsTab } from './settings/ThemeSettingsTab'
 import styles from './SettingsModal.module.css'
+import confirmStyles from './UnsavedChangesModal.module.css'
+
+export interface SettingsTabProps {
+  onRequestRestoreSamples?: (kind: SamplePackKind) => void
+}
 
 interface SettingsTabDef {
   readonly id: string
   readonly label: string
   readonly testId: string
-  readonly component: ComponentType
+  readonly component: ComponentType<SettingsTabProps>
+}
+
+const RESTORE_SAMPLE_CONFIRM_COPY: Record<
+  SamplePackKind,
+  { readonly title: string; readonly message: string }
+> = {
+  themes: {
+    title: 'サンプルテーマを再生成しますか？',
+    message:
+      'themes/sample-theme/ フォルダを削除して初期状態のサンプルテーマを再生成します。直接編集していた内容は上書きされます（別名の自作テーマには影響しません）。'
+  },
+  sounds: {
+    title: 'サンプル音源を再生成しますか？',
+    message:
+      'sounds/sample-sound/ フォルダを削除して初期状態のサンプル音源を再生成します。直接編集していた内容は上書きされます（別名の自作音源には影響しません）。'
+  }
 }
 
 /**
@@ -29,12 +51,41 @@ export type SettingsTabId = (typeof SETTINGS_TABS)[number]['id']
 export function SettingsModal() {
   const open = useProjectStore((s) => s.settingsOpen)
   const setSettingsOpen = useProjectStore((s) => s.setSettingsOpen)
+  const restoreSamplePacks = useProjectStore((s) => s.restoreSamplePacks)
   const [activeTabId, setActiveTabId] = useState<SettingsTabId>(SETTINGS_TABS[0].id)
+  const [pendingRestoreKind, setPendingRestoreKind] = useState<SamplePackKind | null>(null)
+
+  useEffect(() => {
+    if (!open) {
+      setPendingRestoreKind(null)
+    }
+  }, [open])
+
+  useEffect(() => {
+    if (!pendingRestoreKind) return
+    const onKeyDown = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        e.stopPropagation()
+        setPendingRestoreKind(null)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown, true)
+    return () => window.removeEventListener('keydown', onKeyDown, true)
+  }, [pendingRestoreKind])
 
   if (!open) return null
 
   const activeTab = SETTINGS_TABS.find((t) => t.id === activeTabId) ?? SETTINGS_TABS[0]
   const ActiveTabComponent = activeTab.component
+  const confirmCopy = pendingRestoreKind ? RESTORE_SAMPLE_CONFIRM_COPY[pendingRestoreKind] : null
+
+  const handleConfirmRestore = (): void => {
+    if (!pendingRestoreKind) return
+    const kind = pendingRestoreKind
+    setPendingRestoreKind(null)
+    void restoreSamplePacks(kind)
+  }
 
   return (
     <div
@@ -72,8 +123,50 @@ export function SettingsModal() {
           ))}
         </div>
 
-        <ActiveTabComponent />
+        <ActiveTabComponent onRequestRestoreSamples={setPendingRestoreKind} />
       </div>
+
+      {confirmCopy && (
+        <div
+          className={confirmStyles.backdrop}
+          onClick={(e) => {
+            e.stopPropagation()
+            setPendingRestoreKind(null)
+          }}
+          data-testid="restore-samples-modal"
+        >
+          <div
+            className={confirmStyles.dialog}
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="restore-samples-modal-title"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 id="restore-samples-modal-title" className={confirmStyles.title}>
+              {confirmCopy.title}
+            </h2>
+            <p className={confirmStyles.message}>{confirmCopy.message}</p>
+            <div className={confirmStyles.actions}>
+              <button
+                type="button"
+                className={confirmStyles.cancelBtn}
+                onClick={() => setPendingRestoreKind(null)}
+                data-testid="restore-samples-cancel-btn"
+              >
+                キャンセル
+              </button>
+              <button
+                type="button"
+                className={confirmStyles.discardBtn}
+                onClick={handleConfirmRestore}
+                data-testid="restore-samples-confirm-btn"
+              >
+                再生成する
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
