@@ -48,11 +48,19 @@ export interface Track {
   notes: Note[]
 }
 
+export interface SoundPackRef {
+  id: string
+  name?: string
+  version?: string
+}
+
 export interface Project {
   title: string
   bpm: number
   bars: number
   loopEnabled: boolean
+  /** Sound packs enabled/required for this project (default-sounds is always included) */
+  soundPacks?: SoundPackRef[]
   tracks: Track[]
 }
 
@@ -193,6 +201,7 @@ export interface MergedThemeConfig {
 export interface MergedSoundConfig {
   activeSoundPackIds: string[]
   instruments: InstrumentDef[]
+  missingSoundPacks: SoundPackRef[]
 }
 
 export type WorkspaceFolderTarget = 'workspace' | 'projects' | 'exports' | 'themes' | 'sounds'
@@ -227,7 +236,6 @@ export interface ProjectSummary {
 export interface AppSettings {
   workspaceDir: string
   activeThemePackIds: string[]
-  activeSoundPackIds: string[]
   noteLengthMode: NoteLengthMode
   noteInputMode: NoteInputMode
   noteDrawKey: string

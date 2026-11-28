@@ -5,7 +5,9 @@ import {
   type InstrumentDef,
   type MergedSoundConfig,
   type MergedThemeConfig,
+  type Project,
   type SoundPack,
+  type SoundPackRef,
   type ThemePack,
   type VisualizerPreset
 } from '@core/types'
@@ -102,6 +104,11 @@ export function getSoundPackCategory(pack: SoundPack): SoundPackCategory {
   return 'synth'
 }
 
+export function extractSoundPackIdFromInstrumentId(instrumentId: string): string | null {
+  const sep = instrumentId.indexOf(':')
+  return sep > 0 ? instrumentId.slice(0, sep) : null
+}
+
 /**
  * Collects instruments from active sound packs without cross-pack overriding.
  * When `baseSoundPackId` exists in `allPacks`, it is ALWAYS pinned as the base pack so
@@ -137,6 +144,54 @@ export function mergeSoundPacks(
 
   return {
     activeSoundPackIds: orderedPacks.map((p) => p.meta.id),
-    instruments
+    instruments,
+    missingSoundPacks: []
+  }
+}
+
+/**
+ * Resolves the effective instruments and missing pack references for a specific project.
+ * Project sound pack references and track instrumentIds are never mutated here so
+ * missing packs can be restored cleanly once installed.
+ */
+export function resolveProjectSounds(
+  project: Project,
+  availablePacks: readonly SoundPack[],
+  baseSoundPackId = DEFAULT_SOUND_PACK_ID
+): MergedSoundConfig {
+  const availableById = new Map(availablePacks.map((p) => [p.meta.id, p]))
+  const requestedRefs = new Map<string, SoundPackRef>()
+
+  for (const ref of project.soundPacks ?? []) {
+    if (ref.id && ref.id !== baseSoundPackId && !requestedRefs.has(ref.id)) {
+      requestedRefs.set(ref.id, ref)
+    }
+  }
+
+  const availableActiveIds: string[] = []
+  const missingById = new Map<string, SoundPackRef>()
+
+  for (const [id, ref] of requestedRefs) {
+    if (availableById.has(id)) {
+      availableActiveIds.push(id)
+    } else {
+      missingById.set(id, ref)
+    }
+  }
+
+  // Also detect uninstalled packs referenced directly by track instrumentIds (<packId>:<instId>)
+  for (const track of project.tracks) {
+    const packId = extractSoundPackIdFromInstrumentId(track.instrumentId)
+    if (packId && packId !== baseSoundPackId && !availableById.has(packId)) {
+      if (!missingById.has(packId)) {
+        missingById.set(packId, { id: packId })
+      }
+    }
+  }
+
+  const merged = mergeSoundPacks(availablePacks, availableActiveIds, baseSoundPackId)
+  return {
+    ...merged,
+    missingSoundPacks: Array.from(missingById.values())
   }
 }

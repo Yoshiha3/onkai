@@ -1,4 +1,4 @@
-import { MAX_BARS, PPQN, type Note, type Project, type Track } from '@core/types'
+import { MAX_BARS, PPQN, type Note, type Project, type SoundPackRef, type Track } from '@core/types'
 import type { ProjectCodec } from './types'
 
 const FORMAT_ID = 'onkai/v1'
@@ -16,7 +16,28 @@ interface SerializedProjectV1 {
   bpm: number
   bars: number
   loopEnabled: boolean
+  soundPacks?: SoundPackRef[]
   tracks: Track[]
+}
+
+function validateSoundPackRefs(raw: unknown): SoundPackRef[] | undefined {
+  if (!Array.isArray(raw)) return undefined
+  const refs: SoundPackRef[] = []
+  const seen = new Set<string>()
+  for (const item of raw) {
+    if (!isObject(item) || typeof item.id !== 'string') continue
+    const id = item.id.trim()
+    if (!id || seen.has(id)) continue
+    seen.add(id)
+    refs.push({
+      id,
+      ...(typeof item.name === 'string' && item.name.trim() ? { name: item.name.trim() } : {}),
+      ...(typeof item.version === 'string' && item.version.trim()
+        ? { version: item.version.trim() }
+        : {})
+    })
+  }
+  return refs.length > 0 ? refs : undefined
 }
 
 function isObject(v: unknown): v is Record<string, unknown> {
@@ -86,6 +107,7 @@ export class SimpleJsonV1Codec implements ProjectCodec {
   }
 
   encode(project: Project): string {
+    const soundPacks = validateSoundPackRefs(project.soundPacks)
     const payload: SerializedProjectV1 = {
       format: FORMAT_ID,
       ppqn: PPQN,
@@ -93,6 +115,7 @@ export class SimpleJsonV1Codec implements ProjectCodec {
       bpm: project.bpm,
       bars: project.bars,
       loopEnabled: project.loopEnabled,
+      ...(soundPacks ? { soundPacks } : {}),
       tracks: project.tracks
     }
     return `${JSON.stringify(payload, null, 2)}\n`
@@ -118,11 +141,13 @@ export class SimpleJsonV1Codec implements ProjectCodec {
       throw new Error('Project file is missing required fields')
     }
 
+    const soundPacks = validateSoundPackRefs(parsed.soundPacks)
     return {
       title: parsed.title,
       bpm: Math.max(40, Math.min(300, parsed.bpm)),
       bars: Math.max(1, Math.min(MAX_BARS, Math.round(parsed.bars))),
       loopEnabled: typeof parsed.loopEnabled === 'boolean' ? parsed.loopEnabled : true,
+      ...(soundPacks ? { soundPacks } : {}),
       tracks: parsed.tracks.map((t, i) => validateTrack(t, i))
     }
   }

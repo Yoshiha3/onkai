@@ -143,6 +143,8 @@ export class AudioEngine {
   }
 
   previewNote(track: Track, pitch: number, durationSeconds = 0.22): void {
+    const instrument = this.getInstruments().find((i) => i.id === track.instrumentId)
+    if (!instrument) return
     const ctx = this.ensureContext()
     if (!this.masterGain) return
 
@@ -150,7 +152,6 @@ export class AudioEngine {
     trackGain.gain.value = track.volume
     trackGain.connect(this.masterGain)
 
-    const instrument = this.getInstruments().find((i) => i.id === track.instrumentId)
     const now = ctx.currentTime + 0.005
     const voice = this.voiceRegistry.get(track.type)
     voice.trigger({
@@ -193,6 +194,9 @@ export class AudioEngine {
     const instruments = this.getInstruments()
 
     for (const item of scheduled) {
+      const instrument = instruments.find((i) => i.id === item.track.instrumentId)
+      if (!instrument) continue
+
       const deltaTicks = item.absTick - playheadAbsTick
       const startTime = Math.max(now, now + ticksToSeconds(deltaTicks, project.bpm))
       const durationSeconds = Math.max(0.03, ticksToSeconds(item.note.durationTick, project.bpm))
@@ -201,7 +205,6 @@ export class AudioEngine {
       trackGain.gain.value = item.track.volume
       trackGain.connect(this.masterGain)
 
-      const instrument = instruments.find((i) => i.id === item.track.instrumentId)
       const voice = this.voiceRegistry.get(item.track.type)
       voice.trigger({
         context: ctx,

@@ -22,6 +22,18 @@ describe('SimpleJsonV1Codec & CodecRegistry', () => {
     const legacyRaw = encoded.replace('"format": "onkai/v1"', '"format": "tone-bone/v1"')
     expect(codec.canDecode(legacyRaw)).toBe(true)
     expect(codec.decode(legacyRaw)).toEqual(project)
+
+    // Preserves per-project soundPacks metadata losslessly
+    const withPacks: Project = {
+      ...project,
+      soundPacks: [
+        { id: 'default-sounds', name: 'Default Electronic Kit', version: '1.0.0' },
+        { id: 'sample-sound', name: 'Sample Sounds', version: '1.0.0' }
+      ]
+    }
+    const encodedWithPacks = codec.encode(withPacks)
+    expect(encodedWithPacks).toContain('"soundPacks"')
+    expect(codec.decode(encodedWithPacks)).toEqual(withPacks)
   })
 
   it('rejects malformed or unsupported payloads', () => {

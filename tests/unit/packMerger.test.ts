@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import type { SoundPack, ThemePack } from '@core/types'
-import { getSoundPackCategory, mergeSoundPacks, mergeThemePacks } from '@packs/packMerger'
+import type { Project, SoundPack, ThemePack } from '@core/types'
+import {
+  getSoundPackCategory,
+  mergeSoundPacks,
+  mergeThemePacks,
+  resolveProjectSounds
+} from '@packs/packMerger'
 
 const lightTheme: ThemePack = {
   meta: {
@@ -123,5 +128,51 @@ describe('mergeThemePacks & mergeSoundPacks', () => {
     const emptyRequest = mergeSoundPacks([defaultSounds, extraSounds], [])
     expect(emptyRequest.activeSoundPackIds).toEqual(['default-sounds'])
     expect(emptyRequest.instruments.map((i) => i.id)).toEqual(['soft-sine', 'basic-kit'])
+  })
+
+  it('resolves per-project sound packs and reports missing packs without mutating project tracks', () => {
+    const project: Project = {
+      title: 'Missing Pack Test',
+      bpm: 120,
+      bars: 4,
+      loopEnabled: true,
+      soundPacks: [
+        { id: 'default-sounds', name: 'Default Electronic Kit' },
+        { id: 'chiptune', name: 'Chiptune Pack' },
+        { id: 'missing-lofi', name: 'Lo-Fi Keys', version: '1.0.0' }
+      ],
+      tracks: [
+        {
+          id: 't1',
+          name: 'Lead',
+          type: 'synth',
+          instrumentId: 'chiptune:extra-bell',
+          colorIndex: 0,
+          volume: 0.8,
+          muted: false,
+          solo: false,
+          notes: []
+        },
+        {
+          id: 't2',
+          name: 'Ghost',
+          type: 'synth',
+          instrumentId: 'unlisted-pack:pad',
+          colorIndex: 1,
+          volume: 0.8,
+          muted: false,
+          solo: false,
+          notes: []
+        }
+      ]
+    }
+
+    const resolved = resolveProjectSounds(project, [defaultSounds, extraSounds])
+    expect(resolved.activeSoundPackIds).toEqual(['default-sounds', 'chiptune'])
+    expect(resolved.instruments.some((i) => i.id === 'chiptune:extra-bell')).toBe(true)
+    expect(resolved.missingSoundPacks).toEqual([
+      { id: 'missing-lofi', name: 'Lo-Fi Keys', version: '1.0.0' },
+      { id: 'unlisted-pack' }
+    ])
   })
 })

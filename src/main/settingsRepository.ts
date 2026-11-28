@@ -3,7 +3,6 @@ import { dirname, join } from 'path'
 import {
   DEFAULT_NOTE_DRAW_KEY,
   DEFAULT_NOTE_INPUT_MODE,
-  DEFAULT_SOUND_PACK_ID,
   DEFAULT_THEME_PACK_ID,
   isValidNoteDrawKey,
   type AppSettings
@@ -60,7 +59,6 @@ export class SettingsRepository {
     const defaults: AppSettings = {
       workspaceDir: this.defaultWorkspaceDir,
       activeThemePackIds: [DEFAULT_THEME_PACK_ID],
-      activeSoundPackIds: [DEFAULT_SOUND_PACK_ID],
       noteLengthMode: 'last-used',
       noteInputMode: DEFAULT_NOTE_INPUT_MODE,
       noteDrawKey: DEFAULT_NOTE_DRAW_KEY,
@@ -83,10 +81,6 @@ export class SettingsRepository {
         activeThemePackIds: normalizePinnedPackIds(
           parsed.activeThemePackIds,
           DEFAULT_THEME_PACK_ID
-        ),
-        activeSoundPackIds: normalizePinnedPackIds(
-          parsed.activeSoundPackIds,
-          DEFAULT_SOUND_PACK_ID
         ),
         noteLengthMode:
           parsed.noteLengthMode === 'grid-step' || parsed.noteLengthMode === 'last-used'

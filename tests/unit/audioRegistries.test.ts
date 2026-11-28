@@ -71,9 +71,11 @@ describe('VoiceRegistry', () => {
     }
     vi.stubGlobal('window', { AudioContext: vi.fn(() => fakeCtx) })
 
+    const instruments = [{ id: 'soft-sine', name: 'Soft Sine', type: 'synth' as const }]
+
     const engine = new AudioEngine(
       () => project,
-      () => [],
+      () => instruments,
       voiceRegistry
     )
     engine.previewNote(project.tracks[0], 64)
@@ -94,7 +96,7 @@ describe('VoiceRegistry', () => {
     )
 
     const exporter = new WavExporter(voiceRegistry)
-    await exporter.export(project, [])
+    await exporter.export(project, instruments)
     expect(customSynth.trigger).toHaveBeenCalledTimes(2)
   })
 })

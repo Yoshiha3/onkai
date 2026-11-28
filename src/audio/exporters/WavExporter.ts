@@ -97,11 +97,13 @@ export class WavExporter implements AudioExporter {
 
     for (const track of project.tracks) {
       if (!audibleIds.has(track.id) || track.volume <= 0.001) continue
+      const instrument = instruments.find((i) => i.id === track.instrumentId)
+      if (!instrument) continue
+
       const trackGain = offline.createGain()
       trackGain.gain.value = track.volume
       trackGain.connect(masterGain)
 
-      const instrument = instruments.find((i) => i.id === track.instrumentId)
       const voice = this.voiceRegistry.get(track.type)
 
       for (const note of track.notes) {

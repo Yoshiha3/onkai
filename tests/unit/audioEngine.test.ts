@@ -370,10 +370,34 @@ describe('AudioEngine', () => {
     expect(engine.getCurrentTick()).toBe(0)
     engine.dispose()
   })
+
+  it('stays silent on playback and preview when a track references a missing instrument', () => {
+    vi.useFakeTimers()
+    const ctx = createFakeAudioContext()
+    vi.stubGlobal('window', {
+      AudioContext: vi.fn(() => ctx)
+    })
+
+    const project = createSampleProject(false)
+    project.tracks[0].instrumentId = 'missing-pack:unknown-lead'
+    project.tracks[1].muted = true
+
+    const engine = new AudioEngine(
+      () => project,
+      () => INSTRUMENTS
+    )
+
+    engine.previewNote(project.tracks[0], 60)
+    expect(ctx._oscillators).toHaveLength(0)
+
+    engine.play()
+    expect(ctx._oscillators).toHaveLength(0)
+    engine.dispose()
+  })
 })
 
 describe('WavExporter.export', () => {
-  it('renders audible tracks via OfflineAudioContext and encodes valid WAV bytes', async () => {
+  it('renders audible tracks via OfflineAudioContext, skips missing instruments, and encodes valid WAV bytes', async () => {
     const fakeCtx = createFakeAudioContext()
     const renderedBuffer = {
       numberOfChannels: 2,
@@ -397,5 +421,20 @@ describe('WavExporter.export', () => {
     expect(fakeCtx._oscillators).toHaveLength(1) // only synth note rendered; muted drum skipped
     expect(String.fromCharCode(...bytes.slice(0, 4))).toBe('RIFF')
     expect(String.fromCharCode(...bytes.slice(8, 12))).toBe('WAVE')
+
+    // Missing instrument should produce zero oscillators (silent)
+    const silentCtx = createFakeAudioContext()
+    vi.stubGlobal(
+      'OfflineAudioContext',
+      vi.fn(() => ({
+        ...silentCtx,
+        startRendering: vi.fn(async () => renderedBuffer)
+      }))
+    )
+    const missingProject = createSampleProject(true)
+    missingProject.tracks[0].instrumentId = 'missing-pack:lead'
+    missingProject.tracks[1].muted = true
+    await exporter.export(missingProject, INSTRUMENTS)
+    expect(silentCtx._oscillators).toHaveLength(0)
   })
 })

@@ -1,7 +1,6 @@
 import {
   DEFAULT_NOTE_DRAW_KEY,
   DEFAULT_NOTE_INPUT_MODE,
-  DEFAULT_SOUND_PACK_ID,
   DEFAULT_THEME_PACK_ID,
   type AppSettings,
   type ProjectSummary,
@@ -79,7 +78,6 @@ export class MemoryPlatformAdapter implements PlatformAdapter {
     initialSettings: AppSettings = {
       workspaceDir: '/memory/Onkai',
       activeThemePackIds: [DEFAULT_THEME_PACK_ID],
-      activeSoundPackIds: [DEFAULT_SOUND_PACK_ID],
       noteLengthMode: 'last-used',
       noteInputMode: DEFAULT_NOTE_INPUT_MODE,
       noteDrawKey: DEFAULT_NOTE_DRAW_KEY,
@@ -140,16 +138,14 @@ export class MemoryPlatformAdapter implements PlatformAdapter {
   async loadSettings(): Promise<AppSettings> {
     return {
       ...this.settings,
-      activeThemePackIds: [...this.settings.activeThemePackIds],
-      activeSoundPackIds: [...this.settings.activeSoundPackIds]
+      activeThemePackIds: [...this.settings.activeThemePackIds]
     }
   }
 
   async saveSettings(settings: AppSettings): Promise<AppSettings> {
     this.settings = {
       ...settings,
-      activeThemePackIds: [...settings.activeThemePackIds],
-      activeSoundPackIds: [...settings.activeSoundPackIds]
+      activeThemePackIds: [...settings.activeThemePackIds]
     }
     return this.loadSettings()
   }
