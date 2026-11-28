@@ -26,6 +26,14 @@ function readFirstJson<T>(paths: readonly string[]): T | undefined {
   return undefined
 }
 
+function readFirstJsonByStem<T>(packDir: string, stems: readonly string[]): T | undefined {
+  const candidates: string[] = []
+  for (const stem of stems) {
+    candidates.push(join(packDir, `${stem}.jsonc`), join(packDir, `${stem}.json`))
+  }
+  return readFirstJson<T>(candidates)
+}
+
 function readFirstText(paths: readonly string[]): string {
   for (const p of paths) {
     if (!existsSync(p)) continue
@@ -50,23 +58,21 @@ export function loadThemePacksFromDirectory(
   for (const entry of entries) {
     if (!entry.isDirectory()) continue
     const packDir = join(directory, entry.name)
-    const meta = readJsonIfExists<PackMetadata>(join(packDir, 'pack.json'))
+    const meta = readFirstJsonByStem<PackMetadata>(packDir, ['pack'])
     if (!meta || typeof meta.id !== 'string' || typeof meta.name !== 'string') {
       continue
     }
 
     const tokens =
-      readFirstJson<Record<string, string>>([
-        join(packDir, 'tokens.json'),
-        join(packDir, 'theme', 'tokens.json')
-      ]) ?? {}
+      readFirstJsonByStem<Record<string, string>>(packDir, ['tokens', join('theme', 'tokens')]) ??
+      {}
     const overrideCss = readFirstText([
       join(packDir, 'override.css'),
       join(packDir, 'theme', 'override.css')
     ])
-    const visualizer = readFirstJson<Partial<VisualizerPreset>>([
-      join(packDir, 'visualizer.json'),
-      join(packDir, 'visualizer', 'preset.json')
+    const visualizer = readFirstJsonByStem<Partial<VisualizerPreset>>(packDir, [
+      'visualizer',
+      join('visualizer', 'preset')
     ])
 
     packs.push({
@@ -94,15 +100,15 @@ export function loadSoundPacksFromDirectory(
   for (const entry of entries) {
     if (!entry.isDirectory()) continue
     const packDir = join(directory, entry.name)
-    const meta = readJsonIfExists<PackMetadata>(join(packDir, 'pack.json'))
+    const meta = readFirstJsonByStem<PackMetadata>(packDir, ['pack'])
     if (!meta || typeof meta.id !== 'string' || typeof meta.name !== 'string') {
       continue
     }
 
     const instruments =
-      readFirstJson<InstrumentDef[]>([
-        join(packDir, 'instruments.json'),
-        join(packDir, 'sounds', 'instruments.json')
+      readFirstJsonByStem<InstrumentDef[]>(packDir, [
+        'instruments',
+        join('sounds', 'instruments')
       ]) ?? []
 
     packs.push({
