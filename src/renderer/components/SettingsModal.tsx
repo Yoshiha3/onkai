@@ -42,7 +42,11 @@ export function SettingsModal() {
       onClick={() => setSettingsOpen(false)}
       data-testid="settings-modal"
     >
-      <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
+      <div
+        className={styles.modal}
+        onClick={(e) => e.stopPropagation()}
+        data-testid="settings-modal-dialog"
+      >
         <div className={styles.header}>
           <span className={styles.title}>設定</span>
           <button

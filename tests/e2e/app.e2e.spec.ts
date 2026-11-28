@@ -148,6 +148,21 @@ test.describe('Onkai Electron E2E', () => {
       await redoBtn.click()
 
       // 6. Switch to Stage Mode, verify renamed title, capture screenshot, then return to Edit Mode
+      const scrollArea = win.locator('[data-testid="piano-roll"] > div').first()
+      const beforeStageScrollTop = await scrollArea.evaluate((el) => el.scrollTop)
+      expect(beforeStageScrollTop).toBeGreaterThan(100)
+
+      // Seek past bar 4 so returning from Stage must align horizontal scroll to the playhead
+      await scrollArea.evaluate((el) => {
+        el.scrollLeft = 900
+      })
+      if (box) {
+        await win.mouse.click(box.x + 600, box.y + 12)
+      }
+      await scrollArea.evaluate((el) => {
+        el.scrollLeft = 0
+      })
+
       await win.getByTestId('stage-mode-btn').click()
       await win.waitForSelector('[data-testid="stage-visualizer"]')
       await expect(win.getByTestId('stage-visualizer')).toContainText('Evening Sketch')
@@ -158,27 +173,56 @@ test.describe('Onkai Electron E2E', () => {
       await win.getByTestId('exit-stage-btn').click()
       await win.waitForSelector('[data-testid="piano-roll"]')
 
-      // 7. Open Settings Modal, verify Editor (note length + save mode), Storage, and Minimal Dark pack
+      // Verify vertical scroll was preserved (not reset to C7) and horizontal scroll aligned to Stage playhead
+      const afterStageScroll = await win
+        .locator('[data-testid="piano-roll"] > div')
+        .first()
+        .evaluate((el) => ({ left: el.scrollLeft, top: el.scrollTop }))
+      expect(Math.abs(afterStageScroll.top - beforeStageScrollTop)).toBeLessThanOrEqual(2)
+      expect(afterStageScroll.left).toBeGreaterThan(200)
+
+      // 7. Open Settings Modal, verify uniform height across tabs, internal scrolling, and Resource Packs
       await win.getByTestId('settings-btn').click()
       await win.waitForSelector('[data-testid="settings-modal"]')
+      const modalDialog = win.getByTestId('settings-modal-dialog')
 
       await win.getByTestId('tab-editor').click()
+      const editorModalBox = await modalDialog.boundingBox()
+      expect(editorModalBox).not.toBeNull()
       await expect(win.getByTestId('note-len-last-used-btn')).toHaveAttribute(
         'aria-checked',
         'true'
       )
       await expect(win.getByTestId('save-mode-auto-btn')).toHaveAttribute('aria-checked', 'true')
       await win.screenshot({ path: join(ARTIFACT_DIR, 'settings-editor.png') })
+      await win.getByTestId('note-input-mode-key-btn').click()
+      const editorOverflow = await modalDialog
+        .locator('> div')
+        .nth(2)
+        .evaluate((el) => ({
+          scrollHeight: el.scrollHeight,
+          clientHeight: el.clientHeight,
+          overflowY: getComputedStyle(el).overflowY
+        }))
+      expect(editorOverflow.overflowY).toBe('auto')
+      expect(editorOverflow.scrollHeight).toBeGreaterThan(editorOverflow.clientHeight)
+      const editorExpandedBox = await modalDialog.boundingBox()
+      expect(editorExpandedBox!.height).toBe(editorModalBox!.height)
+      await win.getByTestId('note-input-mode-click-btn').click()
       await win.getByTestId('save-mode-manual-btn').click()
       await expect(win.getByTestId('save-mode-manual-btn')).toHaveAttribute('aria-checked', 'true')
       await win.getByTestId('save-mode-auto-btn').click()
       await expect(win.getByTestId('save-mode-auto-btn')).toHaveAttribute('aria-checked', 'true')
 
       await win.getByTestId('tab-storage').click()
+      const storageModalBox = await modalDialog.boundingBox()
+      expect(storageModalBox!.height).toBe(editorModalBox!.height)
       const wsPath = await win.getByTestId('workspace-path').textContent()
       expect(wsPath).toBe(tempWorkspace)
 
       await win.getByTestId('tab-themes').click()
+      const themesModalBox = await modalDialog.boundingBox()
+      expect(themesModalBox!.height).toBe(editorModalBox!.height)
       await expect(win.getByTestId('theme-toggle-minimal-light')).toHaveAttribute(
         'aria-checked',
         'true'
@@ -201,6 +245,8 @@ test.describe('Onkai Electron E2E', () => {
       await win.screenshot({ path: join(ARTIFACT_DIR, 'settings-themes.png') })
 
       await win.getByTestId('tab-sounds').click()
+      const soundsModalBox = await modalDialog.boundingBox()
+      expect(soundsModalBox!.height).toBe(editorModalBox!.height)
       await expect(win.getByTestId('sound-toggle-default-sounds')).toHaveAttribute(
         'aria-checked',
         'true'
