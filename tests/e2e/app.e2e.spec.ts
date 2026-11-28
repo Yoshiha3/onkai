@@ -227,6 +227,7 @@ test.describe('Onkai Electron E2E', () => {
         'aria-checked',
         'true'
       )
+      await expect(win.getByTestId('theme-toggle-minimal-light')).toBeDisabled()
       await expect(win.getByTestId('theme-toggle-minimal-dark')).toHaveAttribute(
         'aria-checked',
         'false'
@@ -235,8 +236,8 @@ test.describe('Onkai Electron E2E', () => {
         'aria-checked',
         'false'
       )
+      // Minimal Light is pinned as base, so enabling Minimal Dark switches to dark in 1 click
       await win.getByTestId('theme-toggle-minimal-dark').click()
-      await win.getByTestId('theme-toggle-minimal-light').click()
       await win.waitForTimeout(200)
       await expect(win.getByTestId('theme-toggle-minimal-dark')).toHaveAttribute(
         'aria-checked',
@@ -244,7 +245,7 @@ test.describe('Onkai Electron E2E', () => {
       )
       await expect(win.getByTestId('theme-toggle-minimal-light')).toHaveAttribute(
         'aria-checked',
-        'false'
+        'true'
       )
       await win.screenshot({ path: join(ARTIFACT_DIR, 'settings-themes.png') })
 

@@ -78,8 +78,13 @@ describe('Theme & Sound Pack + Settings Pipeline (Integration)', () => {
       expect.arrayContaining(['default-sounds', 'retro-pack'])
     )
 
-    // Activate Minimal Dark + Custom Accent (WITHOUT Minimal Light)
+    // Activate Minimal Dark + Custom Accent on top of pinned Minimal Light base
     const mergedTheme = mergeThemePacks(themes, ['minimal-dark', 'custom-accent'])
+    expect(mergedTheme.activeThemePackIds).toEqual([
+      'minimal-light',
+      'minimal-dark',
+      'custom-accent'
+    ])
     expect(mergedTheme.tokens['--bg-app']).toBe('#16191f')
     expect(mergedTheme.tokens['--accent-primary']).toBe('#22aa88')
 
@@ -97,7 +102,7 @@ describe('Theme & Sound Pack + Settings Pipeline (Integration)', () => {
     const styleEl = document.getElementById('onkai-pack-override-css')
     expect(styleEl?.textContent).toContain('letter-spacing: 0.01em')
 
-    // Disabling a theme pack removes previously applied custom tokens not present in remaining packs
+    // Disabling a theme pack removes previously applied custom tokens while retaining base Minimal Light tokens
     const withCustomToken = {
       ...mergedTheme,
       tokens: { ...mergedTheme.tokens, '--custom-ephemeral': '#ff00ff' }
@@ -105,10 +110,11 @@ describe('Theme & Sound Pack + Settings Pipeline (Integration)', () => {
     applyPackTheme(withCustomToken, document)
     expect(document.documentElement.style.getPropertyValue('--custom-ephemeral')).toBe('#ff00ff')
 
-    const darkOnly = mergeThemePacks(themes, ['minimal-dark'])
-    applyPackTheme(darkOnly, document)
+    const darkOnBase = mergeThemePacks(themes, ['minimal-dark'])
+    applyPackTheme(darkOnBase, document)
     expect(document.documentElement.style.getPropertyValue('--custom-ephemeral')).toBe('')
-    expect(document.documentElement.style.getPropertyValue('--font-ui')).toBe('')
+    expect(document.documentElement.style.getPropertyValue('--bg-app')).toBe('#16191f')
+    expect(document.documentElement.style.getPropertyValue('--font-ui')).not.toBe('')
     expect(document.getElementById('onkai-pack-override-css')?.textContent).toBe('')
   })
 
@@ -142,7 +148,7 @@ describe('Theme & Sound Pack + Settings Pipeline (Integration)', () => {
     })
     const reloaded = repo.load()
     expect(reloaded.workspaceDir).toBe(customWorkspace)
-    expect(reloaded.activeThemePackIds).toEqual(['minimal-dark'])
+    expect(reloaded.activeThemePackIds).toEqual(['minimal-light', 'minimal-dark'])
     expect(reloaded.activeSoundPackIds).toEqual(['default-sounds'])
     expect(reloaded.noteLengthMode).toBe('grid-step')
     expect(reloaded.noteInputMode).toBe('key')

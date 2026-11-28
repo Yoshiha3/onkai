@@ -85,8 +85,9 @@ const extraSounds: SoundPack = {
 }
 
 describe('mergeThemePacks & mergeSoundPacks', () => {
-  it('layers theme packs in priority order and falls back when empty', () => {
-    const merged = mergeThemePacks([lightTheme, darkTheme], ['minimal-light', 'minimal-dark'])
+  it('always pins minimal-light as the lowest theme layer and applies overlays in priority order', () => {
+    // Even if activeThemePackIds omits minimal-light, it is pinned at index 0
+    const merged = mergeThemePacks([lightTheme, darkTheme], ['minimal-dark'])
     expect(merged.activeThemePackIds).toEqual(['minimal-light', 'minimal-dark'])
     expect(merged.tokens['--bg-app']).toBe('#111111')
     expect(merged.tokens['--accent-primary']).toBe('#336699')

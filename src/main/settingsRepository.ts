@@ -40,20 +40,10 @@ export function ensureWorkspaceDirectories(workspaceDir: string): WorkspacePaths
   return paths
 }
 
-function normalizeThemePackIds(parsed: Partial<AppSettings>): string[] {
-  if (Array.isArray(parsed.activeThemePackIds)) {
-    const valid = parsed.activeThemePackIds.filter((x): x is string => typeof x === 'string')
-    if (valid.length > 0) return Array.from(new Set(valid))
-  }
-  return [DEFAULT_THEME_PACK_ID]
-}
-
-function normalizeSoundPackIds(parsed: Partial<AppSettings>): string[] {
-  const raw = Array.isArray(parsed.activeSoundPackIds)
-    ? parsed.activeSoundPackIds.filter((x): x is string => typeof x === 'string')
-    : []
-  const withoutBase = raw.filter((id) => id !== DEFAULT_SOUND_PACK_ID)
-  return [DEFAULT_SOUND_PACK_ID, ...Array.from(new Set(withoutBase))]
+function normalizePinnedPackIds(rawIds: unknown, pinnedBaseId: string): string[] {
+  const raw = Array.isArray(rawIds) ? rawIds.filter((x): x is string => typeof x === 'string') : []
+  const withoutBase = raw.filter((id) => id !== pinnedBaseId)
+  return [pinnedBaseId, ...Array.from(new Set(withoutBase))]
 }
 
 export class SettingsRepository {
@@ -90,8 +80,14 @@ export class SettingsRepository {
           typeof parsed.workspaceDir === 'string' && parsed.workspaceDir.trim().length > 0
             ? parsed.workspaceDir
             : defaults.workspaceDir,
-        activeThemePackIds: normalizeThemePackIds(parsed),
-        activeSoundPackIds: normalizeSoundPackIds(parsed),
+        activeThemePackIds: normalizePinnedPackIds(
+          parsed.activeThemePackIds,
+          DEFAULT_THEME_PACK_ID
+        ),
+        activeSoundPackIds: normalizePinnedPackIds(
+          parsed.activeSoundPackIds,
+          DEFAULT_SOUND_PACK_ID
+        ),
         noteLengthMode:
           parsed.noteLengthMode === 'grid-step' || parsed.noteLengthMode === 'last-used'
             ? parsed.noteLengthMode
