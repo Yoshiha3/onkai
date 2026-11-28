@@ -1,5 +1,5 @@
 import { createDemoProject, createEmptyProject } from '@core/demoProject'
-import { mergeSoundPacks, mergeThemePacks } from '@packs/packMerger'
+import { mergeThemePacks, resolveProjectSounds } from '@packs/packMerger'
 import { buildLoadedProjectState, formatError } from '../helpers'
 import type { SliceRuntime, StoreGet, StoreSet, WorkspaceSlice } from '../types'
 
@@ -25,12 +25,11 @@ export function createWorkspaceSlice(
           deps.platform.listWorkspaceProjects()
         ])
         const mergedTheme = mergeThemePacks(themePacks, settings.activeThemePackIds)
-        const mergedSounds = mergeSoundPacks(soundPacks, settings.activeSoundPackIds)
+        const mergedSounds = resolveProjectSounds(get().project, soundPacks)
         set({
           settings: {
             ...settings,
-            activeThemePackIds: mergedTheme.activeThemePackIds,
-            activeSoundPackIds: mergedSounds.activeSoundPackIds
+            activeThemePackIds: mergedTheme.activeThemePackIds
           },
           availableThemePacks: themePacks,
           mergedTheme,
@@ -74,8 +73,12 @@ export function createWorkspaceSlice(
         }
         const { project } = deps.codecs.decodeAuto(result.content)
         const resolvedPath = result.filePath ?? filePath
+        const soundPacks = get().availableSoundPacks
         set({
           ...buildLoadedProjectState(project, resolvedPath),
+          ...(soundPacks.length > 0
+            ? { mergedSounds: resolveProjectSounds(project, soundPacks) }
+            : {}),
           selectedHomeProjectPath: resolvedPath
         })
         return true
@@ -262,8 +265,12 @@ export function createWorkspaceSlice(
       if (result.canceled || !result.content) return false
       try {
         const { project } = deps.codecs.decodeAuto(result.content)
+        const soundPacks = get().availableSoundPacks
         set({
           ...buildLoadedProjectState(project, result.filePath ?? null),
+          ...(soundPacks.length > 0
+            ? { mergedSounds: resolveProjectSounds(project, soundPacks) }
+            : {}),
           statusMessage: `「${project.title}」を読み込みました`
         })
         return true
@@ -278,8 +285,10 @@ export function createWorkspaceSlice(
     newProject() {
       saveStrategies.disposeAll()
       const fresh = createEmptyProject()
+      const soundPacks = get().availableSoundPacks
       set({
         ...buildLoadedProjectState(fresh, null),
+        ...(soundPacks.length > 0 ? { mergedSounds: resolveProjectSounds(fresh, soundPacks) } : {}),
         statusMessage: '新規プロジェクトを作成しました'
       })
     }

@@ -148,10 +148,21 @@ describe('Store Slices: settingsSlice', () => {
     })
 
     await store.getState().initialize()
-    await store.getState().updateSettings({ activeSoundPackIds: ['extra'] })
-    expect(store.getState().settings.activeSoundPackIds).toEqual(['default-sounds', 'extra'])
+    store.getState().toggleProjectSoundPack('extra')
+    expect(store.getState().mergedSounds.activeSoundPackIds).toEqual(['default-sounds', 'extra'])
     expect(store.getState().mergedSounds.instruments.some((i) => i.id === 'extra:warm-pad')).toBe(
       true
+    )
+    expect(store.getState().project.soundPacks?.map((p) => p.id)).toEqual([
+      'default-sounds',
+      'extra'
+    ])
+
+    // Switching to a brand-new project resets per-project sound packs independently
+    store.getState().newProject()
+    expect(store.getState().mergedSounds.activeSoundPackIds).toEqual(['default-sounds'])
+    expect(store.getState().mergedSounds.instruments.some((i) => i.id === 'extra:warm-pad')).toBe(
+      false
     )
 
     // Reload packs

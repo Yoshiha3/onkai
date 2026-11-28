@@ -154,6 +154,11 @@
   padding: 3px 6px;
 }
 
+.instrumentSelectMissing {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
 .controls {
   display: flex;
   align-items: center;

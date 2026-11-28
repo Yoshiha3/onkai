@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { TRACK_TYPES } from '@core/trackTypes'
+import { extractSoundPackIdFromInstrumentId } from '@packs/packMerger'
 import { isImeComposing } from '../shortcuts'
 import { useProjectStore } from '../store/useProjectStore'
 import styles from './TrackList.module.css'
@@ -8,6 +9,7 @@ export function TrackList() {
   const tracks = useProjectStore((s) => s.project.tracks)
   const selectedTrackId = useProjectStore((s) => s.selectedTrackId)
   const instruments = useProjectStore((s) => s.mergedSounds.instruments)
+  const availableSoundPacks = useProjectStore((s) => s.availableSoundPacks)
   const setSelectedTrackId = useProjectStore((s) => s.setSelectedTrackId)
   const addTrack = useProjectStore((s) => s.addTrack)
   const removeTrack = useProjectStore((s) => s.removeTrack)
@@ -71,6 +73,17 @@ export function TrackList() {
         {tracks.map((track, idx) => {
           const isSelected = track.id === selectedTrackId
           const compatibleInstruments = instruments.filter((i) => i.type === track.type)
+          const isMissingInstrument = !compatibleInstruments.some(
+            (i) => i.id === track.instrumentId
+          )
+          const missingPackId = isMissingInstrument
+            ? extractSoundPackIdFromInstrumentId(track.instrumentId)
+            : null
+          const isPackInstalled =
+            missingPackId !== null && availableSoundPacks.some((p) => p.meta.id === missingPackId)
+          const missingOptionLabel = isPackInstalled
+            ? `⚠ 無効: ${track.instrumentId}（無音）`
+            : `⚠ 未導入: ${track.instrumentId}（無音）`
           const instrumentGroups: Array<{ label: string; items: typeof compatibleInstruments }> = []
           for (const inst of compatibleInstruments) {
             const label = inst.packName ?? '標準'
@@ -192,12 +205,20 @@ export function TrackList() {
               </div>
 
               <select
-                className={styles.instrumentSelect}
+                className={`${styles.instrumentSelect} ${isMissingInstrument ? styles.instrumentSelectMissing : ''}`}
                 value={track.instrumentId}
                 onClick={(e) => e.stopPropagation()}
                 onChange={(e) => updateTrack(track.id, { instrumentId: e.target.value })}
                 aria-label={`${track.name} 音色`}
+                title={
+                  isMissingInstrument
+                    ? 'このトラックの音色が利用できないため無音になります'
+                    : undefined
+                }
               >
+                {isMissingInstrument && (
+                  <option value={track.instrumentId}>{missingOptionLabel}</option>
+                )}
                 {instrumentGroups.length > 1
                   ? instrumentGroups.map((group) => (
                       <optgroup key={group.label} label={group.label}>

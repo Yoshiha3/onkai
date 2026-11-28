@@ -94,6 +94,7 @@ export interface ProjectSlice {
   setBpm(bpm: number): void
   setBars(bars: number): void
   toggleLoop(): void
+  toggleProjectSoundPack(packId: string): void
   addTrack(type: TrackType): void
   removeTrack(trackId: string): void
   reorderTracks(fromIndex: number, toIndex: number): void

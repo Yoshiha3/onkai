@@ -18,7 +18,6 @@ test.describe('Onkai Electron E2E', () => {
       JSON.stringify({
         workspaceDir: tempWorkspace,
         activeThemePackIds: ['minimal-light'],
-        activeSoundPackIds: ['default-sounds'],
         noteLengthMode: 'last-used',
         noteInputMode: 'click',
         noteDrawKey: 'KeyA',
@@ -252,6 +251,7 @@ test.describe('Onkai Electron E2E', () => {
       await win.getByTestId('tab-sounds').click()
       const soundsModalBox = await modalDialog.boundingBox()
       expect(soundsModalBox!.height).toBe(editorModalBox!.height)
+      await expect(win.getByTestId('sound-packs-scope-hint')).toContainText('Evening Sketch')
       await expect(win.getByTestId('sound-toggle-default-sounds')).toHaveAttribute(
         'aria-checked',
         'true'
@@ -314,12 +314,53 @@ test.describe('Onkai Electron E2E', () => {
       await win.waitForSelector('[data-testid="home-view"]')
       await expect(win.getByTestId('project-card-0')).toContainText('136 BPM')
 
-      // 10. Create a new blank project from Home screen
+      // 10. Create a new blank project from Home screen and verify per-project sound packs stay isolated
       await win.getByTestId('home-new-project-btn').click()
       await win.waitForSelector('[data-testid="piano-roll"]')
       await expect(win.getByTestId('project-title')).toHaveText('Untitled')
       await expect(win.locator('[data-testid^="track-card-"]')).toHaveCount(2)
       await expect(win.getByTestId('track-name-track-synth-1')).toHaveText('Synth 1')
+      await expect(win.getByLabel('Synth 1 音色')).not.toContainText('Sample Pure Sine')
+
+      // 11. Open a project requiring an uninstalled sound pack and verify warning banner + silent label
+      writeFileSync(
+        join(tempWorkspace, 'projects', 'Missing Pack Song.json'),
+        JSON.stringify({
+          format: 'onkai/v1',
+          ppqn: 480,
+          title: 'Missing Pack Song',
+          bpm: 120,
+          bars: 4,
+          loopEnabled: true,
+          soundPacks: [
+            { id: 'default-sounds', name: 'Default Electronic Kit' },
+            { id: 'ghost-pack', name: 'Ghost Pack', version: '1.0.0' }
+          ],
+          tracks: [
+            {
+              id: 't-ghost',
+              name: 'Ghost Lead',
+              type: 'synth',
+              instrumentId: 'ghost-pack:lead',
+              colorIndex: 0,
+              volume: 0.8,
+              muted: false,
+              solo: false,
+              notes: []
+            }
+          ]
+        })
+      )
+      await win.getByTestId('home-btn').click()
+      await win.waitForSelector('[data-testid="home-view"]')
+      await win
+        .locator('[data-project-title="Missing Pack Song"] [data-testid^="project-edit-btn-"]')
+        .click()
+      await win.waitForSelector('[data-testid="missing-sound-packs-banner"]')
+      await expect(win.getByTestId('missing-sound-packs-banner')).toContainText(
+        'Ghost Pack (ghost-pack)'
+      )
+      await expect(win.getByLabel('Ghost Lead 音色')).toContainText('未導入: ghost-pack:lead')
 
       expect(pageErrors).toEqual([])
     } finally {

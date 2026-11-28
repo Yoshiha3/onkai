@@ -13,21 +13,17 @@ const SOUND_CATEGORY_SECTIONS: readonly {
 ]
 
 export function SoundPacksSettingsTab() {
+  const viewMode = useProjectStore((s) => s.viewMode)
+  const projectTitle = useProjectStore((s) => s.project.title)
   const availableSoundPacks = useProjectStore((s) => s.availableSoundPacks)
-  const activeSoundPackIds = useProjectStore((s) => s.settings.activeSoundPackIds)
-  const updateSettings = useProjectStore((s) => s.updateSettings)
+  const activeSoundPackIds = useProjectStore((s) => s.mergedSounds.activeSoundPackIds)
+  const missingSoundPacks = useProjectStore((s) => s.mergedSounds.missingSoundPacks)
+  const toggleProjectSoundPack = useProjectStore((s) => s.toggleProjectSoundPack)
   const reloadSoundPacks = useProjectStore((s) => s.reloadSoundPacks)
   const openFolder = useProjectStore((s) => s.openFolder)
 
+  const isProjectOpen = viewMode !== 'home'
   const activeSet = new Set(activeSoundPackIds)
-
-  const togglePack = (packId: string): void => {
-    if (packId === DEFAULT_SOUND_PACK_ID) return
-    const next = activeSet.has(packId)
-      ? activeSoundPackIds.filter((id) => id !== packId)
-      : [...activeSoundPackIds, packId]
-    void updateSettings({ activeSoundPackIds: next })
-  }
 
   const grouped = SOUND_CATEGORY_SECTIONS.map((section) => {
     const packs = availableSoundPacks
@@ -47,7 +43,7 @@ export function SoundPacksSettingsTab() {
     return (
       <div
         key={pack.meta.id}
-        className={`${styles.packRow} ${isActive ? styles.packRowActive : ''}`}
+        className={`${styles.packRow} ${isProjectOpen && isActive ? styles.packRowActive : ''}`}
         data-testid={`sound-item-${pack.meta.id}`}
       >
         <div className={styles.packLeft}>
@@ -59,27 +55,53 @@ export function SoundPacksSettingsTab() {
             <span className={styles.packDesc}>{pack.meta.description}</span>
           </div>
         </div>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={isActive}
-          aria-label={`${pack.meta.name} を${isActive ? '無効' : '有効'}にする`}
-          disabled={isPinnedBase}
-          className={`${styles.switch} ${isActive ? styles.switchOn : ''}`}
-          onClick={() => togglePack(pack.meta.id)}
-          data-testid={`sound-toggle-${pack.meta.id}`}
-        >
-          <span className={styles.switchThumb} />
-        </button>
+        {isProjectOpen && (
+          <button
+            type="button"
+            role="switch"
+            aria-checked={isActive}
+            aria-label={`${pack.meta.name} を${isActive ? '無効' : '有効'}にする`}
+            disabled={isPinnedBase}
+            className={`${styles.switch} ${isActive ? styles.switchOn : ''}`}
+            onClick={() => toggleProjectSoundPack(pack.meta.id)}
+            data-testid={`sound-toggle-${pack.meta.id}`}
+          >
+            <span className={styles.switchThumb} />
+          </button>
+        )}
       </div>
     )
   }
 
   return (
     <div className={styles.body}>
-      <p className={styles.hint}>
-        有効化した音源パックの音色をトラックの音色メニューから選択できます（標準ベースは常に有効・上書きなし）。
+      <p className={styles.hint} data-testid="sound-packs-scope-hint">
+        {isProjectOpen
+          ? `この設定は現在の曲（「${projectTitle}」）にのみ適用されます。有効化した音源パックの音色をトラックの音色メニューから選択できます（標準ベースは常に有効・上書きなし）。`
+          : '音源パックは曲ごとに設定します。曲を開いた状態で設定画面を開くと、その曲で使うパックを有効化できます。'}
       </p>
+
+      {isProjectOpen && missingSoundPacks.length > 0 && (
+        <div data-testid="settings-missing-sound-packs">
+          <div className={styles.sectionLabel}>不足しているパック（該当トラックは無音）</div>
+          <div className={styles.packList}>
+            {missingSoundPacks.map((ref) => (
+              <div key={ref.id} className={styles.packRow}>
+                <div className={styles.packLeft}>
+                  <div className={styles.packInfo}>
+                    <span className={styles.packName}>
+                      {ref.name ? `${ref.name} (${ref.id})` : ref.id}
+                    </span>
+                    <span className={styles.packDesc}>
+                      音源フォルダに配置して「再読み込み」すると元の音色が復元されます。
+                    </span>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {grouped.map((section) => (
         <div key={section.id}>

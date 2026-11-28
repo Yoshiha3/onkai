@@ -16,6 +16,9 @@ import styles from './App.module.css'
 export function App() {
   const viewMode = useProjectStore((s) => s.viewMode)
   const mergedTheme = useProjectStore((s) => s.mergedTheme)
+  const missingSoundPacks = useProjectStore((s) => s.mergedSounds.missingSoundPacks)
+  const openFolder = useProjectStore((s) => s.openFolder)
+  const reloadSoundPacks = useProjectStore((s) => s.reloadSoundPacks)
   const statusMessage = useProjectStore((s) => s.statusMessage)
   const clearStatusMessage = useProjectStore((s) => s.clearStatusMessage)
 
@@ -98,6 +101,39 @@ export function App() {
       ) : (
         <>
           <TransportBar />
+          {missingSoundPacks.length > 0 && (
+            <div
+              className={styles.warningBanner}
+              role="alert"
+              data-testid="missing-sound-packs-banner"
+            >
+              <span className={styles.warningText}>
+                不足している音源パック:{' '}
+                {missingSoundPacks
+                  .map((ref) => (ref.name ? `${ref.name} (${ref.id})` : ref.id))
+                  .join(', ')}{' '}
+                — 該当トラックは無音になります
+              </span>
+              <div className={styles.warningActions}>
+                <button
+                  type="button"
+                  className={styles.warningBtn}
+                  onClick={() => void openFolder('sounds')}
+                  data-testid="missing-packs-open-folder-btn"
+                >
+                  音源フォルダを開く
+                </button>
+                <button
+                  type="button"
+                  className={styles.warningBtn}
+                  onClick={() => void reloadSoundPacks()}
+                  data-testid="missing-packs-reload-btn"
+                >
+                  再読み込み
+                </button>
+              </div>
+            </div>
+          )}
           <main className={styles.workspace}>
             <TrackList />
             <PianoRoll />

@@ -1,11 +1,10 @@
 import {
   DEFAULT_NOTE_DRAW_KEY,
   DEFAULT_NOTE_INPUT_MODE,
-  DEFAULT_SOUND_PACK_ID,
   DEFAULT_THEME_PACK_ID,
   type AppSettings
 } from '@core/types'
-import { mergeSoundPacks, mergeThemePacks } from '@packs/packMerger'
+import { mergeThemePacks, resolveProjectSounds } from '@packs/packMerger'
 import { INITIAL_MERGED_SOUNDS, INITIAL_MERGED_THEME } from '../helpers'
 import type { SettingsSlice, SliceRuntime, StoreGet, StoreSet } from '../types'
 
@@ -20,7 +19,6 @@ export function createSettingsSlice(
     settings: {
       workspaceDir: '',
       activeThemePackIds: [DEFAULT_THEME_PACK_ID],
-      activeSoundPackIds: [DEFAULT_SOUND_PACK_ID],
       noteLengthMode: 'last-used',
       noteInputMode: DEFAULT_NOTE_INPUT_MODE,
       noteDrawKey: DEFAULT_NOTE_DRAW_KEY,
@@ -45,8 +43,7 @@ export function createSettingsSlice(
 
     async reloadSoundPacks() {
       const soundPacks = await deps.platform.listSoundPacks()
-      const { settings } = get()
-      const mergedSounds = mergeSoundPacks(soundPacks, settings.activeSoundPackIds)
+      const mergedSounds = resolveProjectSounds(get().project, soundPacks)
       set({
         availableSoundPacks: soundPacks,
         mergedSounds,
@@ -55,7 +52,7 @@ export function createSettingsSlice(
     },
 
     async updateSettings(patch) {
-      const { settings, availableThemePacks, availableSoundPacks } = get()
+      const { settings, availableThemePacks } = get()
       if (patch.saveMode !== undefined) {
         saveStrategies.disposeAll()
       }
@@ -67,12 +64,6 @@ export function createSettingsSlice(
         const mergedTheme = mergeThemePacks(availableThemePacks, patch.activeThemePackIds)
         nextSettings.activeThemePackIds = mergedTheme.activeThemePackIds
         statePatch.mergedTheme = mergedTheme
-      }
-
-      if (patch.activeSoundPackIds !== undefined) {
-        const mergedSounds = mergeSoundPacks(availableSoundPacks, patch.activeSoundPackIds)
-        nextSettings.activeSoundPackIds = mergedSounds.activeSoundPackIds
-        statePatch.mergedSounds = mergedSounds
       }
 
       await deps.platform.saveSettings(nextSettings)

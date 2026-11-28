@@ -132,7 +132,6 @@ describe('Theme & Sound Pack + Settings Pipeline (Integration)', () => {
     const initial = repo.load()
     expect(initial.workspaceDir).toBe(defaultWorkspace)
     expect(initial.activeThemePackIds).toEqual(['minimal-light'])
-    expect(initial.activeSoundPackIds).toEqual(['default-sounds'])
     expect(initial.noteLengthMode).toBe('last-used')
     expect(initial.noteInputMode).toBe('click')
     expect(initial.noteDrawKey).toBe('KeyA')
@@ -141,7 +140,6 @@ describe('Theme & Sound Pack + Settings Pipeline (Integration)', () => {
     repo.save({
       workspaceDir: customWorkspace,
       activeThemePackIds: ['minimal-dark'],
-      activeSoundPackIds: ['default-sounds'],
       noteLengthMode: 'grid-step',
       noteInputMode: 'key',
       noteDrawKey: 'KeyD',
@@ -150,7 +148,6 @@ describe('Theme & Sound Pack + Settings Pipeline (Integration)', () => {
     const reloaded = repo.load()
     expect(reloaded.workspaceDir).toBe(customWorkspace)
     expect(reloaded.activeThemePackIds).toEqual(['minimal-light', 'minimal-dark'])
-    expect(reloaded.activeSoundPackIds).toEqual(['default-sounds'])
     expect(reloaded.noteLengthMode).toBe('grid-step')
     expect(reloaded.noteInputMode).toBe('key')
     expect(reloaded.noteDrawKey).toBe('KeyD')

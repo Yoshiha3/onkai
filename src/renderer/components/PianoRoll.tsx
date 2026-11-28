@@ -60,10 +60,16 @@ export function PianoRoll() {
     () => (isDrum ? resolveDrumLanes(trackInstrument) : undefined),
     [isDrum, trackInstrument]
   )
+  const drumLaneCount = useMemo(() => {
+    if (!isDrum) return undefined
+    const baseCount = drumLanes?.length ?? 0
+    if (trackInstrument || !track) return baseCount
+    return Math.max(baseCount, ...track.notes.map((n) => n.pitch + 1))
+  }, [isDrum, drumLanes?.length, trackInstrument, track])
 
   const metrics = useMemo(
-    () => createPianoRollMetrics(Boolean(isDrum), project.bars, pxPerBeat, drumLanes?.length),
-    [isDrum, project.bars, pxPerBeat, drumLanes?.length]
+    () => createPianoRollMetrics(Boolean(isDrum), project.bars, pxPerBeat, drumLaneCount),
+    [isDrum, project.bars, pxPerBeat, drumLaneCount]
   )
 
   const interaction = usePianoRollInteraction({

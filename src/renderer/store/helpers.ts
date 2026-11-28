@@ -6,7 +6,7 @@ import {
   type MergedThemeConfig,
   type Project
 } from '@core/types'
-import { FALLBACK_VISUALIZER_PRESET } from '@packs/packMerger'
+import { FALLBACK_VISUALIZER_PRESET, resolveProjectSounds } from '@packs/packMerger'
 import type { SaveStrategyRegistry } from '@persistence/SaveStrategyRegistry'
 import type { LeaveDecision, SaveContext } from '@persistence/types'
 import type { ProjectStoreDeps, ProjectStoreState, SliceRuntime, StoreGet, StoreSet } from './types'
@@ -72,7 +72,8 @@ export const INITIAL_MERGED_SOUNDS: MergedSoundConfig = {
       synth: { waveform: 'sine', attack: 0.012, decay: 0.18, sustain: 0.55, release: 0.22 }
     },
     { id: 'basic-kit', name: 'Basic Rhythm Kit', type: 'drum' }
-  ]
+  ],
+  missingSoundPacks: []
 }
 
 export function createSliceRuntime(
@@ -102,7 +103,11 @@ export function createSliceRuntime(
     const state = get()
     const nextProject = updater(state.project)
     const nextHistory = pushHistory(state.history, nextProject)
-    set({ history: nextHistory, project: nextProject, isDirty: true })
+    const soundPatch =
+      state.availableSoundPacks.length > 0
+        ? { mergedSounds: resolveProjectSounds(nextProject, state.availableSoundPacks) }
+        : {}
+    set({ history: nextHistory, project: nextProject, isDirty: true, ...soundPatch })
     notifyProjectChanged()
   }
 

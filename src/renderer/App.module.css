@@ -13,6 +13,39 @@
   display: flex;
 }
 
+.warningBanner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 14px;
+  background: var(--bg-surface-alt);
+  border-bottom: 1px solid var(--danger);
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.warningText {
+  color: var(--danger);
+  font-weight: 500;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.warningActions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.warningBtn {
+  padding: 3px 8px;
+  font-size: 11px;
+}
+
 .toast {
   position: fixed;
   bottom: 44px;

@@ -9,7 +9,16 @@ import {
 } from '@core/history'
 import { clamp, cloneNotesForPaste, getNotesEndTick, moveNotes } from '@core/musicMath'
 import { canPasteNotesBetween, getTrackTypeSpec } from '@core/trackTypes'
-import { MAX_BARS, TICKS_PER_BAR, type Note, type Project, type Track } from '@core/types'
+import {
+  DEFAULT_SOUND_PACK_ID,
+  MAX_BARS,
+  TICKS_PER_BAR,
+  type Note,
+  type Project,
+  type SoundPackRef,
+  type Track
+} from '@core/types'
+import { resolveProjectSounds } from '@packs/packMerger'
 import { createId } from '../helpers'
 import type { ProjectSlice, SliceRuntime, StoreGet, StoreSet } from '../types'
 
@@ -33,6 +42,36 @@ export function createProjectSlice(
     setBpm: (bpm) => commit((p) => ({ ...p, bpm: clamp(Math.round(bpm), 40, 300) })),
     setBars: (bars) => commit((p) => ({ ...p, bars: clamp(Math.round(bars), 1, MAX_BARS) })),
     toggleLoop: () => commit((p) => ({ ...p, loopEnabled: !p.loopEnabled })),
+
+    toggleProjectSoundPack: (packId) => {
+      if (packId === DEFAULT_SOUND_PACK_ID) return
+      const { availableSoundPacks } = get()
+      commit((p) => {
+        const existingExtras = (p.soundPacks ?? []).filter((r) => r.id !== DEFAULT_SOUND_PACK_ID)
+        const hasPack = existingExtras.some((r) => r.id === packId)
+        let nextExtras: SoundPackRef[]
+        if (hasPack) {
+          nextExtras = existingExtras.filter((r) => r.id !== packId)
+        } else {
+          const found = availableSoundPacks.find((pack) => pack.meta.id === packId)
+          nextExtras = [
+            ...existingExtras,
+            found
+              ? { id: found.meta.id, name: found.meta.name, version: found.meta.version }
+              : { id: packId }
+          ]
+        }
+        if (nextExtras.length === 0) {
+          const { soundPacks: _removed, ...rest } = p
+          return rest
+        }
+        const basePack = availableSoundPacks.find((pack) => pack.meta.id === DEFAULT_SOUND_PACK_ID)
+        const baseRef: SoundPackRef = basePack
+          ? { id: basePack.meta.id, name: basePack.meta.name, version: basePack.meta.version }
+          : { id: DEFAULT_SOUND_PACK_ID }
+        return { ...p, soundPacks: [baseRef, ...nextExtras] }
+      })
+    },
 
     addTrack: (type) => {
       const { project, mergedSounds } = get()
@@ -260,18 +299,38 @@ export function createProjectSlice(
     },
 
     undo: () => {
-      const { history } = get()
+      const { history, availableSoundPacks } = get()
       if (!canUndo(history)) return
       const prev = undoHistory(history)
-      set({ history: prev, project: prev.present, selectedNoteIds: [], isDirty: true })
+      const soundPatch =
+        availableSoundPacks.length > 0
+          ? { mergedSounds: resolveProjectSounds(prev.present, availableSoundPacks) }
+          : {}
+      set({
+        history: prev,
+        project: prev.present,
+        selectedNoteIds: [],
+        isDirty: true,
+        ...soundPatch
+      })
       notifyProjectChanged()
     },
 
     redo: () => {
-      const { history } = get()
+      const { history, availableSoundPacks } = get()
       if (!canRedo(history)) return
       const next = redoHistory(history)
-      set({ history: next, project: next.present, selectedNoteIds: [], isDirty: true })
+      const soundPatch =
+        availableSoundPacks.length > 0
+          ? { mergedSounds: resolveProjectSounds(next.present, availableSoundPacks) }
+          : {}
+      set({
+        history: next,
+        project: next.present,
+        selectedNoteIds: [],
+        isDirty: true,
+        ...soundPatch
+      })
       notifyProjectChanged()
     },
 
