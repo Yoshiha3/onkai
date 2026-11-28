@@ -9,6 +9,7 @@ import {
   clampPxPerBeat,
   computeAnchoredScrollLeft,
   computePinchZoomPxPerBeat,
+  computeScrollLeftForTick,
   createPianoRollMetrics,
   SYNTH_MAX_PITCH,
   SYNTH_ROW_HEIGHT,
@@ -96,7 +97,9 @@ export function PianoRoll() {
     return () => observer.disconnect()
   }, [])
 
-  // Persist scroll position across Stage Mode transitions without triggering React re-renders
+  // Persist scroll position across Stage Mode transitions without triggering React re-renders.
+  // Avoid reading scroll offsets in cleanup because React 19 runs passive effect cleanups after
+  // DOM detach, when detached elements report 0.
   useEffect(() => {
     const el = scrollRef.current
     if (!el) return
@@ -106,7 +109,6 @@ export function PianoRoll() {
     el.addEventListener('scroll', onScroll, { passive: true })
     return () => {
       el.removeEventListener('scroll', onScroll)
-      projectStore.getState().setPianoRollScroll({ left: el.scrollLeft, top: el.scrollTop })
     }
   }, [])
 
@@ -142,18 +144,28 @@ export function PianoRoll() {
     return () => cancelAnimationFrame(raf)
   }, [activeThemePackIds])
 
-  // Restore saved scroll position, or center synth scroll around C4 on first visit to a track
+  // Restore saved scroll position (aligning horizontally to playhead when returning from Stage),
+  // or center synth scroll around C4 on first visit to a track
   // biome-ignore lint/correctness/useExhaustiveDependencies: restore or initialize scroll position when switching track or project
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = scrollRef.current
     if (!el) return
-    const saved = projectStore.getState().pianoRollScroll
-    el.scrollLeft = saved.left
-    if (saved.top !== null) {
-      el.scrollTop = saved.top
-      return
+    const state = projectStore.getState()
+    if (state.pendingScrollToPlayhead) {
+      state.consumeScrollToPlayhead()
+      el.scrollLeft = computeScrollLeftForTick({
+        tick: audioEngine.getCurrentTick(),
+        pxPerTick: metrics.pxPerTick,
+        viewWidth: el.clientWidth,
+        contentWidth: metrics.contentWidth
+      })
+    } else {
+      el.scrollLeft = state.pianoRollScroll.left
     }
-    if (!isDrum) {
+
+    if (state.pianoRollScroll.top !== null) {
+      el.scrollTop = state.pianoRollScroll.top
+    } else if (!isDrum) {
       const c4Row = SYNTH_MAX_PITCH - 60
       el.scrollTop = Math.max(0, c4Row * SYNTH_ROW_HEIGHT - el.clientHeight * 0.45)
     } else {

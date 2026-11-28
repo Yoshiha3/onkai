@@ -176,7 +176,7 @@ export function createWorkspaceSlice(
       const canLeave = await get().prepareLeaveCurrentProject(askDecision)
       if (!canLeave) return false
       const lastPath = get().currentFilePath
-      set({ viewMode: 'home', selectedNoteIds: [] })
+      set({ viewMode: 'home', selectedNoteIds: [], pendingScrollToPlayhead: false })
       await get().refreshWorkspaceProjects()
       if (lastPath && get().workspaceProjects.some((p) => p.filePath === lastPath)) {
         set({ selectedHomeProjectPath: lastPath })

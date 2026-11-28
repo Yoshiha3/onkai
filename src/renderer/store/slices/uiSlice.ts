@@ -17,6 +17,7 @@ export function createUiSlice(
     pxPerBeat: DEFAULT_PX_PER_BEAT,
     pianoRollToolMode: 'draw',
     pianoRollScroll: { left: 0, top: null },
+    pendingScrollToPlayhead: false,
     lastNoteDurationTick: PPQN / 2,
     viewMode: 'home',
     settingsOpen: false,
@@ -44,12 +45,18 @@ export function createUiSlice(
       current.resolve(decision)
     },
 
-    setViewMode: (viewMode) => set({ viewMode }),
+    setViewMode: (viewMode) =>
+      set((s) => ({
+        viewMode,
+        pendingScrollToPlayhead:
+          s.viewMode === 'stage' && viewMode === 'edit' ? true : s.pendingScrollToPlayhead
+      })),
     setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
     setGridDivision: (gridDivision) => set({ gridDivision }),
     setPxPerBeat: (pxPerBeat) => set({ pxPerBeat: clampPxPerBeat(pxPerBeat) }),
     setPianoRollToolMode: (pianoRollToolMode) => set({ pianoRollToolMode }),
     setPianoRollScroll: (pianoRollScroll) => set({ pianoRollScroll }),
+    consumeScrollToPlayhead: () => set({ pendingScrollToPlayhead: false }),
     setLastNoteDurationTick: (ticks) =>
       set({ lastNoteDurationTick: Math.max(30, Math.round(ticks)) }),
     setIsPlaying: (isPlaying) => set({ isPlaying }),

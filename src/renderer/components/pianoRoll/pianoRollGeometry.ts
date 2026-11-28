@@ -18,6 +18,7 @@ export const PINCH_ZOOM_SENSITIVITY = 0.008
 
 export const AUTO_SCROLL_EDGE_PX = 36
 export const AUTO_SCROLL_MAX_SPEED_PX = 18
+export const PLAYHEAD_ANCHOR_RATIO = 0.28
 
 export function clampPxPerBeat(pxPerBeat: number): number {
   return Math.round(clamp(pxPerBeat, MIN_PX_PER_BEAT, MAX_PX_PER_BEAT) * 100) / 100
@@ -40,6 +41,22 @@ export function computeAnchoredScrollLeft(params: {
   const anchorGridX = currentScrollLeft + gridViewX
   const nextAnchorGridX = (anchorGridX / oldPxPerBeat) * newPxPerBeat
   return Math.max(0, nextAnchorGridX - gridViewX)
+}
+
+export function computeScrollLeftForTick(params: {
+  tick: number
+  pxPerTick: number
+  viewWidth: number
+  contentWidth: number
+  anchorRatio?: number
+}): number {
+  const { tick, pxPerTick, viewWidth, contentWidth, anchorRatio = PLAYHEAD_ANCHOR_RATIO } = params
+  if (pxPerTick <= 0) return 0
+  const maxScrollLeft = Math.max(0, contentWidth - viewWidth)
+  if (maxScrollLeft === 0) return 0
+  const gridWidth = Math.max(0, viewWidth - KEY_COL_WIDTH)
+  const target = Math.max(0, tick) * pxPerTick - gridWidth * anchorRatio
+  return clamp(Math.round(target), 0, maxScrollLeft)
 }
 
 export function computeEdgeAutoScrollDelta(

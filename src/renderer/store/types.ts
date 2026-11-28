@@ -45,6 +45,7 @@ export interface UiSlice {
   pxPerBeat: number
   pianoRollToolMode: PianoRollToolMode
   pianoRollScroll: PianoRollScrollState
+  pendingScrollToPlayhead: boolean
   lastNoteDurationTick: number
   viewMode: ViewMode
   settingsOpen: boolean
@@ -62,6 +63,7 @@ export interface UiSlice {
   setPxPerBeat(pxPerBeat: number): void
   setPianoRollToolMode(mode: PianoRollToolMode): void
   setPianoRollScroll(scroll: PianoRollScrollState): void
+  consumeScrollToPlayhead(): void
   setLastNoteDurationTick(ticks: number): void
   setIsPlaying(playing: boolean): void
   setSelectedTrackId(trackId: string): void

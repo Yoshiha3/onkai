@@ -30,6 +30,7 @@ export type LoadedProjectState = Pick<
   | 'clipboardNotes'
   | 'clipboardTrackType'
   | 'pianoRollScroll'
+  | 'pendingScrollToPlayhead'
   | 'currentFilePath'
   | 'isDirty'
   | 'viewMode'
@@ -47,6 +48,7 @@ export function buildLoadedProjectState(
     clipboardNotes: [],
     clipboardTrackType: null,
     pianoRollScroll: { left: 0, top: null },
+    pendingScrollToPlayhead: false,
     currentFilePath: filePath,
     isDirty: false,
     viewMode: 'edit'

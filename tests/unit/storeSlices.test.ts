@@ -77,12 +77,18 @@ describe('Store Slices: uiSlice', () => {
     store.getState().setPianoRollToolMode('select')
     store.getState().setPianoRollScroll({ left: 320, top: 480 })
 
-    // Switching to Stage Mode and back preserves editor zoom, tool, and scroll position
+    // Switching to Stage Mode and back preserves editor zoom, tool, and scroll position,
+    // and requests horizontal alignment to the current Stage playhead position
+    expect(store.getState().pendingScrollToPlayhead).toBe(false)
     store.getState().setViewMode('stage')
+    expect(store.getState().pendingScrollToPlayhead).toBe(false)
     store.getState().setViewMode('edit')
+    expect(store.getState().pendingScrollToPlayhead).toBe(true)
     expect(store.getState().pxPerBeat).toBe(132)
     expect(store.getState().pianoRollToolMode).toBe('select')
     expect(store.getState().pianoRollScroll).toEqual({ left: 320, top: 480 })
+    store.getState().consumeScrollToPlayhead()
+    expect(store.getState().pendingScrollToPlayhead).toBe(false)
 
     // selectAllNotes selects every note on the currently selected track
     const activeTrack = store
@@ -430,6 +436,7 @@ describe('Store Slices: workspaceSlice error handling & fallbacks', () => {
     expect(loadedEmpty.clipboardNotes).toEqual([])
     expect(loadedEmpty.clipboardTrackType).toBeNull()
     expect(loadedEmpty.pianoRollScroll).toEqual({ left: 0, top: null })
+    expect(loadedEmpty.pendingScrollToPlayhead).toBe(false)
     expect(loadedEmpty.currentFilePath).toBeNull()
     expect(loadedEmpty.isDirty).toBe(false)
     expect(loadedEmpty.viewMode).toBe('edit')

@@ -6,6 +6,7 @@ import {
   computeAnchoredScrollLeft,
   computeEdgeAutoScrollDelta,
   computePinchZoomPxPerBeat,
+  computeScrollLeftForTick,
   computeVisibleBounds,
   contentXToTick,
   contentYToPitch,
@@ -101,5 +102,52 @@ describe('pianoRollGeometry', () => {
     const bottomRight = computeEdgeAutoScrollDelta(955, 595, 960, 600)
     expect(bottomRight.dx).toBeGreaterThan(0)
     expect(bottomRight.dy).toBeGreaterThan(0)
+  })
+
+  it('computes playhead-aligned scrollLeft clamped within timeline bounds', () => {
+    const metrics = createPianoRollMetrics(false, 16, 80)
+    const viewWidth = 1000
+    const maxScrollLeft = metrics.contentWidth - viewWidth
+
+    // Near start clamps to 0
+    expect(
+      computeScrollLeftForTick({
+        tick: 0,
+        pxPerTick: metrics.pxPerTick,
+        viewWidth,
+        contentWidth: metrics.contentWidth
+      })
+    ).toBe(0)
+
+    // Mid-song places playhead at ~28% of visible grid width
+    const midTick = 8 * 1920
+    const midScroll = computeScrollLeftForTick({
+      tick: midTick,
+      pxPerTick: metrics.pxPerTick,
+      viewWidth,
+      contentWidth: metrics.contentWidth
+    })
+    const expectedGridX = (viewWidth - KEY_COL_WIDTH) * 0.28
+    expect(midTick * metrics.pxPerTick - midScroll).toBeCloseTo(expectedGridX, 0)
+
+    // Near end clamps to maxScrollLeft
+    expect(
+      computeScrollLeftForTick({
+        tick: metrics.totalTicks,
+        pxPerTick: metrics.pxPerTick,
+        viewWidth,
+        contentWidth: metrics.contentWidth
+      })
+    ).toBe(maxScrollLeft)
+
+    // Content narrower than viewport stays at 0
+    expect(
+      computeScrollLeftForTick({
+        tick: 960,
+        pxPerTick: metrics.pxPerTick,
+        viewWidth: metrics.contentWidth + 200,
+        contentWidth: metrics.contentWidth
+      })
+    ).toBe(0)
   })
 })
