@@ -92,10 +92,21 @@ export function mergeThemePacks(
   }
 }
 
+export type SoundPackCategory = 'both' | 'synth' | 'drum'
+
+export function getSoundPackCategory(pack: SoundPack): SoundPackCategory {
+  const hasSynth = pack.instruments.some((i) => i.type === 'synth')
+  const hasDrum = pack.instruments.some((i) => i.type === 'drum')
+  if (hasSynth && hasDrum) return 'both'
+  if (hasDrum) return 'drum'
+  return 'synth'
+}
+
 /**
- * Merges active sound packs in order (lowest -> highest priority).
- * When `baseSoundPackId` exists in `allPacks`, it is ALWAYS pinned as the lowest base layer
- * so standard instruments and drum kits can never disappear when toggling packs or themes.
+ * Collects instruments from active sound packs without cross-pack overriding.
+ * When `baseSoundPackId` exists in `allPacks`, it is ALWAYS pinned as the base pack so
+ * standard instruments remain available. User pack instruments are namespaced as
+ * `<packId>:<instrumentId>` so packs can be freely toggled without colliding.
  */
 export function mergeSoundPacks(
   allPacks: readonly SoundPack[],
@@ -104,15 +115,28 @@ export function mergeSoundPacks(
 ): MergedSoundConfig {
   const orderedPacks = resolveLayeredPacks(allPacks, activeSoundPackIds, baseSoundPackId)
 
-  const instrumentMap = new Map<string, InstrumentDef>()
+  const instruments: InstrumentDef[] = []
+  const seenIds = new Set<string>()
+
   for (const pack of orderedPacks) {
+    const isBase = pack.meta.id === baseSoundPackId
+    const inheritDefaultDrumLanes = pack.meta.inheritDefaultDrumLanes === true
     for (const inst of pack.instruments) {
-      instrumentMap.set(inst.id, inst)
+      const resolvedId = isBase ? inst.id : `${pack.meta.id}:${inst.id}`
+      if (seenIds.has(resolvedId)) continue
+      seenIds.add(resolvedId)
+      instruments.push({
+        ...inst,
+        id: resolvedId,
+        packId: pack.meta.id,
+        packName: pack.meta.name,
+        ...(inst.type === 'drum' ? { inheritDefaultDrumLanes } : {})
+      })
     }
   }
 
   return {
     activeSoundPackIds: orderedPacks.map((p) => p.meta.id),
-    instruments: Array.from(instrumentMap.values())
+    instruments
   }
 }

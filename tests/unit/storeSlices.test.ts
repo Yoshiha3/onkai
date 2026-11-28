@@ -150,7 +150,9 @@ describe('Store Slices: settingsSlice', () => {
     await store.getState().initialize()
     await store.getState().updateSettings({ activeSoundPackIds: ['extra'] })
     expect(store.getState().settings.activeSoundPackIds).toEqual(['default-sounds', 'extra'])
-    expect(store.getState().mergedSounds.instruments.some((i) => i.id === 'warm-pad')).toBe(true)
+    expect(store.getState().mergedSounds.instruments.some((i) => i.id === 'extra:warm-pad')).toBe(
+      true
+    )
 
     // Reload packs
     platform.themePacks = [createSampleThemePack('minimal-light', '#eeeeee')]

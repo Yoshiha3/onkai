@@ -1,20 +1,20 @@
 [
   // =========================================================================
-  // Onkai 音源パック: instruments.jsonc（追加・上書きする音色定義）
+  // Onkai 音源パック: instruments.jsonc（追加するシンセ・ドラム音色定義）
   //
-  // - 新しい "id" を書くと音色リストに追加されます。
-  // - 標準音色と同じ "id"（例: "soft-sine", "warm-triangle", "chip-square",
-  //   "clean-saw", "pluck-synth", "glass-bell"）を書くとその音色を上書きできます。
+  // - 有効化したパックの音色は他のパックを上書きせず、トラックの音色メニューから選べます。
   // - 編集後は「設定 → 音源パック → 再読み込み」で反映されます。
   // =========================================================================
+
+  // --- 1. シンセ音色のサンプル（最もシンプルな構成） ---
   {
-    // 【必須】音色の一意なID（プロジェクトファイル内でもこのIDで参照されます）
+    // 【必須】パック内で一意な音色ID
     "id": "sample-pure-sine",
 
     // 【必須】トラックの音色プルダウンに表示される名前
     "name": "Sample Pure Sine",
 
-    // 【必須】トラック種別: "synth"（シンセ音色）| "drum"（ドラムキット）
+    // 【必須】トラック種別: "synth" | "drum"
     "type": "synth",
 
     // type が "synth" のときに使用するシンセパラメータ
@@ -39,20 +39,86 @@
     }
   },
 
-  // --- 2音色目を追加する例（コメントを外すとリストに追加されます） ---
-  // {
-  //   "id": "sample-retro-square",
-  //   "name": "Sample Retro Square",
-  //   "type": "synth",
-  //   "synth": {
-  //     "waveform": "square",
-  //     "attack": 0.005,
-  //     "decay": 0.12,
-  //     "sustain": 0.4,
-  //     "release": 0.12,
-  //     "filterCutoff": 2400,
-  //     "detuneCents": 3,
-  //     "gainScale": 0.55
-  //   }
-  // },
+  // --- 2. ドラムキットのサンプル ---
+  // pack.jsonc で "inheritDefaultDrumLanes": true にしているため、
+  // 下に書いていない標準レーン（snare, hihat-closed, hihat-open, clap, rim, tom-low, tom-high, cymbal）は
+  // 自動的に標準キットの音色が引き継がれます。
+  // 新しい "id" を書くと、ピアノロールに新規レーンとして追加されます。
+  {
+    "id": "sample-drum-kit",
+    "name": "Sample Drum Kit",
+    "type": "drum",
+    "drum": {
+      // 【任意】キット全体の音量倍率（省略時は 1.0）
+      "gainScale": 1.0,
+
+      // 【必須】レーン定義の配列
+      // 各レーンは tone（オシレータ）/ noise（フィルタ付きノイズ）/ metallic（金属倍音）を
+      // 必要なものだけ組み合わせて音を作ります。
+      "lanes": [
+        // 標準レーン "kick" を少しタイトな音に差し替える例
+        {
+          "id": "kick",
+          "label": "Kick",
+          // 【任意】レーン単体の音量倍率（省略時は 1.0）
+          "gainScale": 1.0,
+          // 【任意】トーン成分（Kick, Snare胴, Rim, Tom 等）
+          "tone": {
+            "waveform": "sine",  // "sine" | "square" | "sawtooth" | "triangle"
+            "startFreq": 160,    // 開始周波数（Hz）
+            "endFreq": 45,       // 【任意】終了周波数（Hz・省略時はピッチ変化なし）
+            "pitchDecay": 0.08,  // 【任意】startFreq → endFreq の変化時間（秒）
+            "decay": 0.18,       // 音量減衰時間（秒）
+            "gain": 1.0          // 【任意】成分内の音量比率（省略時は 1.0）
+          }
+        },
+
+        // 新規レーンを追加する例（標準9レーンの上に "Cowbell" 行が追加されます）
+        {
+          "id": "cowbell",
+          "label": "Cowbell",
+          "gainScale": 0.7,
+          "tone": {
+            "waveform": "square",
+            "startFreq": 560,
+            "endFreq": 540,
+            "pitchDecay": 0.02,
+            "decay": 0.14,
+            "gain": 0.5
+          }
+        },
+
+        // --- その他の標準レーン・全プロパティの記述例（コメントを外して編集できます） ---
+        // {
+        //   "id": "snare",
+        //   "label": "Snare",
+        //   "gainScale": 1.0,
+        //   "tone": { "waveform": "triangle", "startFreq": 210, "endFreq": 110, "pitchDecay": 0.08, "decay": 0.11, "gain": 0.55 },
+        //   // 【任意】ノイズ成分（Snare響き線, HiHat, Clap, Cymbal 等）
+        //   "noise": {
+        //     "filterType": "highpass",     // "highpass" | "bandpass" | "lowpass"
+        //     "filterFreq": 1100,           // フィルタ周波数（Hz）
+        //     // "filterEndFreq": 4200,     // 【任意】減衰先のフィルタ周波数（Hz）
+        //     // "filterQ": 1.2,            // 【任意】フィルタのQ値（bandpass 等）
+        //     "decay": 0.16,                // 減衰時間（秒）
+        //     "gain": 0.75,                 // 【任意】成分内の音量比率（省略時は 0.6）
+        //     // "burstOffsets": [0, 0.012, 0.024], // 【任意】Clap などの連打オフセット秒配列
+        //   }
+        // },
+        // {
+        //   "id": "cymbal",
+        //   "label": "Cymbal",
+        //   "gainScale": 0.95,
+        //   "noise": { "filterType": "highpass", "filterFreq": 2100, "filterEndFreq": 4200, "decay": 1.85, "gain": 0.52 },
+        //   // 【任意】メタリック成分（シンバル用の非調和スクエア波群）
+        //   "metallic": {
+        //     "freqs": [205.3, 304.4, 369.6, 522.7, 540.0, 800.0],
+        //     "filterFreq": 3200,           // 【任意】ハイパス周波数（Hz）
+        //     "decay": 1.65,                // 減衰時間（秒）
+        //     "gain": 0.08                  // 【任意】成分内の音量比率（省略時は 0.1）
+        //   }
+        // },
+      ]
+    }
+  },
 ]

@@ -71,6 +71,13 @@ export function TrackList() {
         {tracks.map((track, idx) => {
           const isSelected = track.id === selectedTrackId
           const compatibleInstruments = instruments.filter((i) => i.type === track.type)
+          const instrumentGroups: Array<{ label: string; items: typeof compatibleInstruments }> = []
+          for (const inst of compatibleInstruments) {
+            const label = inst.packName ?? '標準'
+            const existing = instrumentGroups.find((g) => g.label === label)
+            if (existing) existing.items.push(inst)
+            else instrumentGroups.push({ label, items: [inst] })
+          }
           const isDragging = draggingIndex === idx
           const isDropAbove =
             draggingIndex !== null && dropTargetIndex === idx && draggingIndex > idx
@@ -191,11 +198,21 @@ export function TrackList() {
                 onChange={(e) => updateTrack(track.id, { instrumentId: e.target.value })}
                 aria-label={`${track.name} 音色`}
               >
-                {compatibleInstruments.map((inst) => (
-                  <option key={inst.id} value={inst.id}>
-                    {inst.name}
-                  </option>
-                ))}
+                {instrumentGroups.length > 1
+                  ? instrumentGroups.map((group) => (
+                      <optgroup key={group.label} label={group.label}>
+                        {group.items.map((inst) => (
+                          <option key={inst.id} value={inst.id}>
+                            {inst.name}
+                          </option>
+                        ))}
+                      </optgroup>
+                    ))
+                  : compatibleInstruments.map((inst) => (
+                      <option key={inst.id} value={inst.id}>
+                        {inst.name}
+                      </option>
+                    ))}
               </select>
 
               <div className={styles.controls} onClick={(e) => e.stopPropagation()}>

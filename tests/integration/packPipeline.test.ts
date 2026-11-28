@@ -5,6 +5,7 @@ import { join, resolve } from 'path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { loadAllSoundPacks, loadAllThemePacks } from '../../src/main/packRepository'
 import { SettingsRepository } from '../../src/main/settingsRepository'
+import { resolveDrumLanes } from '@core/drumKits'
 import { mergeSoundPacks, mergeThemePacks } from '@packs/packMerger'
 import { applyPackTheme } from '@packs/themeApplier'
 
@@ -88,13 +89,13 @@ describe('Theme & Sound Pack + Settings Pipeline (Integration)', () => {
     expect(mergedTheme.tokens['--bg-app']).toBe('#16191f')
     expect(mergedTheme.tokens['--accent-primary']).toBe('#22aa88')
 
-    // Sounds are completely independent and always retain default-sounds + user pack
+    // Sounds are completely independent and always retain default-sounds + user pack without overriding
     const mergedSounds = mergeSoundPacks(sounds, ['retro-pack'])
     expect(mergedSounds.activeSoundPackIds).toEqual(['default-sounds', 'retro-pack'])
     expect(mergedSounds.instruments.some((i) => i.id === 'soft-sine')).toBe(true)
     expect(mergedSounds.instruments.some((i) => i.id === 'glass-bell')).toBe(true)
     expect(mergedSounds.instruments.some((i) => i.id === 'basic-kit')).toBe(true)
-    expect(mergedSounds.instruments.some((i) => i.id === 'retro-pulse')).toBe(true)
+    expect(mergedSounds.instruments.some((i) => i.id === 'retro-pack:retro-pulse')).toBe(true)
 
     applyPackTheme(mergedTheme, document)
     expect(document.documentElement.style.getPropertyValue('--bg-app')).toBe('#16191f')
@@ -196,7 +197,21 @@ describe('Theme & Sound Pack + Settings Pipeline (Integration)', () => {
     const sampleSound = sounds.find((p) => p.meta.id === 'sample-sound')
     expect(sampleSound).toBeDefined()
     expect(sampleSound?.source).toBe('user')
-    expect(sampleSound?.instruments.map((i) => i.id)).toEqual(['sample-pure-sine'])
+    expect(sampleSound?.meta.inheritDefaultDrumLanes).toBe(true)
+    expect(sampleSound?.instruments.map((i) => i.id)).toEqual([
+      'sample-pure-sine',
+      'sample-drum-kit'
+    ])
+
+    // Merged sample drum kit inherits 9 default lanes and appends custom "cowbell" lane
+    const mergedSampleSounds = mergeSoundPacks(sounds, ['sample-sound'])
+    const sampleDrum = mergedSampleSounds.instruments.find(
+      (i) => i.id === 'sample-sound:sample-drum-kit'
+    )
+    expect(sampleDrum).toBeDefined()
+    const resolvedLanes = resolveDrumLanes(sampleDrum)
+    expect(resolvedLanes).toHaveLength(10)
+    expect(resolvedLanes[9]).toMatchObject({ id: 'cowbell', label: 'Cowbell', pitch: 9 })
 
     // Deleting the sample pack and restarting does not resurrect it
     rmSync(join(workspaceDir, 'themes', 'sample-theme'), { recursive: true, force: true })

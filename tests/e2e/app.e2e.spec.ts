@@ -275,11 +275,12 @@ test.describe('Onkai Electron E2E', () => {
 
       await win.getByTestId('settings-close-btn').click()
       await win.waitForTimeout(250)
-      // Verify standard synth & drum instruments remain intact AND seeded sample synth appears!
+      // Verify standard synth & drum instruments remain intact AND seeded sample synth & drum appear!
       await expect(win.getByLabel('Main Lead 音色')).toContainText('Soft Sine')
       await expect(win.getByLabel('Main Lead 音色')).toContainText('Glass Bell')
       await expect(win.getByLabel('Main Lead 音色')).toContainText('Sample Pure Sine')
       await expect(win.getByLabel('Rhythm 音色')).toContainText('Basic Rhythm Kit')
+      await expect(win.getByLabel('Rhythm 音色')).toContainText('Sample Drum Kit')
       await win.screenshot({ path: join(ARTIFACT_DIR, 'edit-minimal-dark.png') })
 
       // 8. Return to Home screen (auto-save flushes edits with no confirmation popup)

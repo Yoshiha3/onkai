@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { SoundPack, ThemePack } from '@core/types'
-import { mergeSoundPacks, mergeThemePacks } from '@packs/packMerger'
+import { getSoundPackCategory, mergeSoundPacks, mergeThemePacks } from '@packs/packMerger'
 
 const lightTheme: ThemePack = {
   meta: {
@@ -100,13 +100,25 @@ describe('mergeThemePacks & mergeSoundPacks', () => {
     expect(fallback.activeThemePackIds).toEqual(['minimal-light'])
   })
 
-  it('always pins default-sounds as the lowest sound layer and overrides/adds instruments on top', () => {
+  it('pins default-sounds and appends user sound packs without overriding or colliding', () => {
     // Even if activeSoundPackIds omits default-sounds, it is pinned at index 0
+    // User pack instruments are namespaced so identical raw IDs never override default-sounds
     const merged = mergeSoundPacks([defaultSounds, extraSounds], ['chiptune'])
     expect(merged.activeSoundPackIds).toEqual(['default-sounds', 'chiptune'])
-    expect(merged.instruments.map((i) => i.id)).toEqual(['soft-sine', 'basic-kit', 'extra-bell'])
-    // chiptune overrides soft-sine while keeping basic-kit intact
-    expect(merged.instruments.find((i) => i.id === 'soft-sine')?.name).toBe('Retro Sine')
+    expect(merged.instruments.map((i) => i.id)).toEqual([
+      'soft-sine',
+      'basic-kit',
+      'chiptune:soft-sine',
+      'chiptune:extra-bell'
+    ])
+    expect(merged.instruments.find((i) => i.id === 'soft-sine')?.name).toBe('Soft Sine')
+    expect(merged.instruments.find((i) => i.id === 'chiptune:soft-sine')?.name).toBe('Retro Sine')
+    expect(merged.instruments.find((i) => i.id === 'chiptune:soft-sine')?.packName).toBe(
+      'Chiptune Pack'
+    )
+
+    expect(getSoundPackCategory(defaultSounds)).toBe('both')
+    expect(getSoundPackCategory(extraSounds)).toBe('synth')
 
     const emptyRequest = mergeSoundPacks([defaultSounds, extraSounds], [])
     expect(emptyRequest.activeSoundPackIds).toEqual(['default-sounds'])
