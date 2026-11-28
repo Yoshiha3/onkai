@@ -4,7 +4,8 @@ import {
   DEFAULT_THEME_PACK_ID,
   type MergedSoundConfig,
   type MergedThemeConfig,
-  type Project
+  type Project,
+  type SoundPack
 } from '@core/types'
 import { FALLBACK_VISUALIZER_PRESET, resolveProjectSounds } from '@packs/packMerger'
 import type { SaveStrategyRegistry } from '@persistence/SaveStrategyRegistry'
@@ -19,6 +20,15 @@ export function createId(prefix: string): string {
 
 export function formatError(err: unknown): string {
   return err instanceof Error ? err.message : String(err)
+}
+
+export function buildProjectSoundPatch(
+  project: Project,
+  availableSoundPacks: readonly SoundPack[]
+): Partial<Pick<ProjectStoreState, 'mergedSounds'>> {
+  return availableSoundPacks.length > 0
+    ? { mergedSounds: resolveProjectSounds(project, availableSoundPacks) }
+    : {}
 }
 
 export type LoadedProjectState = Pick<
@@ -103,11 +113,12 @@ export function createSliceRuntime(
     const state = get()
     const nextProject = updater(state.project)
     const nextHistory = pushHistory(state.history, nextProject)
-    const soundPatch =
-      state.availableSoundPacks.length > 0
-        ? { mergedSounds: resolveProjectSounds(nextProject, state.availableSoundPacks) }
-        : {}
-    set({ history: nextHistory, project: nextProject, isDirty: true, ...soundPatch })
+    set({
+      history: nextHistory,
+      project: nextProject,
+      isDirty: true,
+      ...buildProjectSoundPatch(nextProject, state.availableSoundPacks)
+    })
     notifyProjectChanged()
   }
 

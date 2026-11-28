@@ -18,8 +18,7 @@ import {
   type SoundPackRef,
   type Track
 } from '@core/types'
-import { resolveProjectSounds } from '@packs/packMerger'
-import { createId } from '../helpers'
+import { buildProjectSoundPatch, createId } from '../helpers'
 import type { ProjectSlice, SliceRuntime, StoreGet, StoreSet } from '../types'
 
 export function createProjectSlice(
@@ -302,16 +301,12 @@ export function createProjectSlice(
       const { history, availableSoundPacks } = get()
       if (!canUndo(history)) return
       const prev = undoHistory(history)
-      const soundPatch =
-        availableSoundPacks.length > 0
-          ? { mergedSounds: resolveProjectSounds(prev.present, availableSoundPacks) }
-          : {}
       set({
         history: prev,
         project: prev.present,
         selectedNoteIds: [],
         isDirty: true,
-        ...soundPatch
+        ...buildProjectSoundPatch(prev.present, availableSoundPacks)
       })
       notifyProjectChanged()
     },
@@ -320,16 +315,12 @@ export function createProjectSlice(
       const { history, availableSoundPacks } = get()
       if (!canRedo(history)) return
       const next = redoHistory(history)
-      const soundPatch =
-        availableSoundPacks.length > 0
-          ? { mergedSounds: resolveProjectSounds(next.present, availableSoundPacks) }
-          : {}
       set({
         history: next,
         project: next.present,
         selectedNoteIds: [],
         isDirty: true,
-        ...soundPatch
+        ...buildProjectSoundPatch(next.present, availableSoundPacks)
       })
       notifyProjectChanged()
     },

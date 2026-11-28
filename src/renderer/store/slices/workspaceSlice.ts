@@ -1,6 +1,6 @@
 import { createDemoProject, createEmptyProject } from '@core/demoProject'
 import { mergeThemePacks, resolveProjectSounds } from '@packs/packMerger'
-import { buildLoadedProjectState, formatError } from '../helpers'
+import { buildLoadedProjectState, buildProjectSoundPatch, formatError } from '../helpers'
 import type { SliceRuntime, StoreGet, StoreSet, WorkspaceSlice } from '../types'
 
 export function createWorkspaceSlice(
@@ -73,12 +73,9 @@ export function createWorkspaceSlice(
         }
         const { project } = deps.codecs.decodeAuto(result.content)
         const resolvedPath = result.filePath ?? filePath
-        const soundPacks = get().availableSoundPacks
         set({
           ...buildLoadedProjectState(project, resolvedPath),
-          ...(soundPacks.length > 0
-            ? { mergedSounds: resolveProjectSounds(project, soundPacks) }
-            : {}),
+          ...buildProjectSoundPatch(project, get().availableSoundPacks),
           selectedHomeProjectPath: resolvedPath
         })
         return true
@@ -265,12 +262,9 @@ export function createWorkspaceSlice(
       if (result.canceled || !result.content) return false
       try {
         const { project } = deps.codecs.decodeAuto(result.content)
-        const soundPacks = get().availableSoundPacks
         set({
           ...buildLoadedProjectState(project, result.filePath ?? null),
-          ...(soundPacks.length > 0
-            ? { mergedSounds: resolveProjectSounds(project, soundPacks) }
-            : {}),
+          ...buildProjectSoundPatch(project, get().availableSoundPacks),
           statusMessage: `「${project.title}」を読み込みました`
         })
         return true
@@ -285,10 +279,9 @@ export function createWorkspaceSlice(
     newProject() {
       saveStrategies.disposeAll()
       const fresh = createEmptyProject()
-      const soundPacks = get().availableSoundPacks
       set({
         ...buildLoadedProjectState(fresh, null),
-        ...(soundPacks.length > 0 ? { mergedSounds: resolveProjectSounds(fresh, soundPacks) } : {}),
+        ...buildProjectSoundPatch(fresh, get().availableSoundPacks),
         statusMessage: '新規プロジェクトを作成しました'
       })
     }
