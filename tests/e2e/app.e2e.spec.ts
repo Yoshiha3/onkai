@@ -231,6 +231,10 @@ test.describe('Onkai Electron E2E', () => {
         'aria-checked',
         'false'
       )
+      await expect(win.getByTestId('theme-toggle-sample-theme')).toHaveAttribute(
+        'aria-checked',
+        'false'
+      )
       await win.getByTestId('theme-toggle-minimal-dark').click()
       await win.getByTestId('theme-toggle-minimal-light').click()
       await win.waitForTimeout(200)
@@ -252,6 +256,15 @@ test.describe('Onkai Electron E2E', () => {
         'true'
       )
       await expect(win.getByTestId('sound-toggle-default-sounds')).toBeDisabled()
+      await expect(win.getByTestId('sound-toggle-sample-sound')).toHaveAttribute(
+        'aria-checked',
+        'false'
+      )
+      await win.getByTestId('sound-toggle-sample-sound').click()
+      await expect(win.getByTestId('sound-toggle-sample-sound')).toHaveAttribute(
+        'aria-checked',
+        'true'
+      )
       await win.screenshot({ path: join(ARTIFACT_DIR, 'settings-sounds.png') })
 
       const darkBg = await win.evaluate(() =>
@@ -261,9 +274,10 @@ test.describe('Onkai Electron E2E', () => {
 
       await win.getByTestId('settings-close-btn').click()
       await win.waitForTimeout(250)
-      // Verify standard synth & drum instruments remain intact even with Minimal Light disabled!
+      // Verify standard synth & drum instruments remain intact AND seeded sample synth appears!
       await expect(win.getByLabel('Main Lead 音色')).toContainText('Soft Sine')
       await expect(win.getByLabel('Main Lead 音色')).toContainText('Glass Bell')
+      await expect(win.getByLabel('Main Lead 音色')).toContainText('Sample Pure Sine')
       await expect(win.getByLabel('Rhythm 音色')).toContainText('Basic Rhythm Kit')
       await win.screenshot({ path: join(ARTIFACT_DIR, 'edit-minimal-dark.png') })
 

@@ -12,6 +12,8 @@ extraResources:
     to: themes
   - from: resources/sounds
     to: sounds
+  - from: resources/samples
+    to: samples
   - from: build/icon.png
     to: icon.png
 artifactName: Onkai-${version}-${os}-${arch}.${ext}

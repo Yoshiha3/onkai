@@ -162,4 +162,47 @@ describe('Theme & Sound Pack + Settings Pipeline (Integration)', () => {
     expect(sanitized.noteInputMode).toBe('click')
     expect(sanitized.noteDrawKey).toBe('KeyA')
   })
+
+  it('seeds documented JSONC sample packs once without overwriting or resurrecting deleted samples', () => {
+    const tempRoot = mkdtempSync(join(tmpdir(), 'onkai-sample-seed-'))
+    tempDirs.push(tempRoot)
+
+    const userDataDir = join(tempRoot, 'userData')
+    const workspaceDir = join(tempRoot, 'Onkai')
+    mkdirSync(userDataDir, { recursive: true })
+
+    const samplesDir = resolve(__dirname, '../../resources/samples')
+    const builtinThemesDir = resolve(__dirname, '../../resources/themes')
+    const builtinSoundsDir = resolve(__dirname, '../../resources/sounds')
+
+    const repo = new SettingsRepository(userDataDir, workspaceDir)
+    expect(repo.seedSamplePacksIfNeeded(samplesDir)).toBe(true)
+
+    // Seeded JSONC sample packs load cleanly alongside built-in packs
+    const themes = loadAllThemePacks(builtinThemesDir, join(workspaceDir, 'themes'))
+    const sampleTheme = themes.find((p) => p.meta.id === 'sample-theme')
+    expect(sampleTheme).toBeDefined()
+    expect(sampleTheme?.source).toBe('user')
+    expect(sampleTheme?.tokens['--accent-primary']).toBe('#2a8c82')
+    expect(sampleTheme?.visualizer?.waveColor).toBe('#2a8c82')
+
+    const sounds = loadAllSoundPacks(builtinSoundsDir, join(workspaceDir, 'sounds'))
+    const sampleSound = sounds.find((p) => p.meta.id === 'sample-sound')
+    expect(sampleSound).toBeDefined()
+    expect(sampleSound?.source).toBe('user')
+    expect(sampleSound?.instruments.map((i) => i.id)).toEqual(['sample-pure-sine'])
+
+    // Deleting the sample pack and restarting does not resurrect it
+    rmSync(join(workspaceDir, 'themes', 'sample-theme'), { recursive: true, force: true })
+    const restartedRepo = new SettingsRepository(userDataDir, workspaceDir)
+    expect(restartedRepo.seedSamplePacksIfNeeded(samplesDir)).toBe(false)
+    const themesAfterDelete = loadAllThemePacks(builtinThemesDir, join(workspaceDir, 'themes'))
+    expect(themesAfterDelete.some((p) => p.meta.id === 'sample-theme')).toBe(false)
+
+    // Saving settings afterwards preserves the seeded flag
+    const saved = restartedRepo.load()
+    restartedRepo.save({ ...saved, noteLengthMode: 'grid-step' })
+    const thirdRepo = new SettingsRepository(userDataDir, workspaceDir)
+    expect(thirdRepo.seedSamplePacksIfNeeded(samplesDir)).toBe(false)
+  })
 })

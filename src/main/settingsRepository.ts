@@ -8,6 +8,9 @@ import {
   isValidNoteDrawKey,
   type AppSettings
 } from '@core/types'
+import { copySamplePacksToDirectory } from './packRepository'
+
+type PersistedSettings = AppSettings & { samplePacksSeeded?: boolean }
 
 export interface WorkspacePaths {
   root: string
@@ -56,6 +59,7 @@ function normalizeSoundPackIds(parsed: Partial<AppSettings>): string[] {
 export class SettingsRepository {
   private readonly settingsFilePath: string
   private readonly defaultWorkspaceDir: string
+  private samplePacksSeeded = false
 
   constructor(userDataDir: string, defaultWorkspaceDir: string) {
     this.settingsFilePath = join(userDataDir, 'settings.json')
@@ -73,12 +77,14 @@ export class SettingsRepository {
       saveMode: 'auto'
     }
     if (!existsSync(this.settingsFilePath)) {
+      this.samplePacksSeeded = false
       ensureWorkspaceDirectories(defaults.workspaceDir)
       return defaults
     }
     try {
       const raw = readFileSync(this.settingsFilePath, 'utf-8')
-      const parsed = JSON.parse(raw) as Partial<AppSettings>
+      const parsed = JSON.parse(raw) as Partial<PersistedSettings>
+      this.samplePacksSeeded = parsed.samplePacksSeeded === true
       const settings: AppSettings = {
         workspaceDir:
           typeof parsed.workspaceDir === 'string' && parsed.workspaceDir.trim().length > 0
@@ -105,6 +111,7 @@ export class SettingsRepository {
       ensureWorkspaceDirectories(settings.workspaceDir)
       return settings
     } catch {
+      this.samplePacksSeeded = false
       ensureWorkspaceDirectories(defaults.workspaceDir)
       return defaults
     }
@@ -113,7 +120,27 @@ export class SettingsRepository {
   save(settings: AppSettings): AppSettings {
     ensureWorkspaceDirectories(settings.workspaceDir)
     mkdirSync(dirname(this.settingsFilePath), { recursive: true })
-    writeFileSync(this.settingsFilePath, `${JSON.stringify(settings, null, 2)}\n`, 'utf-8')
+    const payload: PersistedSettings = this.samplePacksSeeded
+      ? { ...settings, samplePacksSeeded: true }
+      : settings
+    writeFileSync(this.settingsFilePath, `${JSON.stringify(payload, null, 2)}\n`, 'utf-8')
     return settings
+  }
+
+  /**
+   * Copies documented sample theme and sound packs into the workspace once.
+   * Recording the seeded flag prevents deleted/renamed samples from reappearing on restart.
+   */
+  seedSamplePacksIfNeeded(samplesRootDir: string): boolean {
+    const current = this.load()
+    if (this.samplePacksSeeded || !existsSync(samplesRootDir)) {
+      return false
+    }
+    const paths = ensureWorkspaceDirectories(current.workspaceDir)
+    copySamplePacksToDirectory(join(samplesRootDir, 'themes'), paths.themes)
+    copySamplePacksToDirectory(join(samplesRootDir, 'sounds'), paths.sounds)
+    this.samplePacksSeeded = true
+    this.save(current)
+    return true
   }
 }

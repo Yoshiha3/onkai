@@ -10,7 +10,7 @@ import {
 } from './security'
 import { SettingsRepository } from './settingsRepository'
 
-function getBuiltinResourcesSubdir(subdir: 'themes' | 'sounds'): string {
+function getBuiltinResourcesSubdir(subdir: 'themes' | 'sounds' | 'samples'): string {
   if (app.isPackaged) {
     return join(process.resourcesPath, subdir)
   }
@@ -67,6 +67,7 @@ void app.whenReady().then(() => {
   const defaultWorkspace = join(app.getPath('documents'), 'Onkai')
   const settingsRepo = new SettingsRepository(app.getPath('userData'), defaultWorkspace)
   settingsRepo.load()
+  settingsRepo.seedSamplePacksIfNeeded(getBuiltinResourcesSubdir('samples'))
 
   const guardedIpcMain = createGuardedIpcMain(ipcMain, (event) =>
     assertTrustedIpcEvent(event, rendererHtmlPath, devServerUrl)
