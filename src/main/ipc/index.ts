@@ -13,7 +13,7 @@ export interface IpcHandlerDeps {
   dialog: Pick<typeof dialog, 'showOpenDialog' | 'showSaveDialog'>
   shell: Pick<typeof shell, 'openPath' | 'trashItem'>
   settingsRepo: SettingsRepository
-  getBuiltinResourcesSubdir: (subdir: 'themes' | 'sounds') => string
+  getBuiltinResourcesSubdir: (subdir: 'themes' | 'sounds' | 'samples') => string
   approvedPaths?: ApprovedPathStore
   codecs?: CodecRegistry
 }

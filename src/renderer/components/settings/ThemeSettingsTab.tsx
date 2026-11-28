@@ -7,6 +7,7 @@ export function ThemeSettingsTab() {
   const activeThemePackIds = useProjectStore((s) => s.settings.activeThemePackIds)
   const updateSettings = useProjectStore((s) => s.updateSettings)
   const reloadThemePacks = useProjectStore((s) => s.reloadThemePacks)
+  const restoreSamplePacks = useProjectStore((s) => s.restoreSamplePacks)
   const openFolder = useProjectStore((s) => s.openFolder)
 
   return (
@@ -20,6 +21,7 @@ export function ThemeSettingsTab() {
       onChangeActiveIds={(ids) => void updateSettings({ activeThemePackIds: ids })}
       onOpenFolder={() => void openFolder('themes')}
       onReload={() => void reloadThemePacks()}
+      onRestoreSamples={() => void restoreSamplePacks('themes')}
     />
   )
 }

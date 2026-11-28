@@ -166,6 +166,10 @@ export class MemoryPlatformAdapter implements PlatformAdapter {
     return this.soundPacks
   }
 
+  async restoreSamplePacks(): Promise<void> {
+    // No-op in memory adapter
+  }
+
   async listWorkspaceProjects(): Promise<ProjectSummary[]> {
     const prefix = `${this.settings.workspaceDir}/projects/`
     const results: ProjectSummary[] = []

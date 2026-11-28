@@ -10,6 +10,7 @@ import type {
   OpenFileResult,
   OpenProjectFileOptions,
   PlatformAdapter,
+  SamplePackKind,
   SaveFileResult,
   SaveProjectFileOptions
 } from './types'
@@ -66,6 +67,10 @@ export class ElectronPlatformAdapter implements PlatformAdapter {
 
   listSoundPacks(): Promise<SoundPack[]> {
     return this.bridge.listSoundPacks()
+  }
+
+  restoreSamplePacks(kind: SamplePackKind): Promise<void> {
+    return this.bridge.restoreSamplePacks(kind)
   }
 
   listWorkspaceProjects(): Promise<ProjectSummary[]> {

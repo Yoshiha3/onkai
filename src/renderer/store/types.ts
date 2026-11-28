@@ -17,7 +17,7 @@ import type {
 } from '@core/types'
 import type { SaveStrategyRegistry } from '@persistence/SaveStrategyRegistry'
 import type { LeaveDecision, SaveContext } from '@persistence/types'
-import type { PlatformAdapter } from '@platform/types'
+import type { PlatformAdapter, SamplePackKind } from '@platform/types'
 
 import type { PianoRollToolMode } from '../components/pianoRoll/pianoRollInteraction'
 
@@ -81,6 +81,7 @@ export interface SettingsSlice {
 
   reloadThemePacks(): Promise<void>
   reloadSoundPacks(): Promise<void>
+  restoreSamplePacks(kind: SamplePackKind): Promise<void>
   updateSettings(patch: Partial<AppSettings>): Promise<void>
   chooseWorkspaceDir(): Promise<void>
   openFolder(target: WorkspaceFolderTarget): Promise<void>

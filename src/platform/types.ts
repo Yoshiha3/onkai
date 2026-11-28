@@ -39,6 +39,8 @@ export interface ExportFileOptions {
   data: Uint8Array
 }
 
+export type SamplePackKind = 'themes' | 'sounds'
+
 export interface PlatformAdapter {
   saveProjectFile(options: SaveProjectFileOptions): Promise<SaveFileResult>
   writeProjectFile(filePath: string, content: string): Promise<SaveFileResult>
@@ -50,6 +52,7 @@ export interface PlatformAdapter {
   openFolder(target: WorkspaceFolderTarget): Promise<void>
   listThemePacks(): Promise<ThemePack[]>
   listSoundPacks(): Promise<SoundPack[]>
+  restoreSamplePacks(kind: SamplePackKind): Promise<void>
   listWorkspaceProjects(): Promise<ProjectSummary[]>
   readWorkspaceProject(filePath: string): Promise<OpenFileResult>
   createWorkspaceProject(baseTitle: string, content: string): Promise<ProjectSummary>

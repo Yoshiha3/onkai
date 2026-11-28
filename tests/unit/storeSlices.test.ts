@@ -174,6 +174,14 @@ describe('Store Slices: settingsSlice', () => {
     await store.getState().reloadSoundPacks()
     expect(store.getState().statusMessage).toBe('音源パックを再読み込みしました')
 
+    const restoreSpy = vi.spyOn(platform, 'restoreSamplePacks')
+    await store.getState().restoreSamplePacks('themes')
+    expect(restoreSpy).toHaveBeenCalledWith('themes')
+    expect(store.getState().statusMessage).toBe('サンプルテーマを再生成しました')
+    await store.getState().restoreSamplePacks('sounds')
+    expect(restoreSpy).toHaveBeenCalledWith('sounds')
+    expect(store.getState().statusMessage).toBe('サンプル音源を再生成しました')
+
     await store.getState().openFolder('sounds')
     expect(openFolderSpy).toHaveBeenCalledWith('sounds')
 

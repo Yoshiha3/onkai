@@ -14,6 +14,7 @@ export interface PackListPanelProps {
   onChangeActiveIds: (ids: string[]) => void
   onOpenFolder: () => void
   onReload: () => void
+  onRestoreSamples?: () => void
 }
 
 export function PackListPanel({
@@ -25,7 +26,8 @@ export function PackListPanel({
   testIdPrefix,
   onChangeActiveIds,
   onOpenFolder,
-  onReload
+  onReload,
+  onRestoreSamples
 }: PackListPanelProps) {
   const [draggingIndex, setDraggingIndex] = useState<number | null>(null)
   const [dropTargetIndex, setDropTargetIndex] = useState<number | null>(null)
@@ -189,6 +191,15 @@ export function PackListPanel({
         <button type="button" onClick={onReload}>
           再読み込み
         </button>
+        {onRestoreSamples && (
+          <button
+            type="button"
+            onClick={onRestoreSamples}
+            data-testid={`${testIdPrefix}-restore-samples-btn`}
+          >
+            サンプルを再生成
+          </button>
+        )}
       </div>
     </div>
   )

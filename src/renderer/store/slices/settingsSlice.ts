@@ -51,6 +51,28 @@ export function createSettingsSlice(
       })
     },
 
+    async restoreSamplePacks(kind) {
+      await deps.platform.restoreSamplePacks(kind)
+      if (kind === 'themes') {
+        const themePacks = await deps.platform.listThemePacks()
+        const mergedTheme = mergeThemePacks(themePacks, get().settings.activeThemePackIds)
+        set({
+          availableThemePacks: themePacks,
+          mergedTheme,
+          statusMessage: 'サンプルテーマを再生成しました'
+        })
+        deps.onThemeChanged?.(mergedTheme)
+      } else {
+        const soundPacks = await deps.platform.listSoundPacks()
+        const mergedSounds = resolveProjectSounds(get().project, soundPacks)
+        set({
+          availableSoundPacks: soundPacks,
+          mergedSounds,
+          statusMessage: 'サンプル音源を再生成しました'
+        })
+      }
+    },
+
     async updateSettings(patch) {
       const { settings, availableThemePacks } = get()
       if (patch.saveMode !== undefined) {

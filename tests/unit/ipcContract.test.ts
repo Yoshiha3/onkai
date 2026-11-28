@@ -143,6 +143,14 @@ describe('IPC Contract & Main Handler Registration', () => {
     await openFolderHandler(null, 'exports')
     expect(openPath).toHaveBeenCalledWith(join(workspaceDir, 'exports'))
 
+    // Invoke restoreSamplePacks and reject invalid kinds
+    const restoreSamplesHandler = handlers.get(IPC_CHANNELS.restoreSamplePacks)!
+    await restoreSamplesHandler(null, 'sounds')
+    expect(
+      readFileSync(join(workspaceDir, 'sounds', 'sample-sound', 'pack.jsonc'), 'utf-8')
+    ).toContain('sample-sound')
+    expect(() => restoreSamplesHandler(null, '../etc')).toThrow(/不正なサンプルパック種別/)
+
     // Smoke-check writeProjectFile
     const writePath = join(workspaceDir, 'projects', 'direct.json')
     writeFileSync(writePath, '{}', 'utf-8')

@@ -32,6 +32,7 @@ describe('ElectronPlatformAdapter', () => {
       openFolder: vi.fn(async () => {}),
       listThemePacks: vi.fn(async () => []),
       listSoundPacks: vi.fn(async () => []),
+      restoreSamplePacks: vi.fn(async () => {}),
       listWorkspaceProjects: vi.fn(async () => []),
       readWorkspaceProject: vi.fn(async () => ({ canceled: false, content: '{}' })),
       createWorkspaceProject: vi.fn(async () => ({
@@ -88,6 +89,7 @@ describe('ElectronPlatformAdapter', () => {
     await adapter.openFolder('projects')
     await adapter.listThemePacks()
     await adapter.listSoundPacks()
+    await adapter.restoreSamplePacks('sounds')
     await adapter.listWorkspaceProjects()
     await adapter.readWorkspaceProject('/p.json')
     await adapter.createWorkspaceProject('p', '{}')

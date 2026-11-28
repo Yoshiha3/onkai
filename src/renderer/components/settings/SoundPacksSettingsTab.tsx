@@ -20,6 +20,7 @@ export function SoundPacksSettingsTab() {
   const missingSoundPacks = useProjectStore((s) => s.mergedSounds.missingSoundPacks)
   const toggleProjectSoundPack = useProjectStore((s) => s.toggleProjectSoundPack)
   const reloadSoundPacks = useProjectStore((s) => s.reloadSoundPacks)
+  const restoreSamplePacks = useProjectStore((s) => s.restoreSamplePacks)
   const openFolder = useProjectStore((s) => s.openFolder)
 
   const isProjectOpen = viewMode !== 'home'
@@ -118,6 +119,13 @@ export function SoundPacksSettingsTab() {
         </button>
         <button type="button" onClick={() => void reloadSoundPacks()}>
           再読み込み
+        </button>
+        <button
+          type="button"
+          onClick={() => void restoreSamplePacks('sounds')}
+          data-testid="sound-restore-samples-btn"
+        >
+          サンプルを再生成
         </button>
       </div>
     </div>

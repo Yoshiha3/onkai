@@ -1,4 +1,4 @@
-import { cpSync, existsSync, readdirSync, readFileSync } from 'fs'
+import { cpSync, existsSync, readdirSync, readFileSync, rmSync } from 'fs'
 import { join } from 'path'
 import type {
   InstrumentDef,
@@ -145,16 +145,24 @@ export function loadAllSoundPacks(builtinDir: string, userSoundsDir: string): So
 }
 
 /**
- * Copies sample pack subdirectories into a user pack directory without ever overwriting
- * existing folders of the same name.
+ * Copies sample pack subdirectories into a user pack directory.
+ * By default skips existing folders; pass `{ overwrite: true }` to regenerate
+ * the sample packs cleanly without touching unrelated user packs.
  */
-export function copySamplePacksToDirectory(sampleSubdir: string, targetDir: string): void {
+export function copySamplePacksToDirectory(
+  sampleSubdir: string,
+  targetDir: string,
+  options?: { overwrite?: boolean }
+): void {
   if (!existsSync(sampleSubdir)) return
   const entries = readdirSync(sampleSubdir, { withFileTypes: true })
   for (const entry of entries) {
     if (!entry.isDirectory()) continue
     const destDir = join(targetDir, entry.name)
-    if (existsSync(destDir)) continue
+    if (existsSync(destDir)) {
+      if (!options?.overwrite) continue
+      rmSync(destDir, { recursive: true, force: true })
+    }
     cpSync(join(sampleSubdir, entry.name), destDir, { recursive: true })
   }
 }
