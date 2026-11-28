@@ -5,7 +5,7 @@ import { join, resolve } from 'path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { loadAllSoundPacks, loadAllThemePacks } from '../../src/main/packRepository'
 import { SettingsRepository } from '../../src/main/settingsRepository'
-import { resolveDrumLanes } from '@core/drumKits'
+import { DEFAULT_DRUM_LANE_DEFS, resolveDrumLanes } from '@core/drumKits'
 import { mergeSoundPacks, mergeThemePacks } from '@packs/packMerger'
 import { applyPackTheme } from '@packs/themeApplier'
 
@@ -78,6 +78,12 @@ describe('Theme & Sound Pack + Settings Pipeline (Integration)', () => {
     expect(sounds.map((p) => p.meta.id)).toEqual(
       expect.arrayContaining(['default-sounds', 'retro-pack'])
     )
+
+    // Keep builtin basic-kit JSONC definition in sync with DEFAULT_DRUM_LANE_DEFS
+    const builtinBasicKit = sounds
+      .find((p) => p.meta.id === 'default-sounds')
+      ?.instruments.find((i) => i.id === 'basic-kit')
+    expect(builtinBasicKit?.drum?.lanes).toEqual(DEFAULT_DRUM_LANE_DEFS)
 
     // Activate Minimal Dark + Custom Accent on top of pinned Minimal Light base
     const mergedTheme = mergeThemePacks(themes, ['minimal-dark', 'custom-accent'])
