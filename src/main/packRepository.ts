@@ -7,11 +7,12 @@ import type {
   ThemePack,
   VisualizerPreset
 } from '@core/types'
+import { parseJsonc } from '@packs/jsonc'
 
 function readJsonIfExists<T>(filePath: string): T | undefined {
   if (!existsSync(filePath)) return undefined
   try {
-    return JSON.parse(readFileSync(filePath, 'utf-8')) as T
+    return parseJsonc<T>(readFileSync(filePath, 'utf-8'))
   } catch {
     return undefined
   }
