@@ -4,9 +4,17 @@
 
 Onkai は、直感的なピアノロール打ち込みと静かで美しい再生演出（Stage Mode）、そして **リソースパック方式により、テーマ・音源・ビジュアライザを後からフォルダ追加だけで差し替え・拡張できる設計** を備えたデスクトップ DAW です。
 
-![Onkai 編集画面](docs/images/onkai-demo-edit.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/edit-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/edit-light.png">
+  <img alt="Onkai 編集画面" src="docs/images/edit-light.png">
+</picture>
 
-![Onkai Stage Mode](docs/images/onkai-demo-stage.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/stage-studio-monitor-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/stage-studio-monitor-light.png">
+  <img alt="Onkai Stage Mode（Studio Monitor）" src="docs/images/stage-studio-monitor-light.png">
+</picture>
 
 ---
 
@@ -41,6 +49,42 @@ Onkai は、直感的なピアノロール打ち込みと静かで美しい再�
   - 起動時の自動確認・ホーム画面通知バナー・設定画面「アップデート」タブに対応。
   - **Windows (インストーラー) / Linux (AppImage)**：アプリ内でダウンロードから再起動適用まで自動実行（未保存変更ガード付き）。
   - **macOS / Windows (ポータブル版)**：GitHub Releases から該当ファイルをダウンロードし `SHA256SUMS.txt` で SHA-256 検証を行ったうえで、インストーラー（`.dmg`）起動または保存先フォルダ表示まで支援。
+
+---
+
+## スクリーンショット
+
+標準同梱のテーマパック（`Minimal Light` / `Minimal Dark`）やビジュアライザパックを切り替えることで、同じ曲でも異なる見た目と演出を楽しめます。
+
+### 編集画面（ピアノロール）
+
+|                     Minimal Light                      |                     Minimal Dark                     |
+| :----------------------------------------------------: | :--------------------------------------------------: |
+| ![Onkai 編集画面（Light）](docs/images/edit-light.png) | ![Onkai 編集画面（Dark）](docs/images/edit-dark.png) |
+
+### Stage Mode — Minimal Flow（標準同梱）
+
+横スクロールの流れるノーツと発音に連動する波紋・リアルタイム波形によるミニマルな演出です。
+
+|                               Light                                |                               Dark                               |
+| :----------------------------------------------------------------: | :--------------------------------------------------------------: |
+| ![Minimal Flow（Light）](docs/images/stage-minimal-flow-light.png) | ![Minimal Flow（Dark）](docs/images/stage-minimal-flow-dark.png) |
+
+### Stage Mode — Studio Monitor（標準同梱）
+
+落下ノーツ＆ライブ鍵盤・タイムライン・リズム・五度圏・32 バンドスペクトラム・オシロスコープ・トラックメーターを備えたスタジオモニター風ダッシュボードです。
+
+|                                 Light                                  |                                 Dark                                 |
+| :--------------------------------------------------------------------: | :------------------------------------------------------------------: |
+| ![Studio Monitor（Light）](docs/images/stage-studio-monitor-light.png) | ![Studio Monitor（Dark）](docs/images/stage-studio-monitor-dark.png) |
+
+### Stage Mode — Sample Falling Piano Roll（初回自動生成サンプル）
+
+初回起動時に `visualizers/` へ自動生成される自作向けサンプルパックです。ソースコードを編集して独自のビジュアライザを作成できます。
+
+|                                         Light                                         |                                        Dark                                         |
+| :-----------------------------------------------------------------------------------: | :---------------------------------------------------------------------------------: |
+| ![Sample Falling Piano Roll（Light）](docs/images/stage-falling-piano-roll-light.png) | ![Sample Falling Piano Roll（Dark）](docs/images/stage-falling-piano-roll-dark.png) |
 
 ---
 
