@@ -33,7 +33,7 @@ flowchart TD
 | `src/persistence/`           | 保存方式（自動保存 / 手動保存）の差し替え可能な戦略モジュール                                                                | `types.ts`, `SaveStrategyRegistry.ts`, `DebouncedAutoSaveStrategy.ts`, `ManualSaveStrategy.ts`                         |
 | `src/packs/`                 | JSONC パース・テーマ優先順位マージ・曲ごとの音源パック解決＆不足検出・CSS 動的適用                                           | `jsonc.ts`, `packMerger.ts`, `packOrder.ts`, `themeApplier.ts`                                                         |
 | `src/audio/`                 | `BaseAudioContext` 共通設計の音源・レジストリ・単調増加スケジューラ・音声書き出し                                            | `scheduler.ts`, `AudioEngine.ts`, `VoiceRegistry.ts`, `AudioExporterRegistry.ts`, `voices/`, `exporters/`              |
-| `src/visualizers/`           | Stage Mode 描画プラグイン（差し替え可能）                                                                                    | `types.ts`, `VisualizerRegistry.ts`, `MinimalFlowRenderer.ts`, `canvasUtils.ts`                                        |
+| `src/visualizers/`           | Stage Mode 描画プラグイン（隔離サンドボックスホスト・標準ビジュアライザ・プロトコル型）                                      | `types.ts`, `sandboxProtocol.ts`, `sandbox/host.ts`, `builtins/`, `MinimalFlowRenderer.ts`, `StudioMonitorRenderer.ts` |
 | `src/platform/`              | OS/ファイルI/O 抽象インターフェース・共有型安全 IPC 契約（Electron / インメモリ実装）                                        | `types.ts`, `ipcContract.ts`, `ElectronPlatformAdapter.ts`, `MemoryPlatformAdapter.ts`                                 |
 | `src/main/` & `src/preload/` | Electron Main プロセス・自動生成 IPC ブリッジ・機能別 IPC ハンドラ・永続化リポジトリ                                         | `main/index.ts`, `main/ipc/`, `projectRepository.ts`, `settingsRepository.ts`, `packRepository.ts`, `preload/index.ts` |
 | `src/renderer/`              | 薄い React UI・アプリ操作窓口・スライス分割された状態ストア                                                                  | `actions.ts`, `audioContext.ts`, `themeTokens.ts`, `store/useProjectStore.ts`, `store/slices/`, `components/`          |
@@ -75,10 +75,13 @@ flowchart TD
 1. `src/persistence/` に `SaveStrategy`（`id`, `label`, `onProjectChanged`, `prepareLeave`, `dispose`）を実装したクラスを追加します（例：世代バックアップ付き保存やクラウド同期など）。
 2. `src/persistence/SaveStrategyRegistry.ts` の `createDefaultSaveStrategyRegistry()` に登録します（設定画面の「エディタ → プロジェクトの保存方式」から切替可能）。
 
-### ビジュアライザー演出を追加する（`VisualizerRenderer`）
+### ビジュアライザー演出を追加する（ビジュアライザパック & 隔離サンドボックス）
 
-1. `src/visualizers/` に `VisualizerRenderer`（`id`, `name`, `description`, `requiredThemePackIds?`, `render(ctx, frame, preset)`）を実装します。
-2. `src/visualizers/VisualizerRegistry.ts` の `createDefaultVisualizerRegistry()` に登録すると、設定画面の「ビジュアライザ」タブから選択できるようになります（`requiredThemePackIds` を指定した場合は、切り替え時に対応するテーマパックを自動で有効・無効にします）。
+- ビジュアライザはテーマ・音源と同じリソースパック方式で扱われ、標準パック・ユーザーパック（`~/Documents/Onkai/visualizers/`）ともに専用カスタムプロトコル `onkai-vis://` ＋ `<iframe sandbox="allow-scripts">` 内の隔離環境で実行されます（`window.onkai`・親 DOM・外部通信には一切アクセス不可）。
+- **ユーザー追加**: `~/Documents/Onkai/visualizers/<id>/` に `pack.jsonc` と `index.js` を配置し、設定画面の「ビジュアライザ → 再読み込み」を押すだけで利用できます（詳細は [docs/resource-packs.md](resource-packs.md)）。
+- **標準パック追加**:
+  1. `resources/visualizers/<id>/pack.jsonc` にメタデータ（`id`, `name`, `entry`, `context`, `requiredThemePackIds`）を作成します。
+  2. `src/visualizers/builtins/<id>.ts` に `export default { render(target, frame, preset, api) { ... } }` を追加すると、`electron.vite.config.ts` がビルド時に `out/visualizers/packs/<id>/index.js` へ自動バンドルします。
 
 ### 音源ボイスを追加・差し替える（`AudioVoice`）
 

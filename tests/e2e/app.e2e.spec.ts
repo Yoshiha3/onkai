@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'fs'
+import { mkdirSync, mkdtempSync, rmSync } from 'fs'
 import { tmpdir } from 'os'
 import { join, resolve } from 'path'
 import { _electron as electron, expect, test } from '@playwright/test'
@@ -165,6 +165,12 @@ test.describe('Onkai Electron E2E', () => {
       await win.getByTestId('stage-mode-btn').click()
       await win.waitForSelector('[data-testid="stage-visualizer"]')
       await expect(win.getByTestId('stage-visualizer')).toContainText('Evening Sketch')
+      await expect(win.getByTestId('stage-canvas')).toHaveAttribute('sandbox', 'allow-scripts')
+      await expect(win.getByTestId('stage-canvas')).toHaveAttribute(
+        'data-visualizer-id',
+        'minimal-flow'
+      )
+      await expect(win.getByTestId('stage-canvas')).toHaveAttribute('data-visualizer-ready', 'true')
       await win.getByTestId('stage-play-btn').click()
       await win.waitForTimeout(350)
       await win.screenshot({ path: join(ARTIFACT_DIR, 'stage-mode-light.png') })
@@ -248,6 +254,99 @@ test.describe('Onkai Electron E2E', () => {
       )
       await win.screenshot({ path: join(ARTIFACT_DIR, 'settings-themes.png') })
 
+      await win.getByTestId('tab-visualizer').click()
+      const visualizerModalBox = await modalDialog.boundingBox()
+      expect(visualizerModalBox!.height).toBe(editorModalBox!.height)
+      await expect(win.getByTestId('visualizer-option-minimal-flow')).toHaveAttribute(
+        'aria-checked',
+        'true'
+      )
+      await expect(win.getByTestId('visualizer-option-studio-monitor')).toBeVisible()
+      await expect(win.getByTestId('visualizer-option-sample-visualizer')).toBeVisible()
+
+      // Selecting Studio Monitor automatically activates studio-monitor-theme
+      await win.getByTestId('visualizer-option-studio-monitor').click()
+      await expect(win.getByTestId('visualizer-option-studio-monitor')).toHaveAttribute(
+        'aria-checked',
+        'true'
+      )
+      await win.getByTestId('tab-themes').click()
+      await expect(win.getByTestId('theme-toggle-studio-monitor-theme')).toHaveAttribute(
+        'aria-checked',
+        'true'
+      )
+
+      // Add a custom user visualizer pack (context: "canvas" + relative import + sandbox check) and reload
+      const customVisDir = join(tempWorkspace, 'visualizers', 'custom-canvas-vis')
+      mkdirSync(customVisDir, { recursive: true })
+      writeFileSync(
+        join(customVisDir, 'pack.jsonc'),
+        JSON.stringify({
+          id: 'custom-canvas-vis',
+          name: 'Custom Canvas 3D',
+          version: '1.0.0',
+          author: 'E2E',
+          description: 'Verifies canvas context, relative import, and sandbox isolation.',
+          entry: 'index.js',
+          context: 'canvas'
+        })
+      )
+      writeFileSync(join(customVisDir, 'helper.js'), 'export const BG_COLOR = "#102030"')
+      writeFileSync(
+        join(customVisDir, 'index.js'),
+        `import { BG_COLOR } from './helper.js'
+export default {
+  init(canvas) {
+    if (typeof window.onkai !== 'undefined') {
+      throw new Error('Sandbox isolation violated: window.onkai is accessible')
+    }
+    if (!(canvas instanceof HTMLCanvasElement)) {
+      throw new Error('Expected HTMLCanvasElement in canvas context mode')
+    }
+    this.ctx = canvas.getContext('2d')
+  },
+  render(canvas, frame) {
+    if (!this.ctx) return
+    this.ctx.fillStyle = BG_COLOR
+    this.ctx.fillRect(0, 0, canvas.width, canvas.height)
+  }
+}
+`
+      )
+
+      await win.getByTestId('tab-visualizer').click()
+      await win.getByTestId('visualizer-reload-btn').click()
+      await expect(win.getByTestId('visualizer-option-custom-canvas-vis')).toBeVisible()
+      await win.getByTestId('visualizer-option-custom-canvas-vis').click()
+      await win.getByTestId('settings-close-btn').click()
+
+      // Enter Stage Mode and verify the custom user visualizer loads cleanly in the sandbox
+      await win.getByTestId('stage-mode-btn').click()
+      await win.waitForSelector('[data-testid="stage-visualizer"]')
+      await expect(win.getByTestId('stage-canvas')).toHaveAttribute(
+        'data-visualizer-id',
+        'custom-canvas-vis'
+      )
+      await expect(win.getByTestId('stage-canvas')).toHaveAttribute('data-visualizer-ready', 'true')
+      await expect(win.getByTestId('stage-visualizer-error')).toHaveCount(0)
+
+      // Switch back to Studio Monitor in Stage Mode via Stage settings button and verify ready
+      await win.getByTestId('stage-settings-btn').click()
+      await win.waitForSelector('[data-testid="settings-modal"]')
+      await win.getByTestId('tab-visualizer').click()
+      await win.getByTestId('visualizer-option-studio-monitor').click()
+      await win.getByTestId('settings-close-btn').click()
+      await expect(win.getByTestId('stage-canvas')).toHaveAttribute(
+        'data-visualizer-id',
+        'studio-monitor'
+      )
+      await expect(win.getByTestId('stage-canvas')).toHaveAttribute('data-visualizer-ready', 'true')
+      await expect(win.getByTestId('stage-visualizer-error')).toHaveCount(0)
+
+      await win.getByTestId('exit-stage-btn').click()
+      await win.waitForSelector('[data-testid="piano-roll"]')
+      await win.getByTestId('settings-btn').click()
+      await win.waitForSelector('[data-testid="settings-modal"]')
       await win.getByTestId('tab-sounds').click()
       const soundsModalBox = await modalDialog.boundingBox()
       expect(soundsModalBox!.height).toBe(editorModalBox!.height)

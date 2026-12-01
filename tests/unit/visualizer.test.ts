@@ -20,15 +20,10 @@ import {
   getCircleOfFifthsIndex
 } from '@visualizers/studioMonitorGeometry'
 import {
-  createDefaultVisualizerRegistry,
-  VisualizerRegistry
-} from '@visualizers/VisualizerRegistry'
-import {
   buildVisualizerEntryUrl,
   isSandboxToHostMessage,
   normalizeVisualizerPluginModule
 } from '@visualizers/sandboxProtocol'
-import type { VisualizerRenderer } from '@visualizers/types'
 
 function createMockCanvas2DContext() {
   return {
@@ -63,31 +58,6 @@ function createMockCanvas2DContext() {
     stroke: ReturnType<typeof vi.fn>
   }
 }
-
-describe('VisualizerRegistry', () => {
-  it('registers built-in renderers with minimal-flow as default and falls back for unknown ids', () => {
-    const registry = createDefaultVisualizerRegistry()
-    expect(registry.list().map((r) => r.id)).toEqual(['minimal-flow', 'studio-monitor'])
-    expect(registry.get('minimal-flow').id).toBe('minimal-flow')
-    expect(registry.get('studio-monitor').id).toBe('studio-monitor')
-    expect(registry.get('non-existent').id).toBe('minimal-flow')
-  })
-
-  it('supports registering custom renderers, replacing default, and throwing when empty', () => {
-    const empty = new VisualizerRegistry()
-    expect(() => empty.get('anything')).toThrow()
-
-    const custom: VisualizerRenderer = {
-      id: 'custom-neon',
-      name: 'Custom Neon',
-      description: 'Custom test renderer',
-      render: vi.fn()
-    }
-    empty.register(custom, true)
-    expect(empty.get('custom-neon')).toBe(custom)
-    expect(empty.get('fallback')).toBe(custom)
-  })
-})
 
 describe('canvasUtils', () => {
   it('maps synth and drum pitches monotonically and clamps out-of-range synth pitches', () => {

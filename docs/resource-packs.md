@@ -1,8 +1,8 @@
-# テーマパック＆音源パック作成ガイド
+# テーマ・音源・ビジュアライザパック作成ガイド
 
-Onkai は **見た目（テーマパック）** と **音色（音源パック）** を独立したフォルダで管理し、**フォルダを追加するだけで差し替え・重ね合わせ** できるリソースパック方式を採用しています。
+Onkai は **見た目（テーマパック）**・**音色（音源パック）**・**Stage Mode 演出（ビジュアライザパック）** をそれぞれ独立したフォルダで管理し、**フォルダを追加するだけで差し替え・拡張** できるリソースパック方式を採用しています。
 
-- 標準同梱パック（`Minimal Light` / `Minimal Dark` / `Default Electronic Kit`）はアプリ本体側に格納されており、ユーザー用フォルダ（`themes/`・`sounds/`）には初回起動時にコメント付きのサンプルパック（`themes/sample-theme/`・`sounds/sample-sound/`）が 1 つずつ自動配置されます（初期状態では OFF。不要な場合は削除しても再起動で復活しません）。
+- 標準同梱パック（`Minimal Light` / `Minimal Dark` / `Studio Monitor Theme` / `Default Electronic Kit` / `Minimal Flow` / `Studio Monitor`）はアプリ本体側に格納されており、ユーザー用フォルダ（`themes/`・`sounds/`・`visualizers/`）には初回起動時にコメント付きのサンプルパック（`themes/sample-theme/`・`sounds/sample-sound/`・`visualizers/sample-visualizer/`）が 1 つずつ自動配置されます（不要な場合は削除しても再起動で復活しません。設定画面の「サンプルを再生成」からいつでも復元できます）。
 - パック内の設定ファイルは **`.jsonc`（コメント・末尾カンマ付き JSON）** を標準とし、シンプルな `.json` もそのまま読み込めます。サンプルを複製し、コメントを外しながら編集して試せます。
 - **テーマはアプリ全体**に適用され、**音源パックは曲ごと**に切り替えます（曲ファイル `<曲名>.json` に必要な音源パックが記録されます）。
 - 曲が必要とする音源パックが `sounds/` フォルダに見つからない場合は、元の音色設定を保持したまま該当トラックは無音となり、編集画面上部の警告バナーと音色メニューで案内されます。不足パックを配置して「再読み込み」すると元の音色が復元されます。
@@ -11,7 +11,7 @@ Onkai は **見た目（テーマパック）** と **音色（音源パック�
 
 ## 配置場所と適用方法
 
-1. アプリ内の **「設定 → テーマ → テーマフォルダを開く」**（デフォルト：`~/Documents/Onkai/themes/`）または **「設定 → 音源パック → 音源フォルダを開く」**（デフォルト：`~/Documents/Onkai/sounds/`）をクリックします。
+1. アプリ内の **「設定 → テーマ → テーマフォルダを開く」**（`~/Documents/Onkai/themes/`）、**「設定 → ビジュアライザ → ビジュアライザフォルダを開く」**（`~/Documents/Onkai/visualizers/`）、または **「設定 → 音源パック → 音源フォルダを開く」**（`~/Documents/Onkai/sounds/`）をクリックします。
 2. その中に好きな名前のフォルダを作成し、必要なファイルを配置します。
 3. アプリに戻り **「再読み込み」** をクリックして、トグルスイッチを ON にします。
 
@@ -184,3 +184,60 @@ sounds/my-sound-pack/
   }
 }
 ```
+
+---
+
+## ビジュアライザパックの構成（`visualizers/`）
+
+Stage Mode の描画演出を JavaScript（ES Module）で自由に追加できます。ビジュアライザは `sandbox="allow-scripts"` の隔離 `iframe`（専用プロトコル `onkai-vis://`）上で実行されるため、**ファイルシステム・IPC（`window.onkai`）・外部ネットワーク・親画面の DOM には一切アクセスできない安全な環境** で動作します。
+
+```text
+visualizers/my-visualizer/
+├── pack.jsonc         # 【必須】パックのメタデータ・依存テーマ・コンテキスト設定（.json も可）
+├── index.js           # 【必須】描画エントリ（ESM）
+└── helper.js          # 【任意】同一フォルダ内の相対 import（Three.js 同梱等も可）
+```
+
+### `pack.jsonc`
+
+```jsonc
+{
+  "id": "my-visualizer",
+  "name": "My Visualizer",
+  "version": "1.0.0",
+  "author": "Your Name",
+  "description": "カスタム演出の説明文",
+  "entry": "index.js", // 省略時 "index.js"（パック外参照・シンボリックリンク不可）
+  "context": "2d", // "2d"（デフォルト）または "canvas"（WebGL2 / Three.js 向け）
+  "requiredThemePackIds": ["minimal-dark"] // 任意：切替時に自動で有効・無効にするテーマパック ID
+}
+```
+
+- 標準パック（`minimal-flow`, `studio-monitor`）と同じ `id` を持つユーザーパックを配置すると、標準ビジュアライザを上書きできます。
+
+### `index.js`（Canvas 2D / WebGL・Three.js 対応）
+
+`export default` に描画関数または `{ init?, render, dispose? }` オブジェクトをエクスポートします。
+
+```js
+export default {
+  init(target, api) {
+    // 任意の初期化（省略可）
+  },
+  render(target, frame, preset, api) {
+    // context: "2d" の場合、target は DPR スケーリング済みの CanvasRenderingContext2D
+    // context: "canvas" の場合、target は HTMLCanvasElement（WebGL2 / Three.js 等を直接初期化可能）
+  },
+  dispose() {
+    // 破棄時の後始末（省略可）
+  }
+}
+```
+
+- **`frame`**: `{ width, height, dpr, nowMs, currentTick, isPlaying, project, trackColors, waveform, frequency, ripples, theme }`
+- **`preset`**: アクティブなテーマパックから合成された `VisualizerPreset`（`background`, `waveColor`, `gridColor`, `noteOpacity`, `rippleScale`, `showWaveform`）
+- **`api`**: `{ PPQN, BEATS_PER_BAR, TICKS_PER_BAR, DRUM_LANES, getAudibleTrackIds, ticksToSeconds, pitchToVisualYRatio, drawRoundedRect }`
+- **Three.js 等の 3D ライブラリを使う場合**:
+  1. `pack.jsonc` に `"context": "canvas"` を指定します。
+  2. 外部 CDN からの読み込みはセキュリティ上ブロックされるため、`three.module.min.js` をパックフォルダに同梱して `import * as THREE from './three.module.min.js'` とするか、バンドラ（Vite / esbuild 等）で 1 本の `index.js` にまとめて配置します。
+  3. `init(canvas)` 内で `new THREE.WebGLRenderer({ canvas, antialias: true })` のように初期化し、`render(canvas, frame)` 内で描画します。
