@@ -35,6 +35,8 @@ interface VisualizerSandboxFrameProps {
 
 const SANDBOX_LOAD_TIMEOUT_MS = 5000
 
+type SandboxStatus = 'loading' | 'ready' | 'error'
+
 function postToSandbox(iframe: HTMLIFrameElement | null, message: HostToSandboxMessage): void {
   const win = iframe?.contentWindow
   if (!win) return
@@ -60,8 +62,8 @@ export function VisualizerSandboxFrame({
 }: VisualizerSandboxFrameProps) {
   const iframeRef = useRef<HTMLIFrameElement | null>(null)
   const initializedRef = useRef(false)
-  const readyRef = useRef(false)
-  const [isReady, setIsReady] = useState(false)
+  const statusRef = useRef<SandboxStatus>('loading')
+  const [status, setStatus] = useState<SandboxStatus>('loading')
 
   const latestRef = useRef({
     pack,
@@ -94,12 +96,12 @@ export function VisualizerSandboxFrame({
       if (event.data.packId !== latestRef.current.pack.meta.id) return
 
       if (event.data.type === 'ready') {
-        readyRef.current = true
-        setIsReady(true)
+        statusRef.current = 'ready'
+        setStatus('ready')
         latestRef.current.onErrorChange?.(null)
       } else if (event.data.type === 'error') {
-        readyRef.current = false
-        setIsReady(false)
+        statusRef.current = 'error'
+        setStatus('error')
         latestRef.current.onErrorChange?.({
           phase: event.data.phase,
           message: event.data.message
@@ -113,11 +115,13 @@ export function VisualizerSandboxFrame({
     }
   }, [])
 
-  // Watchdog timeout in case the sandbox host fails to initialize
+  // Watchdog timeout only while loading so load/render errors are never overwritten
   useEffect(() => {
-    if (isReady) return
+    if (status !== 'loading') return
     const timer = window.setTimeout(() => {
-      if (!readyRef.current) {
+      if (statusRef.current === 'loading') {
+        statusRef.current = 'error'
+        setStatus('error')
         latestRef.current.onErrorChange?.({
           phase: 'load',
           message: 'ビジュアライザの読み込みがタイムアウトしました'
@@ -125,7 +129,7 @@ export function VisualizerSandboxFrame({
       }
     }, SANDBOX_LOAD_TIMEOUT_MS)
     return () => window.clearTimeout(timer)
-  }, [isReady])
+  }, [status])
 
   // Forward project updates without remounting the sandbox
   useEffect(() => {
@@ -159,7 +163,7 @@ export function VisualizerSandboxFrame({
 
   // Pump animation frames into the sandbox while ready
   useEffect(() => {
-    if (!isReady) return
+    if (status !== 'ready') return
     let rafId = 0
     const tick = (nowMs: number): void => {
       const snapshot = latestRef.current.getFrameSnapshot(nowMs)
@@ -176,7 +180,7 @@ export function VisualizerSandboxFrame({
     }
     rafId = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(rafId)
-  }, [isReady])
+  }, [status])
 
   const handleLoad = (): void => {
     const iframe = iframeRef.current
@@ -213,7 +217,7 @@ export function VisualizerSandboxFrame({
       onLoad={handleLoad}
       data-testid="stage-canvas"
       data-visualizer-id={pack.meta.id}
-      data-visualizer-ready={isReady ? 'true' : 'false'}
+      data-visualizer-ready={status === 'ready' ? 'true' : 'false'}
     />
   )
 }
