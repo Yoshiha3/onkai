@@ -1,6 +1,10 @@
 appId: com.onkai.app
 productName: Onkai
 copyright: Copyright © 2026 Onkai
+publish:
+  - provider: github
+    owner: Yoshiha3
+    repo: onkai
 directories:
   buildResources: build
   output: dist

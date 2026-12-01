@@ -102,3 +102,13 @@ flowchart TD
 ### キーボードショートカットを追加・変更する
 
 - `src/renderer/shortcuts.ts` の `SHORTCUT_BINDINGS` 宣言テーブルにエントリを追加・変更します（`App.tsx` のイベントリスナ変更は不要）。
+
+### アプリ内アップデート（ハイブリッド型）の仕組みと拡張
+
+- 純粋ロジック（SemVer 比較・環境別更新モード判定・アセット選定・URL/ファイル名検証・`SHA256SUMS.txt` パース）を `src/platform/updater.ts` に集約し、Main プロセスの `src/main/updaterService.ts` が実行方式を切り替えます。
+  - **Windows (NSIS) / Linux (AppImage)**: `electron-updater` によりダウンロードから再起動適用まで完全自動（適用前に既存の未保存変更ガード `prepareLeaveCurrentProject()` を経由）。
+  - **macOS（未署名ビルド）/ Windows (Portable)**: GitHub Releases API から該当アセットを Main プロセスで直接ダウンロード・SHA-256 検証し、`.dmg` の自動マウントまたは保存先フォルダ表示を行います。
+  - Renderer の CSP（`connect-src 'none'`）を維持するため、外部通信はすべて Main プロセスに閉じ、`IPC_CHANNELS` / `IPC_EVENTS` 経由で状態同期します。
+- **将来 macOS に Apple Developer 署名・公証を導入する場合**:
+  1. `electron-builder.yml` の `mac.target` に `zip` を追加します（`Squirrel.Mac` 用）。
+  2. `src/main/index.ts` の `UpdateService` 生成オプションで `isMacAutoUpdateEnabled: true` に切り替えるだけで、UI・IPC を変更せずに macOS も完全自動アップデートへ移行できます。
