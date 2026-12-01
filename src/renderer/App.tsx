@@ -92,6 +92,24 @@ export function App() {
     return () => window.removeEventListener('beforeunload', onBeforeUnload)
   }, [])
 
+  // Show button focus rings only during explicit Tab navigation, never after mouse clicks or shortcuts
+  useEffect(() => {
+    const onPointerDown = (): void => {
+      delete document.documentElement.dataset.keyboardNav
+    }
+    const onTabKeyDown = (e: KeyboardEvent): void => {
+      if (e.key === 'Tab') {
+        document.documentElement.dataset.keyboardNav = 'true'
+      }
+    }
+    window.addEventListener('pointerdown', onPointerDown, true)
+    window.addEventListener('keydown', onTabKeyDown, true)
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown, true)
+      window.removeEventListener('keydown', onTabKeyDown, true)
+    }
+  }, [])
+
   // Global keyboard shortcuts (declarative table in shortcuts.ts)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent): void => {
@@ -123,6 +141,12 @@ export function App() {
           }
         }
       )
+      if (result.matched) {
+        delete document.documentElement.dataset.keyboardNav
+        if (document.activeElement instanceof HTMLButtonElement) {
+          document.activeElement.blur()
+        }
+      }
       if (result.preventDefault) {
         e.preventDefault()
       }

@@ -81,9 +81,20 @@ button:disabled {
   cursor: default;
 }
 
+button:focus,
+input[type="range"]:focus {
+  outline: none;
+}
+
 button:hover:not(:disabled) {
   background: var(--bg-hover);
   border-color: var(--border-strong);
+}
+
+html[data-keyboard-nav="true"] button:focus-visible,
+html[data-keyboard-nav="true"] input[type="range"]:focus-visible {
+  outline: 2px solid var(--accent-primary);
+  outline-offset: 1px;
 }
 
 input[type="number"],
