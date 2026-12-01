@@ -11,4 +11,10 @@ export const audioEngine = new AudioEngine(
   voiceRegistry
 )
 
+audioEngine.onPlayStateChange((playing) => {
+  if (projectStore.getState().isPlaying !== playing) {
+    projectStore.getState().setIsPlaying(playing)
+  }
+})
+
 export const audioExporterRegistry = createDefaultAudioExporterRegistry(voiceRegistry)

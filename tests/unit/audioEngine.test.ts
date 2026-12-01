@@ -353,22 +353,30 @@ describe('AudioEngine', () => {
       () => project,
       () => INSTRUMENTS
     )
+    const playStateEvents: boolean[] = []
+    const unsubscribe = engine.onPlayStateChange((playing) => playStateEvents.push(playing))
 
     engine.play()
     expect(engine.getIsPlaying()).toBe(true)
+    expect(playStateEvents).toEqual([true])
 
     // Move past 2.0s and fire scheduler interval
     ctx.currentTime = 2.5
     vi.advanceTimersByTime(30)
     expect(engine.getIsPlaying()).toBe(false)
     expect(engine.getCurrentTick()).toBe(0)
+    expect(playStateEvents).toEqual([true, false])
 
     // Seeking to end and pressing play resets to 0
     engine.seek(TICKS_PER_BAR)
     expect(engine.getCurrentTick()).toBe(TICKS_PER_BAR)
     engine.play()
     expect(engine.getCurrentTick()).toBe(0)
+    expect(playStateEvents).toEqual([true, false, true])
+
+    unsubscribe()
     engine.dispose()
+    expect(playStateEvents).toEqual([true, false, true])
   })
 
   it('stays silent on playback and preview when a track references a missing instrument', () => {

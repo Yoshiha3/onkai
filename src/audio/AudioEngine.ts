@@ -25,6 +25,7 @@ export class AudioEngine {
   private getProject: () => Project
   private getInstruments: () => readonly InstrumentDef[]
   private listeners = new Set<(event: NoteTriggerEvent) => void>()
+  private playStateListeners = new Set<(isPlaying: boolean) => void>()
 
   constructor(
     getProject: () => Project,
@@ -59,6 +60,17 @@ export class AudioEngine {
   onNoteTrigger(listener: (event: NoteTriggerEvent) => void): () => void {
     this.listeners.add(listener)
     return () => this.listeners.delete(listener)
+  }
+
+  onPlayStateChange(listener: (isPlaying: boolean) => void): () => void {
+    this.playStateListeners.add(listener)
+    return () => this.playStateListeners.delete(listener)
+  }
+
+  private notifyPlayStateChange(playing: boolean): void {
+    for (const listener of this.playStateListeners) {
+      listener(playing)
+    }
   }
 
   getWaveformData(target: Uint8Array<ArrayBuffer>): boolean {
@@ -120,9 +132,12 @@ export class AudioEngine {
     this.lastTickUpdateTime = ctx.currentTime
     this.scheduledUntilAbsTick = this.currentAbsTick
     this.isPlaying = true
+    this.notifyPlayStateChange(true)
 
     this.scheduleLoop()
-    this.timerId = setInterval(() => this.scheduleLoop(), LOOKAHEAD_MS)
+    if (this.isPlaying) {
+      this.timerId = setInterval(() => this.scheduleLoop(), LOOKAHEAD_MS)
+    }
   }
 
   pause(): void {
@@ -134,6 +149,7 @@ export class AudioEngine {
       clearInterval(this.timerId)
       this.timerId = null
     }
+    this.notifyPlayStateChange(false)
   }
 
   stop(): void {
