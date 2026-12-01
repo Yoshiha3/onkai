@@ -62,8 +62,6 @@ function isDarkHexColor(hex: string): boolean {
   return luminance < 128
 }
 
-export const STUDIO_MONITOR_THEME_PACK_ID = 'studio-monitor-theme'
-
 interface ResolvedMonitorTheme extends VisualizerThemeColors {
   isDark: boolean
   chromaAccent: string
@@ -152,12 +150,6 @@ function drawChromaPolygon(
  * no drums exist), cava-style spectrum, triggered oscilloscope waveform, and track meters.
  */
 export class StudioMonitorRenderer implements VisualizerRenderer {
-  readonly id = 'studio-monitor'
-  readonly name = 'Studio Monitor'
-  readonly description =
-    '縦落ちノーツと鍵盤、リズム・五度圏ポリゴン・スペクトラム・波形を整然と表示するモニター画面です。'
-  readonly requiredThemePackIds = [STUDIO_MONITOR_THEME_PACK_ID] as const
-
   private lastNowMs = 0
   private smoothedBands: number[] = Array(SPECTRUM_BANDS).fill(0)
   private peakBands: number[] = Array(SPECTRUM_BANDS).fill(0)

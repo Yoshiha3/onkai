@@ -7,7 +7,6 @@ export const VISUALIZER_PROTOCOL_SCHEME = 'onkai-vis'
 export const VISUALIZER_SANDBOX_HOST = 'sandbox'
 export const VISUALIZER_SANDBOX_ORIGIN = `${VISUALIZER_PROTOCOL_SCHEME}://${VISUALIZER_SANDBOX_HOST}`
 export const VISUALIZER_HOST_URL = `${VISUALIZER_SANDBOX_ORIGIN}/host.html`
-export const VISUALIZER_HOST_SCRIPT_URL = `${VISUALIZER_SANDBOX_ORIGIN}/host.js`
 
 export function buildVisualizerEntryUrl(packId: string, entry: string, nonce: number): string {
   const encodedEntry = entry

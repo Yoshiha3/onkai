@@ -37,15 +37,9 @@ export interface VisualizerFrameState {
 }
 
 /**
- * Pluggable Stage Mode renderer interface.
- * Additional visual styles (neon, falling keys, geometric, etc.) can be registered
- * without touching React components.
+ * Canvas 2D renderer interface implemented by built-in visualizer renderers.
+ * Pack metadata (id, name, description, requiredThemePackIds) lives in each pack's `pack.jsonc`.
  */
 export interface VisualizerRenderer {
-  readonly id: string
-  readonly name: string
-  readonly description: string
-  /** Optional theme pack IDs automatically toggled with this visualizer */
-  readonly requiredThemePackIds?: readonly string[]
   render(ctx: CanvasRenderingContext2D, frame: VisualizerFrameState, preset: VisualizerPreset): void
 }

@@ -5,10 +5,7 @@ import { DRUM_LANES } from '@core/types'
 import { FALLBACK_VISUALIZER_PRESET } from '@packs/packMerger'
 import { drawRoundedRect, pitchToVisualYRatio } from '@visualizers/canvasUtils'
 import { MinimalFlowRenderer } from '@visualizers/MinimalFlowRenderer'
-import {
-  STUDIO_MONITOR_THEME_PACK_ID,
-  StudioMonitorRenderer
-} from '@visualizers/StudioMonitorRenderer'
+import { StudioMonitorRenderer } from '@visualizers/StudioMonitorRenderer'
 import {
   buildChromaPolygonIndices,
   buildKeyboardLayout,
@@ -327,9 +324,8 @@ describe('StudioMonitorRenderer', () => {
     expect(triadTexts).toContain('C · G · E')
   })
 
-  it('declares its companion theme pack dependency and applies visualizer-specific tokens', () => {
+  it('applies visualizer-specific theme tokens when provided', () => {
     const renderer = new StudioMonitorRenderer()
-    expect(renderer.requiredThemePackIds).toEqual([STUDIO_MONITOR_THEME_PACK_ID])
 
     const ctx = createMockCanvas2DContext()
     const project = createEmptyProject()

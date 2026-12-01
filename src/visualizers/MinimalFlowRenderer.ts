@@ -9,11 +9,6 @@ import type { VisualizerFrameState, VisualizerRenderer } from './types'
  * real-time oscilloscope ribbon. Designed for minimal, cohesive aesthetics.
  */
 export class MinimalFlowRenderer implements VisualizerRenderer {
-  readonly id = 'minimal-flow'
-  readonly name = 'Minimal Flow'
-  readonly description =
-    '横スクロールのノーツと静かな波紋、下部のオシロスコープ波形によるミニマルな演出です。'
-
   render(
     ctx: CanvasRenderingContext2D,
     frame: VisualizerFrameState,
