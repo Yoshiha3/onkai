@@ -31,6 +31,9 @@ export function registerProjectIpc({
     return ensureWorkspaceDirectories(current.workspaceDir).projects
   }
 
+  const resolveWorkspaceProjectPath = (filePath: unknown): string =>
+    assertWorkspaceProjectFilePath(getProjectsDir(), filePath, codecs.getAllExtensions())
+
   registerTypedIpcHandler(ipcMain, 'saveProjectFile', async (options) => {
     const projectsDir = getProjectsDir()
     const safeSuggestedName = sanitizeDialogFileName(
@@ -90,11 +93,7 @@ export function registerProjectIpc({
   })
 
   registerTypedIpcHandler(ipcMain, 'readWorkspaceProject', (filePath) => {
-    const safePath = assertWorkspaceProjectFilePath(
-      getProjectsDir(),
-      filePath,
-      codecs.getAllExtensions()
-    )
+    const safePath = resolveWorkspaceProjectPath(filePath)
     const { content } = readWorkspaceProjectFile(safePath)
     return { canceled: false, filePath: safePath, content }
   })
@@ -104,29 +103,16 @@ export function registerProjectIpc({
   })
 
   registerTypedIpcHandler(ipcMain, 'renameWorkspaceProject', (filePath, newTitle) => {
-    const safePath = assertWorkspaceProjectFilePath(
-      getProjectsDir(),
-      filePath,
-      codecs.getAllExtensions()
-    )
-    return renameWorkspaceProjectFile(safePath, newTitle, codecs)
+    return renameWorkspaceProjectFile(resolveWorkspaceProjectPath(filePath), newTitle, codecs)
   })
 
   registerTypedIpcHandler(ipcMain, 'duplicateWorkspaceProject', (filePath) => {
-    const safePath = assertWorkspaceProjectFilePath(
-      getProjectsDir(),
-      filePath,
-      codecs.getAllExtensions()
-    )
-    return duplicateWorkspaceProjectFile(safePath, codecs)
+    return duplicateWorkspaceProjectFile(resolveWorkspaceProjectPath(filePath), codecs)
   })
 
   registerTypedIpcHandler(ipcMain, 'deleteWorkspaceProject', async (filePath) => {
-    const safePath = assertWorkspaceProjectFilePath(
-      getProjectsDir(),
-      filePath,
-      codecs.getAllExtensions()
+    await deleteWorkspaceProjectFile(resolveWorkspaceProjectPath(filePath), (p) =>
+      shell.trashItem(p)
     )
-    await deleteWorkspaceProjectFile(safePath, (p) => shell.trashItem(p))
   })
 }

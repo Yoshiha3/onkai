@@ -45,18 +45,7 @@ export function registerSettingsIpc({
     }
     const current = settingsRepo.load()
     const paths = ensureWorkspaceDirectories(current.workspaceDir)
-    const dir =
-      target === 'workspace'
-        ? paths.root
-        : target === 'projects'
-          ? paths.projects
-          : target === 'exports'
-            ? paths.exports
-            : target === 'themes'
-              ? paths.themes
-              : target === 'sounds'
-                ? paths.sounds
-                : paths.visualizers
+    const dir = target === 'workspace' ? paths.root : paths[target]
     await shell.openPath(dir)
   })
 }

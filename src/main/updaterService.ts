@@ -1,16 +1,12 @@
-import { createHash } from 'crypto'
-import { once } from 'events'
-import { createWriteStream, existsSync, mkdirSync, renameSync, rmSync } from 'fs'
-import { join, resolve } from 'path'
+import { existsSync } from 'fs'
+import { resolve } from 'path'
 import {
   createInitialUpdateState,
   findSha256SumsAsset,
   isAllowedReleasePageUrl,
-  isAllowedUpdateUrl,
   isNewerVersion,
   isSafeAssetFileName,
   normalizeVersion,
-  parseSha256Sums,
   selectReleaseAsset,
   UPDATE_LATEST_RELEASE_API_URL,
   UPDATE_RELEASES_PAGE_URL,
@@ -18,14 +14,12 @@ import {
   type GitHubReleaseDto,
   type SelectedReleaseAsset,
   type UpdateEnvironment,
-  type UpdateProgress,
   type UpdateState
 } from '@platform/updater'
 import { isPathInsideDirectory } from './pathSecurity'
+import { downloadAndVerifyAsset, fetchWithAllowedRedirects, isAbortError } from './updateDownloader'
 
-const MAX_REDIRECTS = 5
 const API_TIMEOUT_MS = 15_000
-const PROGRESS_THROTTLE_MS = 100
 const MAX_RELEASE_NOTES_LENGTH = 2000
 
 export interface AutoUpdaterEventMap {
@@ -80,17 +74,6 @@ function truncateReleaseNotes(raw: unknown): string | undefined {
     : trimmed
 }
 
-function isRedirectStatus(status: number): boolean {
-  return status === 301 || status === 302 || status === 303 || status === 307 || status === 308
-}
-
-function isAbortError(err: unknown): boolean {
-  return (
-    err instanceof Error &&
-    (err.name === 'AbortError' || err.message.toLowerCase().includes('aborted'))
-  )
-}
-
 async function defaultLoadAutoUpdater(): Promise<AutoUpdaterLike> {
   // Dynamically imported only in `auto` mode so unpackaged dev builds and macOS
   // assisted builds avoid unnecessary electron-updater initialization side effects.
@@ -104,6 +87,8 @@ async function defaultLoadAutoUpdater(): Promise<AutoUpdaterLike> {
   }
   return updater
 }
+
+type UpdateStateResetPatch = Omit<UpdateState, 'currentVersion' | 'mode' | 'platform' | 'arch'>
 
 export class UpdateService {
   private readonly deps: UpdateServiceDeps
@@ -126,6 +111,10 @@ export class UpdateService {
     this.loadAutoUpdater = deps.loadAutoUpdater ?? defaultLoadAutoUpdater
     this.now = deps.now ?? Date.now
     this.state = createInitialUpdateState(deps.currentVersion, deps.env)
+  }
+
+  private get userAgent(): string {
+    return `Onkai/${this.state.currentVersion}`
   }
 
   getState(): UpdateState {
@@ -151,6 +140,16 @@ export class UpdateService {
     return snapshot
   }
 
+  private resetState(patch: UpdateStateResetPatch): UpdateState {
+    return this.setState({
+      currentVersion: this.state.currentVersion,
+      mode: this.state.mode,
+      platform: this.state.platform,
+      arch: this.state.arch,
+      ...patch
+    })
+  }
+
   private async ensureAutoUpdater(): Promise<AutoUpdaterLike> {
     if (!this.autoUpdater) {
       this.autoUpdater = await this.loadAutoUpdater()
@@ -164,11 +163,7 @@ export class UpdateService {
       updater.on('update-available', (info) => {
         const version = normalizeVersion(info.version)
         const tagUrl = `${UPDATE_RELEASES_PAGE_URL}/tag/v${version}`
-        this.setState({
-          currentVersion: this.state.currentVersion,
-          mode: this.state.mode,
-          platform: this.state.platform,
-          arch: this.state.arch,
+        this.resetState({
           status: 'available',
           latestVersion: version,
           releaseUrl: isAllowedReleasePageUrl(tagUrl) ? tagUrl : UPDATE_RELEASES_PAGE_URL,
@@ -178,11 +173,7 @@ export class UpdateService {
       })
 
       updater.on('update-not-available', () => {
-        this.setState({
-          currentVersion: this.state.currentVersion,
-          mode: this.state.mode,
-          platform: this.state.platform,
-          arch: this.state.arch,
+        this.resetState({
           status: 'up-to-date',
           checkedAtMs: this.now()
         })
@@ -236,39 +227,6 @@ export class UpdateService {
     return this.autoUpdater
   }
 
-  private async fetchWithAllowedRedirects(
-    initialUrl: string,
-    init: { headers?: Record<string, string>; signal?: AbortSignal }
-  ): Promise<Response> {
-    let currentUrl = initialUrl
-    for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-      if (!isAllowedUpdateUrl(currentUrl)) {
-        throw new Error('許可されていないアップデート URL へのアクセスをブロックしました')
-      }
-      const response = await this.fetchImpl(currentUrl, {
-        method: 'GET',
-        redirect: 'manual',
-        headers: {
-          'User-Agent': `Onkai/${this.state.currentVersion}`,
-          ...init.headers
-        },
-        signal: init.signal
-      })
-
-      if (isRedirectStatus(response.status)) {
-        const location = response.headers.get('location')
-        if (!location) {
-          throw new Error('リダイレクト先 URL が見つかりません')
-        }
-        currentUrl = new URL(location, currentUrl).toString()
-        continue
-      }
-
-      return response
-    }
-    throw new Error('リダイレクト回数が上限を超えました')
-  }
-
   async checkForUpdates(options: CheckForUpdatesOptions = {}): Promise<UpdateState> {
     if (this.state.mode === 'unsupported') {
       return this.getState()
@@ -293,7 +251,7 @@ export class UpdateService {
         return this.getState()
       }
 
-      return await this.checkGitHubRelease(silent)
+      return await this.checkGitHubRelease()
     } catch (err) {
       if (silent) {
         return this.setState({
@@ -312,25 +270,23 @@ export class UpdateService {
     }
   }
 
-  private async checkGitHubRelease(silent: boolean): Promise<UpdateState> {
+  private async checkGitHubRelease(): Promise<UpdateState> {
     const controller = new AbortController()
     const timeout = setTimeout(() => controller.abort(), API_TIMEOUT_MS)
 
     try {
-      const response = await this.fetchWithAllowedRedirects(UPDATE_LATEST_RELEASE_API_URL, {
-        headers: { Accept: 'application/vnd.github+json' },
-        signal: controller.signal
-      })
+      const response = await fetchWithAllowedRedirects(
+        this.fetchImpl,
+        this.userAgent,
+        UPDATE_LATEST_RELEASE_API_URL,
+        {
+          headers: { Accept: 'application/vnd.github+json' },
+          signal: controller.signal
+        }
+      )
 
       if (response.status === 404) {
-        return this.setState({
-          currentVersion: this.state.currentVersion,
-          mode: this.state.mode,
-          platform: this.state.platform,
-          arch: this.state.arch,
-          status: 'up-to-date',
-          checkedAtMs: this.now()
-        })
+        return this.resetState({ status: 'up-to-date', checkedAtMs: this.now() })
       }
 
       if (!response.ok) {
@@ -343,14 +299,7 @@ export class UpdateService {
         release.draft === true ||
         release.prerelease === true
       ) {
-        return this.setState({
-          currentVersion: this.state.currentVersion,
-          mode: this.state.mode,
-          platform: this.state.platform,
-          arch: this.state.arch,
-          status: 'up-to-date',
-          checkedAtMs: this.now()
-        })
+        return this.resetState({ status: 'up-to-date', checkedAtMs: this.now() })
       }
 
       const latestVersion = normalizeVersion(release.tag_name)
@@ -362,11 +311,7 @@ export class UpdateService {
       if (!isNewerVersion(this.state.currentVersion, latestVersion)) {
         this.pendingAsset = null
         this.pendingSha256Asset = null
-        return this.setState({
-          currentVersion: this.state.currentVersion,
-          mode: this.state.mode,
-          platform: this.state.platform,
-          arch: this.state.arch,
+        return this.resetState({
           status: 'up-to-date',
           latestVersion,
           releaseUrl: safeReleaseUrl,
@@ -380,11 +325,7 @@ export class UpdateService {
       this.pendingAsset = selectedAsset
       this.pendingSha256Asset = selectedAsset ? findSha256SumsAsset(assets) : null
 
-      return this.setState({
-        currentVersion: this.state.currentVersion,
-        mode: this.state.mode,
-        platform: this.state.platform,
-        arch: this.state.arch,
+      return this.resetState({
         status: 'available',
         latestVersion,
         releaseUrl: safeReleaseUrl,
@@ -392,15 +333,6 @@ export class UpdateService {
         assetName: selectedAsset?.name,
         checkedAtMs: this.now()
       })
-    } catch (err) {
-      if (silent) {
-        return this.setState({
-          ...this.state,
-          status: 'idle',
-          errorMessage: undefined
-        })
-      }
-      throw err
     } finally {
       clearTimeout(timeout)
     }
@@ -454,22 +386,6 @@ export class UpdateService {
     asset: SelectedReleaseAsset,
     sha256Asset: SelectedReleaseAsset | null
   ): Promise<UpdateState> {
-    const downloadDir = resolve(this.deps.getDownloadDir())
-    mkdirSync(downloadDir, { recursive: true })
-
-    const finalPath = join(downloadDir, asset.name)
-    const tempPath = join(downloadDir, `${asset.name}.part-${this.now()}`)
-    if (
-      !isPathInsideDirectory(downloadDir, finalPath) ||
-      !isPathInsideDirectory(downloadDir, tempPath)
-    ) {
-      return this.setState({
-        ...this.state,
-        status: 'error',
-        errorMessage: '不正な保存先パスを検出しました'
-      })
-    }
-
     const controller = new AbortController()
     this.downloadAbortController = controller
 
@@ -485,88 +401,28 @@ export class UpdateService {
       errorMessage: undefined
     })
 
-    let writeStream: ReturnType<typeof createWriteStream> | null = null
     try {
-      const response = await this.fetchWithAllowedRedirects(asset.downloadUrl, {
-        headers: { Accept: 'application/octet-stream' },
-        signal: controller.signal
-      })
-
-      if (!response.ok || !response.body) {
-        throw new Error(`ファイルのダウンロードに失敗しました (HTTP ${response.status})`)
-      }
-
-      const headerLen = Number(response.headers.get('content-length') ?? 0)
-      const totalBytes = headerLen > 0 ? headerLen : (asset.size ?? 0)
-      const hash = createHash('sha256')
-      writeStream = createWriteStream(tempPath)
-      let streamError: Error | null = null
-      writeStream.on('error', (err) => {
-        streamError = err
-      })
-
-      const reader = response.body.getReader()
-      let transferredBytes = 0
-      let lastEmitTime = 0
-      let lastEmitPercent = -1
-
-      while (true) {
-        const { done, value } = await reader.read()
-        if (done) break
-        if (streamError) throw streamError
-        if (!value || value.byteLength === 0) continue
-
-        hash.update(value)
-        transferredBytes += value.byteLength
-
-        if (!writeStream.write(value)) {
-          await once(writeStream, 'drain')
-        }
-
-        const nowMs = this.now()
-        const percent =
-          totalBytes > 0 ? Math.min(99, Math.floor((transferredBytes / totalBytes) * 100)) : 0
-        if (nowMs - lastEmitTime >= PROGRESS_THROTTLE_MS || percent !== lastEmitPercent) {
-          lastEmitTime = nowMs
-          lastEmitPercent = percent
-          const progress: UpdateProgress = {
-            percent,
-            transferredBytes,
-            totalBytes
-          }
+      const { filePath, completedBytes } = await downloadAndVerifyAsset({
+        fetchImpl: this.fetchImpl,
+        userAgent: this.userAgent,
+        asset,
+        sha256Asset,
+        downloadDir: this.deps.getDownloadDir(),
+        signal: controller.signal,
+        now: this.now,
+        onProgress: (progress) => {
           this.setState({
             ...this.state,
             status: 'downloading',
             progress
           })
         }
-      }
+      })
 
-      if (streamError) throw streamError
-      writeStream.end()
-      await once(writeStream, 'finish')
-      writeStream = null
-
-      if (sha256Asset) {
-        const expectedHash = await this.fetchExpectedSha256(
-          sha256Asset,
-          asset.name,
-          controller.signal
-        )
-        const actualHash = hash.digest('hex').toLowerCase()
-        if (expectedHash && actualHash !== expectedHash) {
-          throw new Error(
-            'ダウンロードしたファイルの整合性検証 (SHA-256) に失敗しました。再度お試しください。'
-          )
-        }
-      }
-
-      renameSync(tempPath, finalPath)
-      const completedBytes = transferredBytes || totalBytes
       return this.setState({
         ...this.state,
         status: 'downloaded',
-        downloadedFilePath: finalPath,
+        downloadedFilePath: filePath,
         progress: {
           percent: 100,
           transferredBytes: completedBytes,
@@ -575,19 +431,10 @@ export class UpdateService {
         errorMessage: undefined
       })
     } catch (err) {
-      if (writeStream) {
-        const closing = writeStream.closed
-          ? Promise.resolve()
-          : new Promise<void>((res) => {
-              writeStream?.once('close', () => res())
-              writeStream?.once('error', () => res())
-            })
-        writeStream.destroy()
-        await closing
-      }
-      rmSync(tempPath, { force: true })
-
       if (controller.signal.aborted || isAbortError(err)) {
+        if (this.state.status === 'available' && this.state.progress === undefined) {
+          return this.getState()
+        }
         return this.setState({
           ...this.state,
           status: 'available',
@@ -607,25 +454,6 @@ export class UpdateService {
         this.downloadAbortController = null
       }
     }
-  }
-
-  private async fetchExpectedSha256(
-    sha256Asset: SelectedReleaseAsset,
-    targetAssetName: string,
-    signal: AbortSignal
-  ): Promise<string | null> {
-    const response = await this.fetchWithAllowedRedirects(sha256Asset.downloadUrl, {
-      headers: { Accept: 'text/plain' },
-      signal
-    })
-    if (!response.ok) {
-      throw new Error(
-        `チェックサムファイル (SHA256SUMS.txt) の取得に失敗しました (HTTP ${response.status})`
-      )
-    }
-    const text = await response.text()
-    const sums = parseSha256Sums(text)
-    return sums.get(targetAssetName) ?? null
   }
 
   async cancelUpdateDownload(): Promise<UpdateState> {

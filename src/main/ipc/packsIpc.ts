@@ -48,8 +48,6 @@ export function registerPacksIpc({
     const current = settingsRepo.load()
     const paths = ensureWorkspaceDirectories(current.workspaceDir)
     const sampleSubdir = join(getBuiltinResourcesSubdir('samples'), kind)
-    const targetDir =
-      kind === 'themes' ? paths.themes : kind === 'sounds' ? paths.sounds : paths.visualizers
-    copySamplePacksToDirectory(sampleSubdir, targetDir, { overwrite: true })
+    copySamplePacksToDirectory(sampleSubdir, paths[kind], { overwrite: true })
   })
 }
