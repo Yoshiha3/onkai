@@ -111,7 +111,11 @@ export function StageVisualizer() {
   }, [])
 
   return (
-    <div className={styles.stage} data-testid="stage-visualizer">
+    <div
+      className={styles.stage}
+      style={preset.background ? { backgroundColor: preset.background } : undefined}
+      data-testid="stage-visualizer"
+    >
       {activePack ? (
         <VisualizerSandboxFrame
           key={`${activePack.meta.id}:${visualizerReloadNonce}`}

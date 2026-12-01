@@ -122,6 +122,7 @@ describe('Visualizer Sandbox Protocol Handler', () => {
     const hostHtml = handleVisualizerProtocolRequest('onkai-vis://sandbox/host.html', deps)
     expect(hostHtml.status).toBe(200)
     expect(hostHtml.headers['Content-Security-Policy']).toBe(VISUALIZER_SANDBOX_CSP)
+    expect(String(hostHtml.body)).toContain('color-scheme: light dark')
     expect(VISUALIZER_SANDBOX_CSP).toContain('connect-src onkai-vis://sandbox')
     expect(VISUALIZER_SANDBOX_CSP).toContain('script-src onkai-vis://sandbox')
 

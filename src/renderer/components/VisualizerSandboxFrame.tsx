@@ -165,7 +165,7 @@ export function VisualizerSandboxFrame({
   useEffect(() => {
     if (status !== 'ready') return
     let rafId = 0
-    const tick = (nowMs: number): void => {
+    const sendFrame = (nowMs: number): void => {
       const snapshot = latestRef.current.getFrameSnapshot(nowMs)
       postToSandbox(iframeRef.current, {
         type: 'frame',
@@ -176,8 +176,12 @@ export function VisualizerSandboxFrame({
         frequency: snapshot.frequency,
         ripples: snapshot.ripples
       })
+    }
+    const tick = (nowMs: number): void => {
+      sendFrame(nowMs)
       rafId = requestAnimationFrame(tick)
     }
+    sendFrame(performance.now())
     rafId = requestAnimationFrame(tick)
     return () => cancelAnimationFrame(rafId)
   }, [status])

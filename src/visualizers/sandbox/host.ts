@@ -121,6 +121,15 @@ async function handleInit(msg: Extract<HostToSandboxMessage, { type: 'init' }>):
       loaded.init(renderTarget, PLUGIN_API)
     }
 
+    if (contextMode === '2d' && currentPreset.background) {
+      const ctx = renderTarget as CanvasRenderingContext2D
+      ctx.save()
+      ctx.setTransform(currentDpr, 0, 0, currentDpr, 0, 0)
+      ctx.fillStyle = currentPreset.background
+      ctx.fillRect(0, 0, logicalWidth, logicalHeight)
+      ctx.restore()
+    }
+
     plugin = loaded
     postToParent({ type: 'ready', packId: activePackId })
   } catch (err) {

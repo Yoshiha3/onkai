@@ -44,7 +44,11 @@ const SANDBOX_HOST_HTML = `<!doctype html>
 <html lang="ja">
   <head>
     <meta charset="UTF-8" />
+    <meta name="color-scheme" content="light dark" />
     <style>
+      :root {
+        color-scheme: light dark;
+      }
       html, body {
         margin: 0;
         padding: 0;
@@ -57,6 +61,7 @@ const SANDBOX_HOST_HTML = `<!doctype html>
         display: block;
         width: 100%;
         height: 100%;
+        background: transparent;
       }
     </style>
   </head>
