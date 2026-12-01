@@ -173,6 +173,8 @@ export const DEFAULT_THEME_PACK_ID = 'minimal-light'
 export const DEFAULT_SOUND_PACK_ID = 'default-sounds'
 export const DEFAULT_VISUALIZER_RENDERER_ID = 'minimal-flow'
 
+export type VisualizerContextType = '2d' | 'canvas'
+
 export interface PackMetadata {
   id: string
   name: string
@@ -181,6 +183,12 @@ export interface PackMetadata {
   description: string
   /** Sound packs only: inherit default drum lanes for omitted lanes when true (default: false) */
   inheritDefaultDrumLanes?: boolean
+  /** Visualizer packs only: relative entry JS path inside the pack directory (default: 'index.js') */
+  entry?: string
+  /** Visualizer packs only: canvas context mode ('2d' default, or 'canvas' for WebGL / custom) */
+  context?: VisualizerContextType
+  /** Visualizer packs only: theme pack IDs automatically toggled with this visualizer */
+  requiredThemePackIds?: string[]
 }
 
 export interface BasePack {
@@ -199,6 +207,15 @@ export interface SoundPack extends BasePack {
   instruments: InstrumentDef[]
 }
 
+export interface VisualizerPack extends BasePack {
+  /** Normalized relative entry JS path inside the pack directory */
+  entry: string
+  /** Canvas rendering context mode ('2d' | 'canvas') */
+  context: VisualizerContextType
+  /** Theme pack IDs automatically toggled with this visualizer */
+  requiredThemePackIds: string[]
+}
+
 export interface MergedThemeConfig {
   activeThemePackIds: string[]
   tokens: Record<string, string>
@@ -212,7 +229,13 @@ export interface MergedSoundConfig {
   missingSoundPacks: SoundPackRef[]
 }
 
-export type WorkspaceFolderTarget = 'workspace' | 'projects' | 'exports' | 'themes' | 'sounds'
+export type WorkspaceFolderTarget =
+  | 'workspace'
+  | 'projects'
+  | 'exports'
+  | 'themes'
+  | 'sounds'
+  | 'visualizers'
 
 export type NoteLengthMode = 'last-used' | 'grid-step'
 

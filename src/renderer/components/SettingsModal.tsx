@@ -33,6 +33,11 @@ const RESTORE_SAMPLE_CONFIRM_COPY: Record<
     title: 'サンプル音源を再生成しますか？',
     message:
       'sounds/sample-sound/ フォルダを削除して初期状態のサンプル音源を再生成します。直接編集していた内容は上書きされます（別名の自作音源には影響しません）。'
+  },
+  visualizers: {
+    title: 'サンプルビジュアライザを再生成しますか？',
+    message:
+      'visualizers/sample-visualizer/ フォルダを削除して初期状態のサンプルビジュアライザを再生成します。直接編集していた内容は上書きされます（別名の自作ビジュアライザには影響しません）。'
   }
 }
 

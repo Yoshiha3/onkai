@@ -13,7 +13,7 @@ describe('ElectronPlatformAdapter', () => {
     expect(() => adapter.loadSettings()).toThrow('window.onkai')
   })
 
-  it('delegates all 16 PlatformAdapter methods to window.onkai', async () => {
+  it('delegates all 17 PlatformAdapter methods to window.onkai', async () => {
     const bridge: PlatformAdapter = {
       saveProjectFile: vi.fn(async () => ({ canceled: false, filePath: '/p.json' })),
       writeProjectFile: vi.fn(async () => ({ canceled: false, filePath: '/p.json' })),
@@ -33,6 +33,7 @@ describe('ElectronPlatformAdapter', () => {
       openFolder: vi.fn(async () => {}),
       listThemePacks: vi.fn(async () => []),
       listSoundPacks: vi.fn(async () => []),
+      listVisualizerPacks: vi.fn(async () => []),
       restoreSamplePacks: vi.fn(async () => {}),
       listWorkspaceProjects: vi.fn(async () => []),
       readWorkspaceProject: vi.fn(async () => ({ canceled: false, content: '{}' })),
@@ -90,6 +91,7 @@ describe('ElectronPlatformAdapter', () => {
     await adapter.openFolder('projects')
     await adapter.listThemePacks()
     await adapter.listSoundPacks()
+    await adapter.listVisualizerPacks()
     await adapter.restoreSamplePacks('sounds')
     await adapter.listWorkspaceProjects()
     await adapter.readWorkspaceProject('/p.json')

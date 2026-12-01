@@ -18,6 +18,7 @@ export interface WorkspacePaths {
   exports: string
   themes: string
   sounds: string
+  visualizers: string
 }
 
 export function getWorkspacePaths(workspaceDir: string): WorkspacePaths {
@@ -26,7 +27,8 @@ export function getWorkspacePaths(workspaceDir: string): WorkspacePaths {
     projects: join(workspaceDir, 'projects'),
     exports: join(workspaceDir, 'exports'),
     themes: join(workspaceDir, 'themes'),
-    sounds: join(workspaceDir, 'sounds')
+    sounds: join(workspaceDir, 'sounds'),
+    visualizers: join(workspaceDir, 'visualizers')
   }
 }
 
@@ -37,6 +39,7 @@ export function ensureWorkspaceDirectories(workspaceDir: string): WorkspacePaths
   mkdirSync(paths.exports, { recursive: true })
   mkdirSync(paths.themes, { recursive: true })
   mkdirSync(paths.sounds, { recursive: true })
+  mkdirSync(paths.visualizers, { recursive: true })
   return paths
 }
 
@@ -136,6 +139,7 @@ export class SettingsRepository {
     const paths = ensureWorkspaceDirectories(current.workspaceDir)
     copySamplePacksToDirectory(join(samplesRootDir, 'themes'), paths.themes)
     copySamplePacksToDirectory(join(samplesRootDir, 'sounds'), paths.sounds)
+    copySamplePacksToDirectory(join(samplesRootDir, 'visualizers'), paths.visualizers)
     this.samplePacksSeeded = true
     this.save(current)
     return true

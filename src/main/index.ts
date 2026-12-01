@@ -1,7 +1,7 @@
 import { app, BrowserWindow, dialog, ipcMain, session, shell } from 'electron'
 import { existsSync } from 'fs'
 import { join } from 'path'
-import { registerAllIpcHandlers } from './ipc'
+import { registerAllIpcHandlers, type BuiltinResourceSubdir } from './ipc'
 import {
   applySessionSecurity,
   applyWindowSecurity,
@@ -10,7 +10,7 @@ import {
 } from './security'
 import { SettingsRepository } from './settingsRepository'
 
-function getBuiltinResourcesSubdir(subdir: 'themes' | 'sounds' | 'samples'): string {
+function getBuiltinResourcesSubdir(subdir: BuiltinResourceSubdir): string {
   if (app.isPackaged) {
     return join(process.resourcesPath, subdir)
   }

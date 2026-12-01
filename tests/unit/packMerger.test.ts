@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import type { Project, SoundPack, ThemePack } from '@core/types'
+import type { Project, SoundPack, ThemePack, VisualizerPack } from '@core/types'
 import {
   applyVisualizerThemeDependencies,
   getSoundPackCategory,
   mergeSoundPacks,
   mergeThemePacks,
   resolveProjectSounds,
+  resolveVisualizerPack,
   resolveVisualizerThemeIssues
 } from '@packs/packMerger'
 
@@ -238,5 +239,43 @@ describe('mergeThemePacks & mergeSoundPacks', () => {
     expect(
       resolveVisualizerThemeIssues(['neon-stage'], available, ['minimal-light', 'neon-stage'])
     ).toEqual([])
+  })
+
+  it('resolves visualizer packs with fallback to default or first pack', () => {
+    const packs: VisualizerPack[] = [
+      {
+        meta: {
+          id: 'minimal-flow',
+          name: 'Minimal Flow',
+          version: '1.0.0',
+          author: 'Onkai',
+          description: 'Default'
+        },
+        source: 'builtin',
+        path: '/visualizers/minimal-flow',
+        entry: 'index.js',
+        context: '2d',
+        requiredThemePackIds: []
+      },
+      {
+        meta: {
+          id: 'my-3d',
+          name: 'My 3D',
+          version: '1.0.0',
+          author: 'User',
+          description: 'WebGL'
+        },
+        source: 'user',
+        path: '/visualizers/my-3d',
+        entry: 'main.js',
+        context: 'canvas',
+        requiredThemePackIds: ['minimal-dark']
+      }
+    ]
+
+    expect(resolveVisualizerPack(packs, 'my-3d')?.meta.id).toBe('my-3d')
+    expect(resolveVisualizerPack(packs, 'uninstalled')?.meta.id).toBe('minimal-flow')
+    expect(resolveVisualizerPack([packs[1]], 'uninstalled')?.meta.id).toBe('my-3d')
+    expect(resolveVisualizerPack([], 'minimal-flow')).toBeNull()
   })
 })

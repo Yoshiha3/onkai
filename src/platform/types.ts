@@ -3,6 +3,7 @@ import type {
   ProjectSummary,
   SoundPack,
   ThemePack,
+  VisualizerPack,
   WorkspaceFolderTarget
 } from '@core/types'
 
@@ -39,7 +40,7 @@ export interface ExportFileOptions {
   data: Uint8Array
 }
 
-export type SamplePackKind = 'themes' | 'sounds'
+export type SamplePackKind = 'themes' | 'sounds' | 'visualizers'
 
 export interface PlatformAdapter {
   saveProjectFile(options: SaveProjectFileOptions): Promise<SaveFileResult>
@@ -52,6 +53,7 @@ export interface PlatformAdapter {
   openFolder(target: WorkspaceFolderTarget): Promise<void>
   listThemePacks(): Promise<ThemePack[]>
   listSoundPacks(): Promise<SoundPack[]>
+  listVisualizerPacks(): Promise<VisualizerPack[]>
   restoreSamplePacks(kind: SamplePackKind): Promise<void>
   listWorkspaceProjects(): Promise<ProjectSummary[]>
   readWorkspaceProject(filePath: string): Promise<OpenFileResult>

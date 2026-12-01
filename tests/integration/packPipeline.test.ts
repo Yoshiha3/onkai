@@ -3,7 +3,11 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join, resolve } from 'path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { loadAllSoundPacks, loadAllThemePacks } from '../../src/main/packRepository'
+import {
+  loadAllSoundPacks,
+  loadAllThemePacks,
+  loadAllVisualizerPacks
+} from '../../src/main/packRepository'
 import { SettingsRepository } from '../../src/main/settingsRepository'
 import { DEFAULT_DRUM_LANE_DEFS, resolveDrumLanes } from '@core/drumKits'
 import { mergeSoundPacks, mergeThemePacks } from '@packs/packMerger'
@@ -244,5 +248,100 @@ describe('Theme & Sound Pack + Settings Pipeline (Integration)', () => {
     restartedRepo.save({ ...saved, noteLengthMode: 'grid-step' })
     const thirdRepo = new SettingsRepository(userDataDir, workspaceDir)
     expect(thirdRepo.seedSamplePacksIfNeeded(samplesDir)).toBe(false)
+  })
+
+  it('loads builtin and user visualizer packs with override, context, dependencies, and safe entry validation', () => {
+    const tempRoot = mkdtempSync(join(tmpdir(), 'onkai-vispack-test-'))
+    tempDirs.push(tempRoot)
+
+    const builtinDir = join(tempRoot, 'builtin-visualizers')
+    const userDir = join(tempRoot, 'user-visualizers')
+    mkdirSync(join(builtinDir, 'minimal-flow'), { recursive: true })
+    mkdirSync(join(userDir, 'minimal-flow-override'), { recursive: true })
+    mkdirSync(join(userDir, 'webgl-3d'), { recursive: true })
+    mkdirSync(join(userDir, 'bad-escape'), { recursive: true })
+    mkdirSync(join(userDir, 'bad-id'), { recursive: true })
+
+    writeFileSync(
+      join(builtinDir, 'minimal-flow', 'pack.jsonc'),
+      `{
+        // Builtin minimal flow
+        "id": "minimal-flow",
+        "name": "Minimal Flow",
+        "version": "1.0.0",
+        "author": "Onkai",
+        "description": "Builtin"
+      }`
+    )
+    writeFileSync(join(builtinDir, 'minimal-flow', 'index.js'), 'export default () => {}')
+
+    // User override with same ID replaces builtin
+    writeFileSync(
+      join(userDir, 'minimal-flow-override', 'pack.jsonc'),
+      JSON.stringify({
+        id: 'minimal-flow',
+        name: 'Minimal Flow Custom',
+        version: '2.0.0',
+        author: 'User',
+        description: 'Custom override'
+      })
+    )
+    writeFileSync(join(userDir, 'minimal-flow-override', 'index.js'), 'export default () => {}')
+
+    // User WebGL pack with custom entry and required themes
+    mkdirSync(join(userDir, 'webgl-3d', 'src'), { recursive: true })
+    writeFileSync(
+      join(userDir, 'webgl-3d', 'pack.jsonc'),
+      JSON.stringify({
+        id: 'webgl-3d',
+        name: 'WebGL 3D',
+        version: '1.0.0',
+        author: 'User',
+        description: 'Three.js ready',
+        entry: './src/main.mjs',
+        context: 'canvas',
+        requiredThemePackIds: ['minimal-dark', 'minimal-dark']
+      })
+    )
+    writeFileSync(join(userDir, 'webgl-3d', 'src', 'main.mjs'), 'export default { render() {} }')
+
+    // Escaping entry path must be rejected
+    writeFileSync(
+      join(userDir, 'bad-escape', 'pack.jsonc'),
+      JSON.stringify({
+        id: 'bad-escape',
+        name: 'Bad Escape',
+        version: '1.0.0',
+        author: 'Evil',
+        description: 'Tries path traversal',
+        entry: '../webgl-3d/src/main.mjs'
+      })
+    )
+
+    // Unsafe pack ID must be rejected
+    writeFileSync(
+      join(userDir, 'bad-id', 'pack.jsonc'),
+      JSON.stringify({
+        id: '../evil',
+        name: 'Bad ID',
+        version: '1.0.0',
+        author: 'Evil',
+        description: 'Invalid id'
+      })
+    )
+    writeFileSync(join(userDir, 'bad-id', 'index.js'), 'export default () => {}')
+
+    const packs = loadAllVisualizerPacks(builtinDir, userDir)
+    expect(packs.map((p) => p.meta.id)).toEqual(['minimal-flow', 'webgl-3d'])
+
+    const overridden = packs.find((p) => p.meta.id === 'minimal-flow')
+    expect(overridden?.source).toBe('user')
+    expect(overridden?.meta.name).toBe('Minimal Flow Custom')
+    expect(overridden?.context).toBe('2d')
+
+    const webgl = packs.find((p) => p.meta.id === 'webgl-3d')
+    expect(webgl?.entry).toBe('src/main.mjs')
+    expect(webgl?.context).toBe('canvas')
+    expect(webgl?.requiredThemePackIds).toEqual(['minimal-dark'])
   })
 })

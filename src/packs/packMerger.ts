@@ -1,6 +1,7 @@
 import {
   DEFAULT_SOUND_PACK_ID,
   DEFAULT_THEME_PACK_ID,
+  DEFAULT_VISUALIZER_RENDERER_ID,
   type BasePack,
   type InstrumentDef,
   type MergedSoundConfig,
@@ -9,6 +10,7 @@ import {
   type SoundPack,
   type SoundPackRef,
   type ThemePack,
+  type VisualizerPack,
   type VisualizerPreset,
   type VisualizerThemeIssue
 } from '@core/types'
@@ -93,6 +95,23 @@ export function mergeThemePacks(
     overrideCss: cssParts.join('\n\n'),
     visualizer
   }
+}
+
+/**
+ * Resolves the active visualizer pack with graceful fallback to the default pack
+ * or the first available pack when the selected ID is no longer installed.
+ */
+export function resolveVisualizerPack(
+  allPacks: readonly VisualizerPack[],
+  selectedId: string,
+  defaultId = DEFAULT_VISUALIZER_RENDERER_ID
+): VisualizerPack | null {
+  return (
+    allPacks.find((p) => p.meta.id === selectedId) ??
+    allPacks.find((p) => p.meta.id === defaultId) ??
+    allPacks[0] ??
+    null
+  )
 }
 
 /**

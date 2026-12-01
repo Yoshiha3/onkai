@@ -7,6 +7,7 @@ import {
   assertWorkspaceProjectFilePath,
   isPathInsideDirectory,
   isWorkspaceFolderTarget,
+  resolveSafePackAssetPath,
   sanitizeDialogFileName,
   sanitizeExtension,
   sanitizeFileNameSegment
@@ -97,6 +98,7 @@ describe('Path Security Helpers', () => {
   it('validates workspace folder targets and tracks dialog-approved paths', () => {
     expect(isWorkspaceFolderTarget('projects')).toBe(true)
     expect(isWorkspaceFolderTarget('sounds')).toBe(true)
+    expect(isWorkspaceFolderTarget('visualizers')).toBe(true)
     expect(isWorkspaceFolderTarget('other')).toBe(false)
     expect(isWorkspaceFolderTarget('../')).toBe(false)
 
@@ -115,5 +117,38 @@ describe('Path Security Helpers', () => {
     expect(store.isApprovedWorkspaceDir(newWs)).toBe(false)
     store.approveWorkspaceDir(newWs)
     expect(store.isApprovedWorkspaceDir(newWs)).toBe(true)
+  })
+
+  it('resolves safe relative pack asset paths and blocks traversal, symlinks, and disallowed extensions', () => {
+    const root = mkdtempSync(join(tmpdir(), 'onkai-packasset-'))
+    tempDirs.push(root)
+    const packDir = join(root, 'my-vis')
+    const subDir = join(packDir, 'lib')
+    const outsideDir = join(root, 'outside')
+    mkdirSync(subDir, { recursive: true })
+    mkdirSync(outsideDir, { recursive: true })
+
+    const indexJs = join(packDir, 'index.js')
+    const helperMjs = join(subDir, 'helper.mjs')
+    const secretJs = join(outsideDir, 'secret.js')
+    const badExt = join(packDir, 'notes.txt')
+    writeFileSync(indexJs, 'export default () => {}', 'utf-8')
+    writeFileSync(helperMjs, 'export const x = 1', 'utf-8')
+    writeFileSync(secretJs, 'export const secret = 1', 'utf-8')
+    writeFileSync(badExt, 'hello', 'utf-8')
+
+    const symLink = join(packDir, 'link.js')
+    symlinkSync(indexJs, symLink)
+    const escapeLink = join(packDir, 'escape.js')
+    symlinkSync(secretJs, escapeLink)
+
+    expect(resolveSafePackAssetPath(packDir, 'index.js', ['js', 'mjs'])).toBeTruthy()
+    expect(resolveSafePackAssetPath(packDir, './lib/helper.mjs', ['js', 'mjs'])).toBeTruthy()
+    expect(resolveSafePackAssetPath(packDir, '../outside/secret.js', ['js', 'mjs'])).toBeNull()
+    expect(resolveSafePackAssetPath(packDir, '/etc/passwd', ['js', 'mjs'])).toBeNull()
+    expect(resolveSafePackAssetPath(packDir, 'notes.txt', ['js', 'mjs'])).toBeNull()
+    expect(resolveSafePackAssetPath(packDir, 'link.js', ['js', 'mjs'])).toBeNull()
+    expect(resolveSafePackAssetPath(packDir, 'escape.js', ['js', 'mjs'])).toBeNull()
+    expect(resolveSafePackAssetPath(packDir, 'missing.js', ['js', 'mjs'])).toBeNull()
   })
 })

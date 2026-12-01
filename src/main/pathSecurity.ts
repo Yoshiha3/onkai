@@ -1,4 +1,4 @@
-import { existsSync, lstatSync, realpathSync } from 'fs'
+import { existsSync, lstatSync, realpathSync, statSync } from 'fs'
 import { basename, dirname, extname, isAbsolute, join, relative, resolve } from 'path'
 import type { WorkspaceFolderTarget } from '@core/types'
 
@@ -12,7 +12,8 @@ export const WORKSPACE_FOLDER_TARGETS: readonly WorkspaceFolderTarget[] = [
   'projects',
   'exports',
   'themes',
-  'sounds'
+  'sounds',
+  'visualizers'
 ]
 
 export function isWorkspaceFolderTarget(target: unknown): target is WorkspaceFolderTarget {
@@ -87,6 +88,51 @@ export function hasAllowedExtension(
   if (!ext) return false
   const allowed = new Set(allowedExtensions.map((e) => e.replace(/^\./, '').toLowerCase()))
   return allowed.has(ext)
+}
+
+/**
+ * Resolves a relative asset path inside a pack directory, rejecting traversal,
+ * absolute paths, symlinks, non-files, and disallowed extensions.
+ */
+export function resolveSafePackAssetPath(
+  packDir: string,
+  relativeAssetPath: string,
+  allowedExtensions: readonly string[]
+): string | null {
+  if (
+    typeof relativeAssetPath !== 'string' ||
+    relativeAssetPath.trim().length === 0 ||
+    relativeAssetPath.includes('\0')
+  ) {
+    return null
+  }
+  const normalized = relativeAssetPath.trim().replace(/\\/g, '/')
+  if (normalized.startsWith('/') || /^[a-zA-Z]:/.test(normalized) || isAbsolute(normalized)) {
+    return null
+  }
+  const segments = normalized.split('/').filter((s) => s.length > 0)
+  if (segments.length === 0 || segments.some((s) => s === '..')) {
+    return null
+  }
+
+  const candidate = join(packDir, ...segments)
+  if (!isPathInsideDirectory(packDir, candidate)) {
+    return null
+  }
+  if (!existsSync(candidate)) {
+    return null
+  }
+  try {
+    if (lstatSync(candidate).isSymbolicLink() || !statSync(candidate).isFile()) {
+      return null
+    }
+  } catch {
+    return null
+  }
+  if (!hasAllowedExtension(candidate, allowedExtensions)) {
+    return null
+  }
+  return normalizeRealPath(candidate)
 }
 
 /**

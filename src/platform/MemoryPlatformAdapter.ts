@@ -6,7 +6,8 @@ import {
   type AppSettings,
   type ProjectSummary,
   type SoundPack,
-  type ThemePack
+  type ThemePack,
+  type VisualizerPack
 } from '@core/types'
 import type {
   ExportFileOptions,
@@ -70,6 +71,7 @@ export class MemoryPlatformAdapter implements PlatformAdapter {
   settings: AppSettings
   themePacks: ThemePack[]
   soundPacks: SoundPack[]
+  visualizerPacks: VisualizerPack[]
   private workspaceFiles = new Map<string, StoredMemoryProject>()
   private clock = 1_700_000_000_000
 
@@ -84,11 +86,13 @@ export class MemoryPlatformAdapter implements PlatformAdapter {
       noteInputMode: DEFAULT_NOTE_INPUT_MODE,
       noteDrawKey: DEFAULT_NOTE_DRAW_KEY,
       saveMode: 'auto'
-    }
+    },
+    initialVisualizerPacks: VisualizerPack[] = []
   ) {
     this.themePacks = initialThemePacks
     this.soundPacks = initialSoundPacks
     this.settings = initialSettings
+    this.visualizerPacks = initialVisualizerPacks
   }
 
   private nextTimestamp(): number {
@@ -166,6 +170,10 @@ export class MemoryPlatformAdapter implements PlatformAdapter {
 
   async listSoundPacks(): Promise<SoundPack[]> {
     return this.soundPacks
+  }
+
+  async listVisualizerPacks(): Promise<VisualizerPack[]> {
+    return this.visualizerPacks
   }
 
   async restoreSamplePacks(): Promise<void> {

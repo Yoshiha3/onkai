@@ -3,6 +3,7 @@ import type {
   ProjectSummary,
   SoundPack,
   ThemePack,
+  VisualizerPack,
   WorkspaceFolderTarget
 } from '@core/types'
 import type {
@@ -67,6 +68,10 @@ export class ElectronPlatformAdapter implements PlatformAdapter {
 
   listSoundPacks(): Promise<SoundPack[]> {
     return this.bridge.listSoundPacks()
+  }
+
+  listVisualizerPacks(): Promise<VisualizerPack[]> {
+    return this.bridge.listVisualizerPacks()
   }
 
   restoreSamplePacks(kind: SamplePackKind): Promise<void> {

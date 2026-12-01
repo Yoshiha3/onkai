@@ -15,6 +15,7 @@ export const IPC_CHANNELS = {
   openFolder: 'workspace:openFolder',
   listThemePacks: 'packs:listThemes',
   listSoundPacks: 'packs:listSounds',
+  listVisualizerPacks: 'packs:listVisualizers',
   restoreSamplePacks: 'packs:restoreSamples',
   listWorkspaceProjects: 'projects:list',
   readWorkspaceProject: 'projects:read',

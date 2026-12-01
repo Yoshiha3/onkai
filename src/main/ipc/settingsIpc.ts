@@ -51,7 +51,9 @@ export function registerSettingsIpc({
             ? paths.exports
             : target === 'themes'
               ? paths.themes
-              : paths.sounds
+              : target === 'sounds'
+                ? paths.sounds
+                : paths.visualizers
     await shell.openPath(dir)
   })
 }
