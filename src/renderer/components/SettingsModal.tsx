@@ -5,6 +5,7 @@ import { EditorSettingsTab } from './settings/EditorSettingsTab'
 import { SoundPacksSettingsTab } from './settings/SoundPacksSettingsTab'
 import { StorageSettingsTab } from './settings/StorageSettingsTab'
 import { ThemeSettingsTab } from './settings/ThemeSettingsTab'
+import { UpdateSettingsTab } from './settings/UpdateSettingsTab'
 import { VisualizerSettingsTab } from './settings/VisualizerSettingsTab'
 import styles from './SettingsModal.module.css'
 import confirmStyles from './UnsavedChangesModal.module.css'
@@ -55,13 +56,15 @@ export const SETTINGS_TABS = [
   },
   { id: 'sounds', label: '音源パック', testId: 'tab-sounds', component: SoundPacksSettingsTab },
   { id: 'editor', label: 'エディタ', testId: 'tab-editor', component: EditorSettingsTab },
-  { id: 'storage', label: '保存先フォルダ', testId: 'tab-storage', component: StorageSettingsTab }
+  { id: 'storage', label: '保存先フォルダ', testId: 'tab-storage', component: StorageSettingsTab },
+  { id: 'update', label: 'アップデート', testId: 'tab-update', component: UpdateSettingsTab }
 ] as const satisfies readonly SettingsTabDef[]
 
 export type SettingsTabId = (typeof SETTINGS_TABS)[number]['id']
 
 export function SettingsModal() {
   const open = useProjectStore((s) => s.settingsOpen)
+  const initialTab = useProjectStore((s) => s.settingsInitialTab)
   const setSettingsOpen = useProjectStore((s) => s.setSettingsOpen)
   const restoreSamplePacks = useProjectStore((s) => s.restoreSamplePacks)
   const [activeTabId, setActiveTabId] = useState<SettingsTabId>(SETTINGS_TABS[0].id)
@@ -70,8 +73,12 @@ export function SettingsModal() {
   useEffect(() => {
     if (!open) {
       setPendingRestoreKind(null)
+      return
     }
-  }, [open])
+    if (initialTab && SETTINGS_TABS.some((t) => t.id === initialTab)) {
+      setActiveTabId(initialTab as SettingsTabId)
+    }
+  }, [open, initialTab])
 
   useEffect(() => {
     if (!pendingRestoreKind) return

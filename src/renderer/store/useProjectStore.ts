@@ -8,6 +8,7 @@ import { createSliceRuntime } from './helpers'
 import { createProjectSlice } from './slices/projectSlice'
 import { createSettingsSlice } from './slices/settingsSlice'
 import { createUiSlice } from './slices/uiSlice'
+import { createUpdateSlice } from './slices/updateSlice'
 import { createWorkspaceSlice } from './slices/workspaceSlice'
 import type {
   ProjectSlice,
@@ -16,6 +17,7 @@ import type {
   SettingsSlice,
   UiSlice,
   UnsavedChangesPrompt,
+  UpdateSlice,
   ViewMode,
   WorkspaceSlice
 } from './types'
@@ -27,6 +29,7 @@ export type {
   SettingsSlice,
   UiSlice,
   UnsavedChangesPrompt,
+  UpdateSlice,
   ViewMode,
   WorkspaceSlice
 }
@@ -42,7 +45,8 @@ export function createProjectStore(deps: ProjectStoreDeps) {
       ...createUiSlice(set, get, initialProject.tracks[0]?.id ?? ''),
       ...createSettingsSlice(set, get, runtime),
       ...createProjectSlice(set, get, runtime, initialProject),
-      ...createWorkspaceSlice(set, get, runtime)
+      ...createWorkspaceSlice(set, get, runtime),
+      ...createUpdateSlice(set, get, runtime)
     }
   })
 }

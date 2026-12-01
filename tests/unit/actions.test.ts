@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   exportCurrentProject,
+  requestApplyUpdate,
   requestNewProject,
   requestOpenExternalProject,
   requestReturnToHome,
@@ -154,5 +155,24 @@ describe('actions', () => {
       extension: 'mid',
       data: fakeMidi
     })
+  })
+
+  it('stops playback before applying an auto update and leaves playback running in assisted mode', async () => {
+    const stopSpy = vi.spyOn(audioEngine, 'stop').mockImplementation(() => {})
+    const applySpy = vi.spyOn(projectStore.getState(), 'applyUpdate').mockResolvedValue(true)
+
+    projectStore.setState((s) => ({
+      updateState: { ...s.updateState, mode: 'auto', status: 'downloaded' }
+    }))
+    expect(await requestApplyUpdate()).toBe(true)
+    expect(stopSpy).toHaveBeenCalledTimes(1)
+    expect(applySpy).toHaveBeenCalledTimes(1)
+
+    projectStore.setState((s) => ({
+      updateState: { ...s.updateState, mode: 'assisted', status: 'downloaded' }
+    }))
+    expect(await requestApplyUpdate()).toBe(true)
+    expect(stopSpy).toHaveBeenCalledTimes(1)
+    expect(applySpy).toHaveBeenCalledTimes(2)
   })
 })

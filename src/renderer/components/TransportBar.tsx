@@ -30,10 +30,12 @@ export function TransportBar() {
   const setGridDivision = useProjectStore((s) => s.setGridDivision)
   const setViewMode = useProjectStore((s) => s.setViewMode)
   const setSettingsOpen = useProjectStore((s) => s.setSettingsOpen)
+  const updateStatus = useProjectStore((s) => s.updateState.status)
   const saveProject = useProjectStore((s) => s.saveProject)
   const saveProjectAs = useProjectStore((s) => s.saveProjectAs)
 
   const [exporting, setExporting] = useState(false)
+  const hasUpdateBadge = updateStatus === 'available' || updateStatus === 'downloaded'
 
   const handleExportWav = async (): Promise<void> => {
     if (exporting) return
@@ -180,8 +182,17 @@ export function TransportBar() {
         >
           {exporting ? '書出中...' : 'WAV'}
         </button>
-        <button type="button" onClick={() => setSettingsOpen(true)} data-testid="settings-btn">
-          設定
+        <button
+          type="button"
+          className={styles.saveBtn}
+          onClick={() => setSettingsOpen(true, hasUpdateBadge ? 'update' : undefined)}
+          title={hasUpdateBadge ? '設定（新しいアップデートがあります）' : '設定'}
+          data-testid="settings-btn"
+        >
+          <span>設定</span>
+          {hasUpdateBadge && (
+            <span className={styles.dirtyDot} aria-label="新しいアップデートあり" />
+          )}
         </button>
       </div>
     </header>

@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { requestNewProject, requestOpenExternalProject } from '../actions'
+import { requestApplyUpdate, requestNewProject, requestOpenExternalProject } from '../actions'
 import { isImeComposing } from '../shortcuts'
 import { useProjectStore } from '../store/useProjectStore'
 import styles from './HomeView.module.css'
@@ -26,10 +26,30 @@ export function HomeView() {
   const deleteWorkspaceProject = useProjectStore((s) => s.deleteWorkspaceProject)
   const openFolder = useProjectStore((s) => s.openFolder)
   const setSettingsOpen = useProjectStore((s) => s.setSettingsOpen)
+  const updateState = useProjectStore((s) => s.updateState)
+  const updateBannerDismissed = useProjectStore((s) => s.updateBannerDismissed)
+  const downloadUpdate = useProjectStore((s) => s.downloadUpdate)
+  const openReleasePage = useProjectStore((s) => s.openReleasePage)
+  const dismissUpdateBanner = useProjectStore((s) => s.dismissUpdateBanner)
 
   const [renamingPath, setRenamingPath] = useState<string | null>(null)
   const [draftTitle, setDraftTitle] = useState('')
   const renameSettledRef = useRef(false)
+
+  const hasActiveUpdate =
+    updateState.status === 'available' ||
+    updateState.status === 'downloading' ||
+    updateState.status === 'downloaded'
+  const showUpdateBanner = hasActiveUpdate && !updateBannerDismissed
+  const canDownloadUpdate =
+    updateState.mode === 'auto' ||
+    (updateState.mode === 'assisted' && Boolean(updateState.assetName))
+  const applyUpdateLabel =
+    updateState.mode === 'auto'
+      ? '再起動してアップデート'
+      : updateState.platform === 'win32'
+        ? 'フォルダを開く'
+        : 'インストーラーを開く'
 
   const startRename = (filePath: string, currentTitle: string): void => {
     renameSettledRef.current = false
@@ -88,11 +108,83 @@ export function HomeView() {
           >
             外部ファイルを開く
           </button>
-          <button type="button" onClick={() => setSettingsOpen(true)} data-testid="settings-btn">
-            設定
+          <button
+            type="button"
+            className={styles.settingsBtn}
+            onClick={() => setSettingsOpen(true, hasActiveUpdate ? 'update' : undefined)}
+            title={hasActiveUpdate ? '設定（新しいアップデートがあります）' : '設定'}
+            data-testid="settings-btn"
+          >
+            <span>設定</span>
+            {hasActiveUpdate && (
+              <span className={styles.updateDot} aria-label="新しいアップデートあり" />
+            )}
           </button>
         </div>
       </header>
+
+      {showUpdateBanner && (
+        <div className={styles.updateBanner} role="status" data-testid="home-update-banner">
+          <span className={styles.updateBannerText}>
+            {updateState.status === 'downloading'
+              ? `Onkai v${updateState.latestVersion ?? ''} をダウンロード中 (${updateState.progress?.percent ?? 0}%)`
+              : updateState.status === 'downloaded'
+                ? `Onkai v${updateState.latestVersion ?? ''} のアップデート準備が完了しました`
+                : `新しいバージョン Onkai v${updateState.latestVersion ?? ''} が利用可能です`}
+          </span>
+          <div className={styles.updateBannerActions}>
+            {updateState.status === 'available' &&
+              (canDownloadUpdate ? (
+                <button
+                  type="button"
+                  className={styles.primaryBtn}
+                  onClick={() => void downloadUpdate()}
+                  data-testid="home-update-download-btn"
+                >
+                  アップデート
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className={styles.primaryBtn}
+                  onClick={() => void openReleasePage()}
+                  data-testid="home-update-open-releases-btn"
+                >
+                  リリースを開く
+                </button>
+              ))}
+            {updateState.status === 'downloaded' && (
+              <button
+                type="button"
+                className={styles.primaryBtn}
+                onClick={() => void requestApplyUpdate()}
+                data-testid="home-update-apply-btn"
+              >
+                {applyUpdateLabel}
+              </button>
+            )}
+            <button
+              type="button"
+              className={styles.subtleBtn}
+              onClick={() => setSettingsOpen(true, 'update')}
+              data-testid="home-update-details-btn"
+            >
+              詳細
+            </button>
+            {updateState.status !== 'downloading' && (
+              <button
+                type="button"
+                className={styles.subtleBtn}
+                onClick={dismissUpdateBanner}
+                aria-label="アップデート通知を閉じる"
+                data-testid="home-update-dismiss-btn"
+              >
+                ×
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       <main className={styles.content}>
         {projects.length === 0 ? (

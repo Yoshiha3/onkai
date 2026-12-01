@@ -66,6 +66,20 @@ export async function requestOpenExternalProject(): Promise<boolean> {
   return state.openProject()
 }
 
+export async function requestApplyUpdate(): Promise<boolean> {
+  const state = projectStore.getState()
+  if (state.updateState.mode === 'auto') {
+    stopPlayback()
+  }
+  return state.applyUpdate(() =>
+    state.requestLeaveDecision({
+      message: `「${state.project.title}」に未保存の変更があります。アップデートのために再起動する前に保存しますか？`,
+      saveLabel: '保存して再起動',
+      discardLabel: '保存せず再起動'
+    })
+  )
+}
+
 export async function exportCurrentProject(exporterId?: string): Promise<boolean> {
   const { project, mergedSounds } = projectStore.getState()
   const exporter = exporterId

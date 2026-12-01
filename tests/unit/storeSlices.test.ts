@@ -621,4 +621,74 @@ describe('Store Slices: workspaceSlice error handling & fallbacks', () => {
     expect(secondSynth.notes[0].pitch).toBe(synthTrack.notes[0].pitch)
     expect(secondSynth.notes[0].startTick).toBe(480)
   })
+
+  it('tracks update state events, banner dismissal, and guards unsaved changes before auto-update restart', async () => {
+    const platform = new MemoryPlatformAdapter()
+    platform.updateState = {
+      currentVersion: '0.2.0',
+      mode: 'auto',
+      platform: 'win32',
+      arch: 'x64',
+      status: 'idle'
+    }
+    const store = createProjectStore({
+      platform,
+      codecs: createDefaultCodecRegistry()
+    })
+
+    const unsubscribe = await store.getState().initUpdater()
+    expect(store.getState().updateState.currentVersion).toBe('0.2.0')
+    expect(store.getState().updateState.mode).toBe('auto')
+
+    // Push event from Main updates state and re-shows banner on a newer version
+    store.getState().dismissUpdateBanner()
+    expect(store.getState().updateBannerDismissed).toBe(true)
+
+    platform.emitUpdateState({
+      ...platform.updateState,
+      status: 'downloaded',
+      latestVersion: '0.3.0',
+      progress: { percent: 100, transferredBytes: 1000, totalBytes: 1000 }
+    })
+    expect(store.getState().updateState.status).toBe('downloaded')
+    expect(store.getState().updateBannerDismissed).toBe(false)
+
+    // Settings modal tab targeting
+    store.getState().setSettingsOpen(true, 'update')
+    expect(store.getState().settingsOpen).toBe(true)
+    expect(store.getState().settingsInitialTab).toBe('update')
+    store.getState().setSettingsOpen(false)
+    expect(store.getState().settingsInitialTab).toBeNull()
+
+    // In manual save mode with unsaved edits, canceling the prompt aborts auto-update restart
+    await store.getState().updateSettings({ saveMode: 'manual' })
+    store.getState().setViewMode('edit')
+    store.getState().setTitle('Unsaved Song')
+    expect(store.getState().isDirty).toBe(true)
+
+    const canceled = await store.getState().applyUpdate(async () => 'cancel')
+    expect(canceled).toBe(false)
+    expect(platform.applyUpdateCount).toBe(0)
+
+    const proceeded = await store.getState().applyUpdate(async () => 'discard')
+    expect(proceeded).toBe(true)
+    expect(platform.applyUpdateCount).toBe(1)
+
+    // Assisted mode opens installer and shows guidance toast without blocking
+    platform.emitUpdateState({
+      currentVersion: '0.2.0',
+      mode: 'assisted',
+      platform: 'darwin',
+      arch: 'arm64',
+      status: 'downloaded',
+      latestVersion: '0.3.0',
+      downloadedFilePath: '/Downloads/Onkai-0.3.0-mac-arm64.dmg'
+    })
+    const openedDmg = await store.getState().applyUpdate(async () => 'cancel')
+    expect(openedDmg).toBe(true)
+    expect(platform.applyUpdateCount).toBe(2)
+    expect(store.getState().statusMessage).toContain('.dmg')
+
+    unsubscribe()
+  })
 })

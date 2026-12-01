@@ -21,6 +21,7 @@ export function createUiSlice(
     lastNoteDurationTick: PPQN / 2,
     viewMode: 'home',
     settingsOpen: false,
+    settingsInitialTab: null,
     isPlaying: false,
     statusMessage: null,
     selectedHomeProjectPath: null,
@@ -51,7 +52,11 @@ export function createUiSlice(
         pendingScrollToPlayhead:
           s.viewMode === 'stage' && viewMode === 'edit' ? true : s.pendingScrollToPlayhead
       })),
-    setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
+    setSettingsOpen: (settingsOpen, initialTabId) =>
+      set({
+        settingsOpen,
+        settingsInitialTab: settingsOpen ? (initialTabId ?? null) : null
+      }),
     setGridDivision: (gridDivision) => set({ gridDivision }),
     setPxPerBeat: (pxPerBeat) => set({ pxPerBeat: clampPxPerBeat(pxPerBeat) }),
     setPianoRollToolMode: (pianoRollToolMode) => set({ pianoRollToolMode }),

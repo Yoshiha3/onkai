@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { applyPackTheme } from '@packs/themeApplier'
 import { requestNewProject, togglePlayPause } from './actions'
 import { audioEngine } from './audioContext'
@@ -21,10 +21,50 @@ export function App() {
   const reloadSoundPacks = useProjectStore((s) => s.reloadSoundPacks)
   const statusMessage = useProjectStore((s) => s.statusMessage)
   const clearStatusMessage = useProjectStore((s) => s.clearStatusMessage)
+  const workspaceDir = useProjectStore((s) => s.settings.workspaceDir)
+  const autoCheckUpdates = useProjectStore((s) => s.settings.autoCheckUpdates)
+  const updateMode = useProjectStore((s) => s.updateState.mode)
+  const startupUpdateCheckedRef = useRef(false)
 
   useEffect(() => {
     void projectStore.getState().initialize()
   }, [])
+
+  useEffect(() => {
+    let disposed = false
+    let unsubscribe: (() => void) | undefined
+    void projectStore
+      .getState()
+      .initUpdater()
+      .then((unsub) => {
+        if (disposed) {
+          unsub()
+        } else {
+          unsubscribe = unsub
+        }
+      })
+    return () => {
+      disposed = true
+      unsubscribe?.()
+    }
+  }, [])
+
+  useEffect(() => {
+    if (
+      startupUpdateCheckedRef.current ||
+      !workspaceDir ||
+      !autoCheckUpdates ||
+      updateMode === 'unsupported'
+    ) {
+      return
+    }
+    const timer = setTimeout(() => {
+      if (startupUpdateCheckedRef.current) return
+      startupUpdateCheckedRef.current = true
+      void projectStore.getState().checkForUpdates({ silent: true })
+    }, 3000)
+    return () => clearTimeout(timer)
+  }, [workspaceDir, autoCheckUpdates, updateMode])
 
   useEffect(() => {
     applyPackTheme(mergedTheme)
