@@ -1,6 +1,6 @@
 {
   "name": "onkai",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Simple, visual, extensible DAW built with Electron, React, and TypeScript",
   "author": "Yoshiha3",
   "license": "MIT",
