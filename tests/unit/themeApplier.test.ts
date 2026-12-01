@@ -2,7 +2,13 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { MergedThemeConfig } from '@core/types'
 import { FALLBACK_VISUALIZER_PRESET } from '@packs/packMerger'
-import { applyPackTheme } from '@packs/themeApplier'
+import {
+  applyPackTheme,
+  DEFAULT_WINDOW_BG_COLOR,
+  isDarkHexColor,
+  normalizeHexColor,
+  resolveWindowAppearance
+} from '@packs/themeApplier'
 
 function makeConfig(tokens: Record<string, string>, overrideCss = ''): MergedThemeConfig {
   return {
@@ -16,6 +22,7 @@ function makeConfig(tokens: Record<string, string>, overrideCss = ''): MergedThe
 describe('applyPackTheme', () => {
   beforeEach(() => {
     document.documentElement.removeAttribute('style')
+    delete document.documentElement.dataset.themeReady
     document.head.innerHTML = ''
   })
 
@@ -55,5 +62,31 @@ describe('applyPackTheme', () => {
     const styleEls = document.querySelectorAll('#onkai-pack-override-css')
     expect(styleEls).toHaveLength(1)
     expect(styleEls[0].textContent).toBe('.v2 {}')
+    expect(document.documentElement.style.colorScheme).toBe('light')
+    expect(document.documentElement.dataset.themeReady).toBe('true')
+  })
+
+  it('normalizes colors and resolves dark/light window appearance from --bg-app', () => {
+    expect(normalizeHexColor('#16191F')).toBe('#16191f')
+    expect(normalizeHexColor('#abc')).toBe('#aabbcc')
+    expect(normalizeHexColor('#16191fcc')).toBe('#16191f')
+    expect(normalizeHexColor('rgb(22, 25, 31)')).toBe('#16191f')
+    expect(normalizeHexColor('invalid')).toBeNull()
+
+    expect(isDarkHexColor('#16191f')).toBe(true)
+    expect(isDarkHexColor('#f6f7f9')).toBe(false)
+
+    expect(resolveWindowAppearance({ '--bg-app': '#16191f' })).toEqual({
+      backgroundColor: '#16191f',
+      colorScheme: 'dark'
+    })
+    expect(resolveWindowAppearance({})).toEqual({
+      backgroundColor: DEFAULT_WINDOW_BG_COLOR,
+      colorScheme: 'light'
+    })
+
+    applyPackTheme(makeConfig({ '--bg-app': '#16191f' }))
+    expect(document.documentElement.style.colorScheme).toBe('dark')
+    expect(document.documentElement.dataset.themeReady).toBe('true')
   })
 })

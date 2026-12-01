@@ -13,12 +13,15 @@ export function registerPacksIpc({
   ipcMain,
   settingsRepo,
   getBuiltinResourcesSubdir,
-  onVisualizerPacksLoaded
+  onVisualizerPacksLoaded,
+  onThemeAppearanceChanged
 }: IpcHandlerDeps): void {
   registerTypedIpcHandler(ipcMain, 'listThemePacks', () => {
     const current = settingsRepo.load()
     const paths = ensureWorkspaceDirectories(current.workspaceDir)
-    return loadAllThemePacks(getBuiltinResourcesSubdir('themes'), paths.themes)
+    const packs = loadAllThemePacks(getBuiltinResourcesSubdir('themes'), paths.themes)
+    onThemeAppearanceChanged?.(current, packs)
+    return packs
   })
 
   registerTypedIpcHandler(ipcMain, 'listSoundPacks', () => {

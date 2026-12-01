@@ -11,6 +11,7 @@ export function createWorkspaceSlice(
   const { deps, saveStrategies, createSaveContext } = runtime
 
   return {
+    isInitialized: false,
     isAutoSaving: false,
     currentFilePath: null,
     isDirty: false,
@@ -28,6 +29,7 @@ export function createWorkspaceSlice(
         const mergedTheme = mergeThemePacks(themePacks, settings.activeThemePackIds)
         const mergedSounds = resolveProjectSounds(get().project, soundPacks)
         set({
+          isInitialized: true,
           settings: {
             ...settings,
             activeThemePackIds: mergedTheme.activeThemePackIds
@@ -43,6 +45,7 @@ export function createWorkspaceSlice(
         deps.onThemeChanged?.(mergedTheme)
       } catch (err) {
         set({
+          isInitialized: true,
           statusMessage: `初期化エラー: ${formatError(err)}`
         })
       }

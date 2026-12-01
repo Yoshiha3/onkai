@@ -205,6 +205,7 @@ describe('IPC Contract & Main Handler Registration', () => {
       .mockResolvedValueOnce({ canceled: false, filePaths: [approvedNewWs] })
     const openPath = vi.fn(async () => '')
     const trashItem = vi.fn(async () => {})
+    const onThemeAppearanceChanged = vi.fn()
 
     registerAllIpcHandlers({
       ipcMain: fakeIpcMain,
@@ -213,7 +214,8 @@ describe('IPC Contract & Main Handler Registration', () => {
       >[0]['dialog'],
       shell: { openPath, trashItem },
       settingsRepo,
-      getBuiltinResourcesSubdir: (subdir) => resolve(__dirname, '../../resources', subdir)
+      getBuiltinResourcesSubdir: (subdir) => resolve(__dirname, '../../resources', subdir),
+      onThemeAppearanceChanged
     })
 
     // Arbitrary outside paths must be rejected before dialog approval
@@ -287,5 +289,8 @@ describe('IPC Contract & Main Handler Registration', () => {
       workspaceDir: approvedNewWs
     })
     expect(savedSettings).toMatchObject({ workspaceDir: approvedNewWs })
+    expect(onThemeAppearanceChanged).toHaveBeenCalledWith(
+      expect.objectContaining({ workspaceDir: approvedNewWs })
+    )
   })
 })

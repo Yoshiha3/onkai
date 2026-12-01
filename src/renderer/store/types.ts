@@ -125,6 +125,7 @@ export interface ProjectSlice {
 }
 
 export interface WorkspaceSlice {
+  isInitialized: boolean
   isAutoSaving: boolean
   currentFilePath: string | null
   isDirty: boolean

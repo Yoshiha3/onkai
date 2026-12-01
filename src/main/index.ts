@@ -1,9 +1,25 @@
-import { app, BrowserWindow, dialog, ipcMain, protocol, session, shell } from 'electron'
+import {
+  app,
+  BrowserWindow,
+  dialog,
+  ipcMain,
+  nativeTheme,
+  protocol,
+  session,
+  shell
+} from 'electron'
 import { existsSync } from 'fs'
 import { join } from 'path'
+import type { AppSettings, ThemePack } from '@core/types'
+import { mergeThemePacks } from '@packs/packMerger'
+import {
+  DEFAULT_WINDOW_BG_COLOR,
+  resolveWindowAppearance,
+  type WindowThemeAppearance
+} from '@packs/themeApplier'
 import { IPC_EVENTS } from '@platform/ipcContract'
 import { registerAllIpcHandlers, type BuiltinResourceSubdir } from './ipc'
-import { loadAllVisualizerPacks } from './packRepository'
+import { loadAllThemePacks, loadAllVisualizerPacks } from './packRepository'
 import {
   applySessionSecurity,
   applyWindowSecurity,
@@ -49,6 +65,25 @@ const rendererHtmlPath = join(__dirname, '../renderer/index.html')
 const devServerUrl = process.env.ELECTRON_RENDERER_URL
 
 let mainWindow: BrowserWindow | null = null
+let currentWindowAppearance: WindowThemeAppearance = {
+  backgroundColor: DEFAULT_WINDOW_BG_COLOR,
+  colorScheme: 'light'
+}
+
+function syncWindowAppearance(
+  settings: AppSettings,
+  loadedThemePacks?: readonly ThemePack[]
+): void {
+  const paths = ensureWorkspaceDirectories(settings.workspaceDir)
+  const themePacks =
+    loadedThemePacks ?? loadAllThemePacks(getBuiltinResourcesSubdir('themes'), paths.themes)
+  const merged = mergeThemePacks(themePacks, settings.activeThemePackIds)
+  currentWindowAppearance = resolveWindowAppearance(merged.tokens)
+  nativeTheme.themeSource = currentWindowAppearance.colorScheme
+  if (mainWindow && !mainWindow.isDestroyed()) {
+    mainWindow.setBackgroundColor(currentWindowAppearance.backgroundColor)
+  }
+}
 
 function createWindow(): void {
   const windowIcon = process.platform === 'darwin' ? undefined : getWindowIconPath()
@@ -59,7 +94,8 @@ function createWindow(): void {
     minWidth: 960,
     minHeight: 640,
     title: 'Onkai',
-    backgroundColor: '#f6f7f9',
+    backgroundColor: currentWindowAppearance.backgroundColor,
+    show: false,
     ...(windowIcon ? { icon: windowIcon } : {}),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
@@ -71,6 +107,18 @@ function createWindow(): void {
 
   applyWindowSecurity(mainWindow, { rendererHtmlPath, devServerUrl })
 
+  let shown = false
+  const showWindow = (): void => {
+    if (shown || !mainWindow || mainWindow.isDestroyed()) return
+    shown = true
+    mainWindow.show()
+  }
+  const fallbackShowTimer = setTimeout(showWindow, 1500)
+  mainWindow.once('ready-to-show', () => {
+    clearTimeout(fallbackShowTimer)
+    showWindow()
+  })
+
   if (devServerUrl) {
     void mainWindow.loadURL(devServerUrl)
   } else {
@@ -78,6 +126,7 @@ function createWindow(): void {
   }
 
   mainWindow.on('closed', () => {
+    clearTimeout(fallbackShowTimer)
     mainWindow = null
   })
 }
@@ -92,6 +141,7 @@ void app.whenReady().then(() => {
 
   const visualizerPackDirs = createVisualizerPackDirectoryMap()
   const initialPaths = ensureWorkspaceDirectories(initialSettings.workspaceDir)
+  syncWindowAppearance(initialSettings)
   visualizerPackDirs.update(
     loadAllVisualizerPacks(getBuiltinResourcesSubdir('visualizers'), initialPaths.visualizers)
   )
@@ -136,6 +186,7 @@ void app.whenReady().then(() => {
     settingsRepo,
     getBuiltinResourcesSubdir,
     onVisualizerPacksLoaded: (packs) => visualizerPackDirs.update(packs),
+    onThemeAppearanceChanged: (settings, packs) => syncWindowAppearance(settings, packs),
     updateService
   })
   createWindow()

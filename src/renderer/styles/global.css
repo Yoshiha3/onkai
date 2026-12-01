@@ -56,6 +56,17 @@ body,
   user-select: none;
 }
 
+/* Keep the native BrowserWindow background visible until persisted theme tokens are applied */
+html:not([data-theme-ready="true"]),
+html:not([data-theme-ready="true"]) body,
+html:not([data-theme-ready="true"]) #root {
+  background-color: transparent;
+}
+
+html:not([data-theme-ready="true"]) #root {
+  visibility: hidden;
+}
+
 button,
 input,
 select {

@@ -1,7 +1,7 @@
 import { tmpdir } from 'os'
 import type { dialog, shell } from 'electron'
 import { createDefaultCodecRegistry, type CodecRegistry } from '@codecs/CodecRegistry'
-import type { VisualizerPack } from '@core/types'
+import type { AppSettings, ThemePack, VisualizerPack } from '@core/types'
 import type { IpcMainLike } from '@platform/ipcContract'
 import { ApprovedPathStore } from '../pathSecurity'
 import type { SettingsRepository } from '../settingsRepository'
@@ -22,6 +22,10 @@ export interface IpcHandlerDeps {
   settingsRepo: SettingsRepository
   getBuiltinResourcesSubdir: (subdir: BuiltinResourceSubdir) => string
   onVisualizerPacksLoaded?: (packs: readonly VisualizerPack[]) => void
+  onThemeAppearanceChanged?: (
+    settings: AppSettings,
+    loadedThemePacks?: readonly ThemePack[]
+  ) => void
   approvedPaths?: ApprovedPathStore
   codecs?: CodecRegistry
   updateService?: UpdateService

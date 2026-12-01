@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { applyPackTheme } from '@packs/themeApplier'
 import { requestNewProject, togglePlayPause } from './actions'
 import { audioEngine } from './audioContext'
@@ -15,6 +15,7 @@ import styles from './App.module.css'
 
 export function App() {
   const viewMode = useProjectStore((s) => s.viewMode)
+  const isInitialized = useProjectStore((s) => s.isInitialized)
   const mergedTheme = useProjectStore((s) => s.mergedTheme)
   const missingSoundPacks = useProjectStore((s) => s.mergedSounds.missingSoundPacks)
   const openFolder = useProjectStore((s) => s.openFolder)
@@ -66,9 +67,10 @@ export function App() {
     return () => clearTimeout(timer)
   }, [workspaceDir, autoCheckUpdates, updateMode])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    if (!isInitialized) return
     applyPackTheme(mergedTheme)
-  }, [mergedTheme])
+  }, [isInitialized, mergedTheme])
 
   useEffect(() => {
     if (!statusMessage) return

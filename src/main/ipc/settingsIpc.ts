@@ -8,7 +8,8 @@ export function registerSettingsIpc({
   dialog,
   shell,
   settingsRepo,
-  approvedPaths
+  approvedPaths,
+  onThemeAppearanceChanged
 }: ResolvedIpcHandlerDeps): void {
   registerTypedIpcHandler(ipcMain, 'loadSettings', () => settingsRepo.load())
 
@@ -18,7 +19,9 @@ export function registerSettingsIpc({
     if (!isUnchangedWorkspace && !approvedPaths.isApprovedWorkspaceDir(next.workspaceDir)) {
       throw new Error('許可されていないワークスペースパスです')
     }
-    return settingsRepo.save(next)
+    const saved = settingsRepo.save(next)
+    onThemeAppearanceChanged?.(saved)
+    return saved
   })
 
   registerTypedIpcHandler(ipcMain, 'chooseWorkspaceDir', async () => {
