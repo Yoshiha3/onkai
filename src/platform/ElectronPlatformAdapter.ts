@@ -1,21 +1,5 @@
-import type {
-  AppSettings,
-  ProjectSummary,
-  SoundPack,
-  ThemePack,
-  VisualizerPack,
-  WorkspaceFolderTarget
-} from '@core/types'
-import type {
-  ExportFileOptions,
-  OpenFileResult,
-  OpenProjectFileOptions,
-  PlatformAdapter,
-  SamplePackKind,
-  SaveFileResult,
-  SaveProjectFileOptions
-} from './types'
-import type { CheckForUpdatesOptions, UpdateState } from './updater'
+import { IPC_CHANNELS, IPC_EVENTS } from './ipcContract'
+import type { PlatformAdapter } from './types'
 
 declare global {
   interface Window {
@@ -23,111 +7,30 @@ declare global {
   }
 }
 
-export class ElectronPlatformAdapter implements PlatformAdapter {
+const PLATFORM_METHOD_NAMES = [...Object.keys(IPC_CHANNELS), ...Object.keys(IPC_EVENTS)] as const
+
+export interface ElectronPlatformAdapter extends PlatformAdapter {}
+
+/**
+ * Thin renderer-side PlatformAdapter delegating every method declared in
+ * `IPC_CHANNELS` and `IPC_EVENTS` to the preload bridge (`window.onkai`).
+ */
+// biome-ignore lint/suspicious/noUnsafeDeclarationMerging: dynamically binds all PlatformAdapter methods from IPC_CHANNELS and IPC_EVENTS
+export class ElectronPlatformAdapter {
+  constructor() {
+    const target = this as unknown as Record<string, (...args: unknown[]) => unknown>
+    for (const method of PLATFORM_METHOD_NAMES) {
+      target[method] = (...args: unknown[]) => {
+        const bridge = this.bridge as unknown as Record<string, (...callArgs: unknown[]) => unknown>
+        return bridge[method](...args)
+      }
+    }
+  }
+
   private get bridge(): PlatformAdapter {
     if (typeof window === 'undefined' || !window.onkai) {
       throw new Error('Electron preload bridge (window.onkai) is not available')
     }
     return window.onkai
-  }
-
-  saveProjectFile(options: SaveProjectFileOptions): Promise<SaveFileResult> {
-    return this.bridge.saveProjectFile(options)
-  }
-
-  writeProjectFile(filePath: string, content: string): Promise<SaveFileResult> {
-    return this.bridge.writeProjectFile(filePath, content)
-  }
-
-  openProjectFile(options: OpenProjectFileOptions): Promise<OpenFileResult> {
-    return this.bridge.openProjectFile(options)
-  }
-
-  saveExportFile(options: ExportFileOptions): Promise<SaveFileResult> {
-    return this.bridge.saveExportFile(options)
-  }
-
-  loadSettings(): Promise<AppSettings> {
-    return this.bridge.loadSettings()
-  }
-
-  saveSettings(settings: AppSettings): Promise<AppSettings> {
-    return this.bridge.saveSettings(settings)
-  }
-
-  chooseWorkspaceDir(): Promise<string | null> {
-    return this.bridge.chooseWorkspaceDir()
-  }
-
-  openFolder(target: WorkspaceFolderTarget): Promise<void> {
-    return this.bridge.openFolder(target)
-  }
-
-  listThemePacks(): Promise<ThemePack[]> {
-    return this.bridge.listThemePacks()
-  }
-
-  listSoundPacks(): Promise<SoundPack[]> {
-    return this.bridge.listSoundPacks()
-  }
-
-  listVisualizerPacks(): Promise<VisualizerPack[]> {
-    return this.bridge.listVisualizerPacks()
-  }
-
-  restoreSamplePacks(kind: SamplePackKind): Promise<void> {
-    return this.bridge.restoreSamplePacks(kind)
-  }
-
-  listWorkspaceProjects(): Promise<ProjectSummary[]> {
-    return this.bridge.listWorkspaceProjects()
-  }
-
-  readWorkspaceProject(filePath: string): Promise<OpenFileResult> {
-    return this.bridge.readWorkspaceProject(filePath)
-  }
-
-  createWorkspaceProject(baseTitle: string, content: string): Promise<ProjectSummary> {
-    return this.bridge.createWorkspaceProject(baseTitle, content)
-  }
-
-  renameWorkspaceProject(filePath: string, newTitle: string): Promise<ProjectSummary> {
-    return this.bridge.renameWorkspaceProject(filePath, newTitle)
-  }
-
-  duplicateWorkspaceProject(filePath: string): Promise<ProjectSummary> {
-    return this.bridge.duplicateWorkspaceProject(filePath)
-  }
-
-  deleteWorkspaceProject(filePath: string): Promise<void> {
-    return this.bridge.deleteWorkspaceProject(filePath)
-  }
-
-  getUpdateState(): Promise<UpdateState> {
-    return this.bridge.getUpdateState()
-  }
-
-  checkForUpdates(options?: CheckForUpdatesOptions): Promise<UpdateState> {
-    return this.bridge.checkForUpdates(options)
-  }
-
-  downloadUpdate(): Promise<UpdateState> {
-    return this.bridge.downloadUpdate()
-  }
-
-  cancelUpdateDownload(): Promise<UpdateState> {
-    return this.bridge.cancelUpdateDownload()
-  }
-
-  applyUpdate(): Promise<void> {
-    return this.bridge.applyUpdate()
-  }
-
-  openReleasePage(): Promise<void> {
-    return this.bridge.openReleasePage()
-  }
-
-  onUpdateStateChanged(listener: (state: UpdateState) => void): () => void {
-    return this.bridge.onUpdateStateChanged(listener)
   }
 }

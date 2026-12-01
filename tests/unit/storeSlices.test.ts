@@ -191,9 +191,15 @@ describe('Store Slices: settingsSlice', () => {
     await store.getState().openFolder('sounds')
     expect(openFolderSpy).toHaveBeenCalledWith('sounds')
 
-    // Choosing a new workspace reloads packs and workspace projects
+    // Choosing a new workspace reloads packs and workspace projects without overwriting the toast
     await store.getState().chooseWorkspaceDir()
     expect(store.getState().settings.workspaceDir).toBe('/memory/CustomWorkspace')
+    expect(store.getState().statusMessage).toBe('保存先フォルダを変更しました')
+
+    // Platform errors during pack reloads surface in statusMessage instead of rejecting
+    vi.spyOn(platform, 'listSoundPacks').mockRejectedValueOnce(new Error('IO failed'))
+    await store.getState().reloadSoundPacks()
+    expect(store.getState().statusMessage).toContain('IO failed')
 
     // Canceled folder dialog leaves settings untouched
     vi.spyOn(platform, 'chooseWorkspaceDir').mockResolvedValueOnce(null)

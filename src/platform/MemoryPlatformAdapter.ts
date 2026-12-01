@@ -1,8 +1,5 @@
 import {
-  DEFAULT_NOTE_DRAW_KEY,
-  DEFAULT_NOTE_INPUT_MODE,
-  DEFAULT_THEME_PACK_ID,
-  DEFAULT_VISUALIZER_RENDERER_ID,
+  createDefaultAppSettings,
   type AppSettings,
   type ProjectSummary,
   type SoundPack,
@@ -92,16 +89,7 @@ export class MemoryPlatformAdapter implements PlatformAdapter {
   constructor(
     initialThemePacks: ThemePack[] = [],
     initialSoundPacks: SoundPack[] = [],
-    initialSettings: AppSettings = {
-      workspaceDir: '/memory/Onkai',
-      activeThemePackIds: [DEFAULT_THEME_PACK_ID],
-      visualizerRendererId: DEFAULT_VISUALIZER_RENDERER_ID,
-      noteLengthMode: 'last-used',
-      noteInputMode: DEFAULT_NOTE_INPUT_MODE,
-      noteDrawKey: DEFAULT_NOTE_DRAW_KEY,
-      saveMode: 'auto',
-      autoCheckUpdates: true
-    },
+    initialSettings: AppSettings = createDefaultAppSettings('/memory/Onkai'),
     initialVisualizerPacks: VisualizerPack[] = []
   ) {
     this.themePacks = initialThemePacks
@@ -203,7 +191,18 @@ export class MemoryPlatformAdapter implements PlatformAdapter {
       const summary = summarizeMemoryProject(filePath, entry)
       if (summary) results.push(summary)
     }
-    return results.sort((a, b) => b.updatedAtMs - a.updatedAtMs)
+    return results.sort((a, b) => {
+      if (b.updatedAtMs !== a.updatedAtMs) return b.updatedAtMs - a.updatedAtMs
+      return a.title.localeCompare(b.title)
+    })
+  }
+
+  private hasPathIgnoreCase(targetPath: string): boolean {
+    const lower = targetPath.toLowerCase()
+    for (const existingPath of this.workspaceFiles.keys()) {
+      if (existingPath.toLowerCase() === lower) return true
+    }
+    return false
   }
 
   async readWorkspaceProject(filePath: string): Promise<OpenFileResult> {
@@ -217,7 +216,7 @@ export class MemoryPlatformAdapter implements PlatformAdapter {
     const dir = `${this.settings.workspaceDir}/projects`
     let title = base
     let filePath = `${dir}/${sanitizeFileName(title)}.json`
-    for (let suffix = 2; this.workspaceFiles.has(filePath); suffix++) {
+    for (let suffix = 2; this.hasPathIgnoreCase(filePath); suffix++) {
       title = `${base} ${suffix}`
       filePath = `${dir}/${sanitizeFileName(title)}.json`
     }
@@ -243,12 +242,8 @@ export class MemoryPlatformAdapter implements PlatformAdapter {
     const isSame = filePath === targetPath
     const isCaseOnly = !isSame && filePath.toLowerCase() === targetPath.toLowerCase()
 
-    if (!isSame && !isCaseOnly) {
-      for (const existingPath of this.workspaceFiles.keys()) {
-        if (existingPath.toLowerCase() === targetPath.toLowerCase()) {
-          throw new Error(`同名のプロジェクト「${trimmed}」がすでに存在します`)
-        }
-      }
+    if (!isSame && !isCaseOnly && this.hasPathIgnoreCase(targetPath)) {
+      throw new Error(`同名のプロジェクト「${trimmed}」がすでに存在します`)
     }
 
     const parsed = JSON.parse(existing.content) as Record<string, unknown>

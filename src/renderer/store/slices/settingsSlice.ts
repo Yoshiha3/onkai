@@ -1,18 +1,25 @@
-import {
-  DEFAULT_NOTE_DRAW_KEY,
-  DEFAULT_NOTE_INPUT_MODE,
-  DEFAULT_THEME_PACK_ID,
-  DEFAULT_VISUALIZER_RENDERER_ID,
-  type AppSettings
-} from '@core/types'
+import { createDefaultAppSettings, type AppSettings } from '@core/types'
 import {
   applyVisualizerThemeDependencies,
   mergeThemePacks,
   resolveProjectSounds,
   resolveVisualizerPack
 } from '@packs/packMerger'
-import { INITIAL_MERGED_SOUNDS, INITIAL_MERGED_THEME } from '../helpers'
+import type { SamplePackKind } from '@platform/types'
+import { formatError, INITIAL_MERGED_SOUNDS, INITIAL_MERGED_THEME } from '../helpers'
 import type { SettingsSlice, SliceRuntime, StoreGet, StoreSet } from '../types'
+
+const RELOAD_SUCCESS_MESSAGES: Record<SamplePackKind, string> = {
+  themes: 'テーマパックを再読み込みしました',
+  sounds: '音源パックを再読み込みしました',
+  visualizers: 'ビジュアライザパックを再読み込みしました'
+}
+
+const RESTORE_SUCCESS_MESSAGES: Record<SamplePackKind, string> = {
+  themes: 'サンプルテーマを再生成しました',
+  sounds: 'サンプル音源を再生成しました',
+  visualizers: 'サンプルビジュアライザを再生成しました'
+}
 
 export function createSettingsSlice(
   set: StoreSet,
@@ -21,17 +28,47 @@ export function createSettingsSlice(
 ): SettingsSlice {
   const { deps, saveStrategies, notifyProjectChanged } = runtime
 
+  const reloadPacksByKind = async (kind: SamplePackKind, statusMessage?: string): Promise<void> => {
+    const messagePatch = statusMessage ? { statusMessage } : {}
+    if (kind === 'themes') {
+      const themePacks = await deps.platform.listThemePacks()
+      const mergedTheme = mergeThemePacks(themePacks, get().settings.activeThemePackIds)
+      set({
+        availableThemePacks: themePacks,
+        mergedTheme,
+        ...messagePatch
+      })
+      deps.onThemeChanged?.(mergedTheme)
+      return
+    }
+    if (kind === 'sounds') {
+      const soundPacks = await deps.platform.listSoundPacks()
+      const mergedSounds = resolveProjectSounds(get().project, soundPacks)
+      set({
+        availableSoundPacks: soundPacks,
+        mergedSounds,
+        ...messagePatch
+      })
+      return
+    }
+    const visualizerPacks = await deps.platform.listVisualizerPacks()
+    set((state) => ({
+      availableVisualizerPacks: visualizerPacks,
+      visualizerReloadNonce: state.visualizerReloadNonce + 1,
+      ...messagePatch
+    }))
+  }
+
+  const runPackReload = async (kind: SamplePackKind): Promise<void> => {
+    try {
+      await reloadPacksByKind(kind, RELOAD_SUCCESS_MESSAGES[kind])
+    } catch (err) {
+      set({ statusMessage: `パックの再読み込みに失敗しました: ${formatError(err)}` })
+    }
+  }
+
   return {
-    settings: {
-      workspaceDir: '',
-      activeThemePackIds: [DEFAULT_THEME_PACK_ID],
-      visualizerRendererId: DEFAULT_VISUALIZER_RENDERER_ID,
-      noteLengthMode: 'last-used',
-      noteInputMode: DEFAULT_NOTE_INPUT_MODE,
-      noteDrawKey: DEFAULT_NOTE_DRAW_KEY,
-      saveMode: 'auto',
-      autoCheckUpdates: true
-    },
+    settings: createDefaultAppSettings(),
     availableThemePacks: [],
     mergedTheme: INITIAL_MERGED_THEME,
     availableSoundPacks: [],
@@ -39,63 +76,16 @@ export function createSettingsSlice(
     availableVisualizerPacks: [],
     visualizerReloadNonce: 0,
 
-    async reloadThemePacks() {
-      const themePacks = await deps.platform.listThemePacks()
-      const { settings } = get()
-      const mergedTheme = mergeThemePacks(themePacks, settings.activeThemePackIds)
-      set({
-        availableThemePacks: themePacks,
-        mergedTheme,
-        statusMessage: 'テーマパックを再読み込みしました'
-      })
-      deps.onThemeChanged?.(mergedTheme)
-    },
-
-    async reloadSoundPacks() {
-      const soundPacks = await deps.platform.listSoundPacks()
-      const mergedSounds = resolveProjectSounds(get().project, soundPacks)
-      set({
-        availableSoundPacks: soundPacks,
-        mergedSounds,
-        statusMessage: '音源パックを再読み込みしました'
-      })
-    },
-
-    async reloadVisualizerPacks() {
-      const visualizerPacks = await deps.platform.listVisualizerPacks()
-      set((state) => ({
-        availableVisualizerPacks: visualizerPacks,
-        visualizerReloadNonce: state.visualizerReloadNonce + 1,
-        statusMessage: 'ビジュアライザパックを再読み込みしました'
-      }))
-    },
+    reloadThemePacks: () => runPackReload('themes'),
+    reloadSoundPacks: () => runPackReload('sounds'),
+    reloadVisualizerPacks: () => runPackReload('visualizers'),
 
     async restoreSamplePacks(kind) {
-      await deps.platform.restoreSamplePacks(kind)
-      if (kind === 'themes') {
-        const themePacks = await deps.platform.listThemePacks()
-        const mergedTheme = mergeThemePacks(themePacks, get().settings.activeThemePackIds)
-        set({
-          availableThemePacks: themePacks,
-          mergedTheme,
-          statusMessage: 'サンプルテーマを再生成しました'
-        })
-        deps.onThemeChanged?.(mergedTheme)
-      } else if (kind === 'sounds') {
-        const soundPacks = await deps.platform.listSoundPacks()
-        const mergedSounds = resolveProjectSounds(get().project, soundPacks)
-        set({
-          availableSoundPacks: soundPacks,
-          mergedSounds,
-          statusMessage: 'サンプル音源を再生成しました'
-        })
-      } else {
-        const visualizerPacks = await deps.platform.listVisualizerPacks()
-        set((state) => ({
-          availableVisualizerPacks: visualizerPacks,
-          visualizerReloadNonce: state.visualizerReloadNonce + 1,
-          statusMessage: 'サンプルビジュアライザを再生成しました'
-        }))
+      try {
+        await deps.platform.restoreSamplePacks(kind)
+        await reloadPacksByKind(kind, RESTORE_SUCCESS_MESSAGES[kind])
+      } catch (err) {
+        set({ statusMessage: `サンプルパックの再生成に失敗しました: ${formatError(err)}` })
       }
     },
 
@@ -142,7 +132,13 @@ export function createSettingsSlice(
         statePatch.mergedTheme = mergedTheme
       }
 
-      await deps.platform.saveSettings(nextSettings)
+      try {
+        await deps.platform.saveSettings(nextSettings)
+      } catch (err) {
+        set({ statusMessage: `設定の保存に失敗しました: ${formatError(err)}` })
+        return
+      }
+
       set({ ...statePatch, settings: nextSettings })
 
       if (statePatch.mergedTheme) {
@@ -154,18 +150,28 @@ export function createSettingsSlice(
     },
 
     async chooseWorkspaceDir() {
-      const chosen = await deps.platform.chooseWorkspaceDir()
-      if (!chosen) return
-      await get().updateSettings({ workspaceDir: chosen })
-      set({ statusMessage: '保存先フォルダを変更しました' })
-      await get().reloadThemePacks()
-      await get().reloadSoundPacks()
-      await get().reloadVisualizerPacks()
-      await get().refreshWorkspaceProjects()
+      try {
+        const chosen = await deps.platform.chooseWorkspaceDir()
+        if (!chosen) return
+        await get().updateSettings({ workspaceDir: chosen })
+        await Promise.all([
+          reloadPacksByKind('themes'),
+          reloadPacksByKind('sounds'),
+          reloadPacksByKind('visualizers'),
+          get().refreshWorkspaceProjects()
+        ])
+        set({ statusMessage: '保存先フォルダを変更しました' })
+      } catch (err) {
+        set({ statusMessage: `保存先フォルダの変更に失敗しました: ${formatError(err)}` })
+      }
     },
 
     async openFolder(target) {
-      await deps.platform.openFolder(target)
+      try {
+        await deps.platform.openFolder(target)
+      } catch (err) {
+        set({ statusMessage: `フォルダを開けませんでした: ${formatError(err)}` })
+      }
     }
   }
 }
