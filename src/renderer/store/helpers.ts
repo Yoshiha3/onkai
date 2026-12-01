@@ -10,7 +10,6 @@ import {
 import { FALLBACK_VISUALIZER_PRESET, resolveProjectSounds } from '@packs/packMerger'
 import type { SaveStrategyRegistry } from '@persistence/SaveStrategyRegistry'
 import type { LeaveDecision, SaveContext } from '@persistence/types'
-import type { VisualizerRegistry } from '@visualizers/VisualizerRegistry'
 import type { ProjectStoreDeps, ProjectStoreState, SliceRuntime, StoreGet, StoreSet } from './types'
 
 let idCounter = 1
@@ -91,8 +90,7 @@ export function createSliceRuntime(
   set: StoreSet,
   get: StoreGet,
   deps: ProjectStoreDeps,
-  saveStrategies: SaveStrategyRegistry,
-  visualizers: VisualizerRegistry
+  saveStrategies: SaveStrategyRegistry
 ): SliceRuntime {
   const createSaveContext = (askLeaveDecision: () => Promise<LeaveDecision>): SaveContext => ({
     get hasFilePath() {
@@ -127,7 +125,6 @@ export function createSliceRuntime(
   return {
     deps,
     saveStrategies,
-    visualizers,
     createSaveContext,
     notifyProjectChanged,
     commit

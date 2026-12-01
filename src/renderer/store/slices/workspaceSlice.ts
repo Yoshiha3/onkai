@@ -19,9 +19,10 @@ export function createWorkspaceSlice(
     async initialize() {
       try {
         const settings = await deps.platform.loadSettings()
-        const [themePacks, soundPacks, projects] = await Promise.all([
+        const [themePacks, soundPacks, visualizerPacks, projects] = await Promise.all([
           deps.platform.listThemePacks(),
           deps.platform.listSoundPacks(),
+          deps.platform.listVisualizerPacks(),
           deps.platform.listWorkspaceProjects()
         ])
         const mergedTheme = mergeThemePacks(themePacks, settings.activeThemePackIds)
@@ -35,6 +36,7 @@ export function createWorkspaceSlice(
           mergedTheme,
           availableSoundPacks: soundPacks,
           mergedSounds,
+          availableVisualizerPacks: visualizerPacks,
           workspaceProjects: projects,
           selectedHomeProjectPath: projects[0]?.filePath ?? null
         })

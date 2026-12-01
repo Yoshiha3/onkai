@@ -8,7 +8,8 @@ import {
 import {
   applyVisualizerThemeDependencies,
   mergeThemePacks,
-  resolveProjectSounds
+  resolveProjectSounds,
+  resolveVisualizerPack
 } from '@packs/packMerger'
 import { INITIAL_MERGED_SOUNDS, INITIAL_MERGED_THEME } from '../helpers'
 import type { SettingsSlice, SliceRuntime, StoreGet, StoreSet } from '../types'
@@ -18,7 +19,7 @@ export function createSettingsSlice(
   get: StoreGet,
   runtime: SliceRuntime
 ): SettingsSlice {
-  const { deps, saveStrategies, visualizers, notifyProjectChanged } = runtime
+  const { deps, saveStrategies, notifyProjectChanged } = runtime
 
   return {
     settings: {
@@ -34,6 +35,8 @@ export function createSettingsSlice(
     mergedTheme: INITIAL_MERGED_THEME,
     availableSoundPacks: [],
     mergedSounds: INITIAL_MERGED_SOUNDS,
+    availableVisualizerPacks: [],
+    visualizerReloadNonce: 0,
 
     async reloadThemePacks() {
       const themePacks = await deps.platform.listThemePacks()
@@ -57,6 +60,15 @@ export function createSettingsSlice(
       })
     },
 
+    async reloadVisualizerPacks() {
+      const visualizerPacks = await deps.platform.listVisualizerPacks()
+      set((state) => ({
+        availableVisualizerPacks: visualizerPacks,
+        visualizerReloadNonce: state.visualizerReloadNonce + 1,
+        statusMessage: 'ビジュアライザパックを再読み込みしました'
+      }))
+    },
+
     async restoreSamplePacks(kind) {
       await deps.platform.restoreSamplePacks(kind)
       if (kind === 'themes') {
@@ -68,7 +80,7 @@ export function createSettingsSlice(
           statusMessage: 'サンプルテーマを再生成しました'
         })
         deps.onThemeChanged?.(mergedTheme)
-      } else {
+      } else if (kind === 'sounds') {
         const soundPacks = await deps.platform.listSoundPacks()
         const mergedSounds = resolveProjectSounds(get().project, soundPacks)
         set({
@@ -76,11 +88,18 @@ export function createSettingsSlice(
           mergedSounds,
           statusMessage: 'サンプル音源を再生成しました'
         })
+      } else {
+        const visualizerPacks = await deps.platform.listVisualizerPacks()
+        set((state) => ({
+          availableVisualizerPacks: visualizerPacks,
+          visualizerReloadNonce: state.visualizerReloadNonce + 1,
+          statusMessage: 'サンプルビジュアライザを再生成しました'
+        }))
       }
     },
 
     async updateSettings(patch) {
-      const { settings, availableThemePacks } = get()
+      const { settings, availableThemePacks, availableVisualizerPacks } = get()
       if (patch.saveMode !== undefined) {
         saveStrategies.disposeAll()
       }
@@ -89,17 +108,22 @@ export function createSettingsSlice(
       const statePatch: Partial<SettingsSlice> = {}
       let shouldRecomputeTheme = patch.activeThemePackIds !== undefined
 
-      if (patch.visualizerRendererId !== undefined) {
-        const prevRenderer = visualizers.get(settings.visualizerRendererId)
-        const nextRenderer = visualizers.get(patch.visualizerRendererId)
-        nextSettings.visualizerRendererId = nextRenderer.id
+      if (patch.visualizerRendererId !== undefined && availableVisualizerPacks.length > 0) {
+        const prevPack = resolveVisualizerPack(
+          availableVisualizerPacks,
+          settings.visualizerRendererId
+        )
+        const nextPack = resolveVisualizerPack(availableVisualizerPacks, patch.visualizerRendererId)
+        if (nextPack) {
+          nextSettings.visualizerRendererId = nextPack.meta.id
+        }
 
         if (patch.activeThemePackIds === undefined) {
           const nextThemeIds = applyVisualizerThemeDependencies(
             settings.activeThemePackIds,
             availableThemePacks,
-            prevRenderer.requiredThemePackIds,
-            nextRenderer.requiredThemePackIds
+            prevPack?.requiredThemePackIds,
+            nextPack?.requiredThemePackIds
           )
           const changed =
             nextThemeIds.length !== settings.activeThemePackIds.length ||
@@ -135,6 +159,7 @@ export function createSettingsSlice(
       set({ statusMessage: '保存先フォルダを変更しました' })
       await get().reloadThemePacks()
       await get().reloadSoundPacks()
+      await get().reloadVisualizerPacks()
       await get().refreshWorkspaceProjects()
     },
 

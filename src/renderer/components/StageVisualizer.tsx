@@ -1,15 +1,19 @@
-import { useEffect, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { resolveDrumLanes } from '@core/drumKits'
 import { getTrackTypeSpec } from '@core/trackTypes'
-import { resolveVisualizerThemeIssues } from '@packs/packMerger'
+import { resolveVisualizerPack, resolveVisualizerThemeIssues } from '@packs/packMerger'
 import { pitchToVisualYRatio } from '@visualizers/canvasUtils'
-import { defaultVisualizerRegistry } from '@visualizers/VisualizerRegistry'
 import type { ActiveRipple, VisualizerThemeColors } from '@visualizers/types'
 import { stopPlayback, togglePlayPause } from '../actions'
 import { audioEngine } from '../audioContext'
 import { useProjectStore } from '../store/useProjectStore'
 import { readTrackPalette, readVisualizerThemeColors } from '../themeTokens'
 import styles from './StageVisualizer.module.css'
+import {
+  VisualizerSandboxFrame,
+  type VisualizerFrameSnapshot,
+  type VisualizerSandboxError
+} from './VisualizerSandboxFrame'
 
 export function StageVisualizer() {
   const project = useProjectStore((s) => s.project)
@@ -19,31 +23,41 @@ export function StageVisualizer() {
   const visualizerRendererId = useProjectStore((s) => s.settings.visualizerRendererId)
   const activeThemePackIds = useProjectStore((s) => s.settings.activeThemePackIds)
   const availableThemePacks = useProjectStore((s) => s.availableThemePacks)
+  const availableVisualizerPacks = useProjectStore((s) => s.availableVisualizerPacks)
+  const visualizerReloadNonce = useProjectStore((s) => s.visualizerReloadNonce)
+  const reloadVisualizerPacks = useProjectStore((s) => s.reloadVisualizerPacks)
   const preset = useProjectStore((s) => s.mergedTheme.visualizer)
   const mergedThemeTokens = useProjectStore((s) => s.mergedTheme.tokens)
   const mergedThemePackIds = useProjectStore((s) => s.mergedTheme.activeThemePackIds)
   const instruments = useProjectStore((s) => s.mergedSounds.instruments)
 
-  const activeRenderer = defaultVisualizerRegistry.get(visualizerRendererId)
+  const activePack = resolveVisualizerPack(availableVisualizerPacks, visualizerRendererId)
   const themeIssues = resolveVisualizerThemeIssues(
-    activeRenderer.requiredThemePackIds,
+    activePack?.requiredThemePackIds,
     availableThemePacks,
     activeThemePackIds
   )
 
-  const canvasRef = useRef<HTMLCanvasElement | null>(null)
+  const [palette, setPalette] = useState<string[]>(() => readTrackPalette())
+  const [themeColors, setThemeColors] = useState<VisualizerThemeColors>(() =>
+    readVisualizerThemeColors()
+  )
+  const [sandboxError, setSandboxError] = useState<VisualizerSandboxError | null>(null)
+
+  const paletteRef = useRef<string[]>(palette)
+  paletteRef.current = palette
   const ripplesRef = useRef<ActiveRipple[]>([])
   const waveformRef = useRef<Uint8Array<ArrayBuffer>>(new Uint8Array(new ArrayBuffer(512)))
   const frequencyRef = useRef<Uint8Array<ArrayBuffer>>(new Uint8Array(new ArrayBuffer(512)))
-  const paletteRef = useRef<string[]>(readTrackPalette())
-  const themeColorsRef = useRef<VisualizerThemeColors>(readVisualizerThemeColors())
 
-  // Cache track colors and theme tokens whenever active theme packs change
+  // Read updated CSS custom properties after active theme packs change
   // biome-ignore lint/correctness/useExhaustiveDependencies: mergedThemePackIds triggers reading updated CSS custom properties
   useEffect(() => {
     const raf = requestAnimationFrame(() => {
-      paletteRef.current = readTrackPalette()
-      themeColorsRef.current = readVisualizerThemeColors()
+      const nextPalette = readTrackPalette()
+      paletteRef.current = nextPalette
+      setPalette(nextPalette)
+      setThemeColors(readVisualizerThemeColors())
     })
     return () => cancelAnimationFrame(raf)
   }, [mergedThemePackIds])
@@ -74,64 +88,46 @@ export function StageVisualizer() {
     return unsubscribe
   }, [project.tracks, instruments])
 
-  useEffect(() => {
-    let rafId = 0
-    const renderer = activeRenderer
+  const resolvedTheme = useMemo<VisualizerThemeColors>(
+    () => ({ ...themeColors, tokens: mergedThemeTokens }),
+    [themeColors, mergedThemeTokens]
+  )
 
-    const draw = (nowMs: number): void => {
-      const canvas = canvasRef.current
-      if (canvas) {
-        const rect = canvas.getBoundingClientRect()
-        const dpr = window.devicePixelRatio || 1
-        const w = Math.max(1, Math.floor(rect.width * dpr))
-        const h = Math.max(1, Math.floor(rect.height * dpr))
-        if (canvas.width !== w || canvas.height !== h) {
-          canvas.width = w
-          canvas.height = h
-        }
-        const ctx = canvas.getContext('2d')
-        if (ctx) {
-          ctx.save()
-          ctx.scale(dpr, dpr)
-
-          if (!audioEngine.getWaveformData(waveformRef.current)) {
-            waveformRef.current.fill(128)
-          }
-          if (!audioEngine.getFrequencyData(frequencyRef.current)) {
-            frequencyRef.current.fill(0)
-          }
-          ripplesRef.current = ripplesRef.current.filter((r) => nowMs - r.createdAtMs < 750)
-
-          renderer.render(
-            ctx,
-            {
-              width: rect.width,
-              height: rect.height,
-              nowMs,
-              currentTick: audioEngine.getCurrentTick(),
-              isPlaying: audioEngine.getIsPlaying(),
-              project,
-              trackColors: paletteRef.current,
-              waveform: waveformRef.current,
-              frequency: frequencyRef.current,
-              ripples: ripplesRef.current,
-              theme: { ...themeColorsRef.current, tokens: mergedThemeTokens }
-            },
-            preset
-          )
-          ctx.restore()
-        }
-      }
-      rafId = requestAnimationFrame(draw)
+  const getFrameSnapshot = useCallback((nowMs: number): VisualizerFrameSnapshot => {
+    if (!audioEngine.getWaveformData(waveformRef.current)) {
+      waveformRef.current.fill(128)
     }
-
-    rafId = requestAnimationFrame(draw)
-    return () => cancelAnimationFrame(rafId)
-  }, [project, preset, activeRenderer, mergedThemeTokens])
+    if (!audioEngine.getFrequencyData(frequencyRef.current)) {
+      frequencyRef.current.fill(0)
+    }
+    ripplesRef.current = ripplesRef.current.filter((r) => nowMs - r.createdAtMs < 750)
+    return {
+      currentTick: audioEngine.getCurrentTick(),
+      isPlaying: audioEngine.getIsPlaying(),
+      waveform: waveformRef.current,
+      frequency: frequencyRef.current,
+      ripples: ripplesRef.current
+    }
+  }, [])
 
   return (
     <div className={styles.stage} data-testid="stage-visualizer">
-      <canvas ref={canvasRef} className={styles.canvas} data-testid="stage-canvas" />
+      {activePack ? (
+        <VisualizerSandboxFrame
+          key={`${activePack.meta.id}:${visualizerReloadNonce}`}
+          pack={activePack}
+          reloadNonce={visualizerReloadNonce}
+          project={project}
+          preset={preset}
+          trackColors={palette}
+          theme={resolvedTheme}
+          getFrameSnapshot={getFrameSnapshot}
+          onErrorChange={setSandboxError}
+        />
+      ) : (
+        <div className={styles.emptyState}>利用可能なビジュアライザパックがありません。</div>
+      )}
+
       <div className={styles.hud}>
         <div className={styles.hudLeft}>
           <span className={styles.title}>{project.title}</span>
@@ -166,21 +162,37 @@ export function StageVisualizer() {
           </button>
         </div>
       </div>
-      {themeIssues.length > 0 && (
-        <div
-          className={styles.themeWarning}
-          role="alert"
-          data-testid="stage-visualizer-theme-warning"
-        >
+
+      {sandboxError ? (
+        <div className={styles.themeWarning} role="alert" data-testid="stage-visualizer-error">
           <span>
-            対応するテーマパック（
-            {themeIssues.map((i) => i.packName ?? i.packId).join('、')}
-            ）が有効でないため、意図した通りに描画されない場合があります。
+            ビジュアライザの{sandboxError.phase === 'load' ? '読み込み' : '描画'}
+            中にエラーが発生しました: {sandboxError.message}
           </span>
+          <button type="button" onClick={() => void reloadVisualizerPacks()}>
+            再読み込み
+          </button>
           <button type="button" onClick={() => setSettingsOpen(true)}>
             設定を開く
           </button>
         </div>
+      ) : (
+        themeIssues.length > 0 && (
+          <div
+            className={styles.themeWarning}
+            role="alert"
+            data-testid="stage-visualizer-theme-warning"
+          >
+            <span>
+              対応するテーマパック（
+              {themeIssues.map((i) => i.packName ?? i.packId).join('、')}
+              ）が有効でないため、意図した通りに描画されない場合があります。
+            </span>
+            <button type="button" onClick={() => setSettingsOpen(true)}>
+              設定を開く
+            </button>
+          </div>
+        )
       )}
     </div>
   )

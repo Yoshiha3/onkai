@@ -13,12 +13,12 @@ import type {
   ThemePack,
   Track,
   TrackType,
+  VisualizerPack,
   WorkspaceFolderTarget
 } from '@core/types'
 import type { SaveStrategyRegistry } from '@persistence/SaveStrategyRegistry'
 import type { LeaveDecision, SaveContext } from '@persistence/types'
 import type { PlatformAdapter, SamplePackKind } from '@platform/types'
-import type { VisualizerRegistry } from '@visualizers/VisualizerRegistry'
 
 import type { PianoRollToolMode } from '../components/pianoRoll/pianoRollInteraction'
 
@@ -79,9 +79,12 @@ export interface SettingsSlice {
   mergedTheme: MergedThemeConfig
   availableSoundPacks: SoundPack[]
   mergedSounds: MergedSoundConfig
+  availableVisualizerPacks: VisualizerPack[]
+  visualizerReloadNonce: number
 
   reloadThemePacks(): Promise<void>
   reloadSoundPacks(): Promise<void>
+  reloadVisualizerPacks(): Promise<void>
   restoreSamplePacks(kind: SamplePackKind): Promise<void>
   updateSettings(patch: Partial<AppSettings>): Promise<void>
   chooseWorkspaceDir(): Promise<void>
@@ -151,7 +154,6 @@ export interface ProjectStoreDeps {
   platform: PlatformAdapter
   codecs: CodecRegistry
   saveStrategies?: SaveStrategyRegistry
-  visualizers?: VisualizerRegistry
   onThemeChanged?: (merged: MergedThemeConfig) => void
 }
 
@@ -161,7 +163,6 @@ export type StoreGet = StoreApi<ProjectStoreState>['getState']
 export interface SliceRuntime {
   deps: ProjectStoreDeps
   saveStrategies: SaveStrategyRegistry
-  visualizers: VisualizerRegistry
   createSaveContext: (askLeaveDecision: () => Promise<LeaveDecision>) => SaveContext
   notifyProjectChanged: () => void
   commit: (updater: (prev: Project) => Project) => void

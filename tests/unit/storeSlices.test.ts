@@ -1,11 +1,16 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createDefaultCodecRegistry } from '@codecs/CodecRegistry'
-import { DRUM_LANES, MAX_BARS, type SoundPack, type ThemePack } from '@core/types'
+import {
+  DRUM_LANES,
+  MAX_BARS,
+  type SoundPack,
+  type ThemePack,
+  type VisualizerPack
+} from '@core/types'
 import { createDefaultSaveStrategyRegistry } from '@persistence/SaveStrategyRegistry'
 import { MemoryPlatformAdapter } from '@platform/MemoryPlatformAdapter'
 import { buildLoadedProjectState, formatError } from '@renderer/store/helpers'
 import { createProjectStore } from '@renderer/store/useProjectStore'
-import { VisualizerRegistry } from '@visualizers/VisualizerRegistry'
 
 function createSampleThemePack(id: string, bg: string): ThemePack {
   return {
@@ -221,33 +226,59 @@ describe('Store Slices: settingsSlice', () => {
     expect(store.getState().isDirty).toBe(false)
   })
 
-  it('auto-toggles required theme packs when switching visualizers and restores them on re-select', async () => {
-    const visualizers = new VisualizerRegistry()
-    visualizers.register(
-      { id: 'base-viz', name: 'Base', description: 'No theme deps', render: vi.fn() },
-      true
-    )
-    visualizers.register({
-      id: 'neon-viz',
-      name: 'Neon',
-      description: 'Needs neon-theme',
-      requiredThemePackIds: ['neon-theme'],
-      render: vi.fn()
-    })
+  it('auto-toggles required theme packs when switching visualizers and supports reloading visualizer packs', async () => {
+    const visualizerPacks: VisualizerPack[] = [
+      {
+        meta: {
+          id: 'base-viz',
+          name: 'Base',
+          version: '1.0.0',
+          author: 'test',
+          description: 'No theme deps'
+        },
+        source: 'builtin',
+        path: '/visualizers/base-viz',
+        entry: 'index.js',
+        context: '2d',
+        requiredThemePackIds: []
+      },
+      {
+        meta: {
+          id: 'neon-viz',
+          name: 'Neon',
+          version: '1.0.0',
+          author: 'test',
+          description: 'Needs neon-theme'
+        },
+        source: 'user',
+        path: '/visualizers/neon-viz',
+        entry: 'index.js',
+        context: 'canvas',
+        requiredThemePackIds: ['neon-theme']
+      }
+    ]
 
-    const platform = new MemoryPlatformAdapter([
-      createSampleThemePack('minimal-light', '#fff'),
-      createSampleThemePack('neon-theme', '#050510')
-    ])
+    const platform = new MemoryPlatformAdapter(
+      [
+        createSampleThemePack('minimal-light', '#fff'),
+        createSampleThemePack('neon-theme', '#050510')
+      ],
+      [],
+      undefined,
+      visualizerPacks
+    )
     const appliedThemes: string[][] = []
     const store = createProjectStore({
       platform,
       codecs: createDefaultCodecRegistry(),
-      visualizers,
       onThemeChanged: (merged) => appliedThemes.push(merged.activeThemePackIds)
     })
 
     await store.getState().initialize()
+    expect(store.getState().availableVisualizerPacks.map((p) => p.meta.id)).toEqual([
+      'base-viz',
+      'neon-viz'
+    ])
     expect(store.getState().settings.activeThemePackIds).toEqual(['minimal-light'])
 
     // Switching to neon-viz automatically enables neon-theme
@@ -266,6 +297,13 @@ describe('Store Slices: settingsSlice', () => {
     await store.getState().updateSettings({ visualizerRendererId: 'base-viz' })
     expect(store.getState().settings.visualizerRendererId).toBe('base-viz')
     expect(store.getState().settings.activeThemePackIds).toEqual(['minimal-light'])
+
+    // Reloading & restoring sample visualizers increments the reload nonce
+    const nonceBefore = store.getState().visualizerReloadNonce
+    await store.getState().reloadVisualizerPacks()
+    expect(store.getState().visualizerReloadNonce).toBe(nonceBefore + 1)
+    await store.getState().restoreSamplePacks('visualizers')
+    expect(store.getState().visualizerReloadNonce).toBe(nonceBefore + 2)
   })
 })
 

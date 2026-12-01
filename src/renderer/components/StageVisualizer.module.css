@@ -10,6 +10,7 @@
   display: block;
   width: 100%;
   height: 100%;
+  border: 0;
 }
 
 .hud {
@@ -71,4 +72,14 @@
   color: var(--text-primary);
   font-size: 12px;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.14);
+}
+
+.emptyState {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  color: var(--text-secondary);
+  font-size: 13px;
 }
