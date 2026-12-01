@@ -529,13 +529,6 @@ export class StudioMonitorRenderer implements VisualizerRenderer {
       ctx.lineWidth = 0.9
       ctx.stroke()
 
-      if (hitColor) {
-        ctx.beginPath()
-        ctx.arc(slot.x + slot.w / 2, hitLineY, Math.min(4.5, slot.w * 0.35), 0, Math.PI * 2)
-        ctx.fillStyle = hitColor
-        ctx.fill()
-      }
-
       if (isOctaveC && layout.whiteKeyWidth >= 14) {
         const octave = Math.floor(slot.pitch / 12) - 1
         ctx.font = `500 8px ${theme.fontMono}`
@@ -550,16 +543,17 @@ export class StudioMonitorRenderer implements VisualizerRenderer {
     for (const slot of layout.orderedBlack) {
       const hitColor = activeKeyColors.get(slot.pitch)
       drawRoundedRect(ctx, slot.x, kbY, Math.max(2, slot.w), blackH, 2.5)
-      ctx.fillStyle = hitColor ?? theme.textPrimary
-      ctx.globalAlpha = hitColor ? 1 : 0.82
-      ctx.fill()
-      ctx.globalAlpha = 1
-
       if (hitColor) {
-        ctx.beginPath()
-        ctx.arc(slot.x + slot.w / 2, hitLineY, Math.min(4, slot.w * 0.4), 0, Math.PI * 2)
         ctx.fillStyle = hitColor
         ctx.fill()
+      } else {
+        // Fill opaque surface base first so adjacent active white-key colors never bleed through
+        ctx.fillStyle = theme.surface
+        ctx.fill()
+        ctx.fillStyle = theme.textPrimary
+        ctx.globalAlpha = 0.82
+        ctx.fill()
+        ctx.globalAlpha = 1
       }
     }
 
