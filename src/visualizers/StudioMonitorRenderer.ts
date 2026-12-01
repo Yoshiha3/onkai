@@ -65,6 +65,7 @@ function isDarkHexColor(hex: string): boolean {
 export const STUDIO_MONITOR_THEME_PACK_ID = 'studio-monitor-theme'
 
 interface ResolvedMonitorTheme extends VisualizerThemeColors {
+  isDark: boolean
   chromaAccent: string
   panelRadius: number
 }
@@ -80,21 +81,19 @@ function resolveTheme(
   theme: VisualizerThemeColors | undefined,
   preset: VisualizerPreset
 ): ResolvedMonitorTheme {
+  const isDark = isDarkHexColor(theme?.surface ?? preset.background)
   const base = theme
     ? theme
     : {
-        ...(isDarkHexColor(preset.background) ? FALLBACK_THEME_DARK : FALLBACK_THEME_LIGHT),
+        ...(isDark ? FALLBACK_THEME_DARK : FALLBACK_THEME_LIGHT),
         accent:
-          preset.waveColor ||
-          (isDarkHexColor(preset.background)
-            ? FALLBACK_THEME_DARK.accent
-            : FALLBACK_THEME_LIGHT.accent)
+          preset.waveColor || (isDark ? FALLBACK_THEME_DARK.accent : FALLBACK_THEME_LIGHT.accent)
       }
   const tokens = base.tokens
   const accent = tokens?.['--viz-monitor-accent']?.trim() || base.accent
   const chromaAccent = tokens?.['--viz-monitor-chroma']?.trim() || accent
   const panelRadius = parseRadiusToken(tokens?.['--viz-monitor-panel-radius'], PANEL_RADIUS)
-  return { ...base, accent, chromaAccent, panelRadius }
+  return { ...base, isDark, accent, chromaAccent, panelRadius }
 }
 
 function truncateText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string {
@@ -408,8 +407,8 @@ export class StudioMonitorRenderer implements VisualizerRenderer {
     ctx.clip()
 
     for (const slot of layout.orderedBlack) {
-      ctx.fillStyle = theme.surfaceAlt
-      ctx.globalAlpha = 0.45
+      ctx.fillStyle = theme.isDark ? preset.background : theme.surfaceAlt
+      ctx.globalAlpha = theme.isDark ? 0.6 : 0.45
       ctx.fillRect(slot.x, fallTop, slot.w, fallH)
     }
 
@@ -517,22 +516,30 @@ export class StudioMonitorRenderer implements VisualizerRenderer {
     // 5. Piano keyboard at the bottom with live key highlights
     const kbY = hitLineY + 1
     const kbH = Math.max(12, keyboardH - 1)
+    const whiteKeyFill = theme.isDark
+      ? theme.tokens?.['--border-strong']?.trim() || theme.surfaceAlt
+      : theme.surfaceAlt
+    const whiteKeyStroke = theme.isDark ? preset.background : theme.border
 
     for (const slot of layout.orderedWhite) {
       const hitColor = activeKeyColors.get(slot.pitch)
       const isOctaveC = ((slot.pitch % 12) + 12) % 12 === 0
 
       drawRoundedRect(ctx, slot.x + 0.5, kbY, Math.max(2, slot.w - 1), kbH, 3)
-      ctx.fillStyle = hitColor ?? theme.surfaceAlt
+      ctx.fillStyle = hitColor ?? whiteKeyFill
       ctx.fill()
-      ctx.strokeStyle = theme.border
+      ctx.strokeStyle = whiteKeyStroke
       ctx.lineWidth = 0.9
       ctx.stroke()
 
       if (isOctaveC && layout.whiteKeyWidth >= 14) {
         const octave = Math.floor(slot.pitch / 12) - 1
         ctx.font = `500 8px ${theme.fontMono}`
-        ctx.fillStyle = hitColor ? theme.surface : theme.textMuted
+        ctx.fillStyle = hitColor
+          ? theme.surface
+          : theme.isDark
+            ? theme.textSecondary
+            : theme.textMuted
         ctx.textAlign = 'center'
         ctx.textBaseline = 'bottom'
         ctx.fillText(`C${octave}`, slot.x + slot.w / 2, kbY + kbH - 3)
@@ -546,6 +553,12 @@ export class StudioMonitorRenderer implements VisualizerRenderer {
       if (hitColor) {
         ctx.fillStyle = hitColor
         ctx.fill()
+      } else if (theme.isDark) {
+        ctx.fillStyle = preset.background
+        ctx.fill()
+        ctx.strokeStyle = theme.border
+        ctx.lineWidth = 0.8
+        ctx.stroke()
       } else {
         // Fill opaque surface base first so adjacent active white-key colors never bleed through
         ctx.fillStyle = theme.surface

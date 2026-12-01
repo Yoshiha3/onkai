@@ -21,6 +21,16 @@ function isBlackKey(pitch) {
   return BLACK_KEY_PCS.has(((pitch % 12) + 12) % 12)
 }
 
+function isDarkHexColor(hex) {
+  const m = /^#([0-9a-f]{6})$/i.exec((hex ?? '').trim())
+  if (!m) return false
+  const n = Number.parseInt(m[1], 16)
+  const r = (n >> 16) & 0xff
+  const g = (n >> 8) & 0xff
+  const b = n & 0xff
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b < 128
+}
+
 function isNoteActiveAtTick(note, tick) {
   return note.startTick <= tick && note.startTick + note.durationTick > tick
 }
@@ -144,6 +154,7 @@ export default {
 
     const { minPitch, maxPitch } = computeKeyboardRange(project, audibleIds)
     const layout = buildKeyboardLayout(minPitch, maxPitch, areaX, areaW)
+    const isDark = isDarkHexColor(theme.surface || preset.background)
 
     // 2. 落下エリア（黒鍵レーンの背景・オクターブ線・小節/拍グリッド・降ってくるノーツ）
     ctx.save()
@@ -155,10 +166,10 @@ export default {
     ctx.fillStyle = theme.surface
     ctx.fillRect(areaX, fallTop, areaW, fallH)
 
-    // 黒鍵列の薄いレーン帯
+    // 黒鍵列の薄いレーン帯（ダーク時は背景色で暗く、ライト時は補助背景色で暗く）
     for (const slot of layout.orderedBlack) {
-      ctx.fillStyle = theme.surfaceAlt
-      ctx.globalAlpha = 0.5
+      ctx.fillStyle = isDark ? preset.background : theme.surfaceAlt
+      ctx.globalAlpha = isDark ? 0.6 : 0.5
       ctx.fillRect(slot.x, fallTop, slot.w, fallH)
     }
 
@@ -266,22 +277,26 @@ export default {
     // 4. 下部ピアノ鍵盤（現在鳴っている鍵盤をトラック色で強調）
     const kbY = hitLineY + 1
     const kbH = Math.max(16, keyboardH - 1)
+    const whiteKeyFill = isDark
+      ? theme.tokens?.['--border-strong']?.trim() || theme.surfaceAlt
+      : theme.surfaceAlt
+    const whiteKeyStroke = isDark ? preset.background : theme.border
 
     for (const slot of layout.orderedWhite) {
       const hitColor = activeKeyColors.get(slot.pitch)
       const isOctaveC = ((slot.pitch % 12) + 12) % 12 === 0
 
       api.drawRoundedRect(ctx, slot.x + 0.5, kbY, Math.max(2, slot.w - 1), kbH, 3)
-      ctx.fillStyle = hitColor ?? theme.surfaceAlt
+      ctx.fillStyle = hitColor ?? whiteKeyFill
       ctx.fill()
-      ctx.strokeStyle = theme.border
+      ctx.strokeStyle = whiteKeyStroke
       ctx.lineWidth = 0.9
       ctx.stroke()
 
       if (isOctaveC && layout.whiteKeyWidth >= 14) {
         const octave = Math.floor(slot.pitch / 12) - 1
         ctx.font = `500 9px ${theme.fontMono}`
-        ctx.fillStyle = hitColor ? theme.surface : theme.textMuted
+        ctx.fillStyle = hitColor ? theme.surface : isDark ? theme.textSecondary : theme.textMuted
         ctx.textAlign = 'center'
         ctx.textBaseline = 'bottom'
         ctx.fillText(`C${octave}`, slot.x + slot.w / 2, kbY + kbH - 5)
@@ -295,6 +310,12 @@ export default {
       if (hitColor) {
         ctx.fillStyle = hitColor
         ctx.fill()
+      } else if (isDark) {
+        ctx.fillStyle = preset.background
+        ctx.fill()
+        ctx.strokeStyle = theme.border
+        ctx.lineWidth = 0.8
+        ctx.stroke()
       } else {
         ctx.fillStyle = theme.surface
         ctx.fill()
