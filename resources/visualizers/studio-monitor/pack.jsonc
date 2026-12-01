@@ -1,0 +1,10 @@
+{
+  "id": "studio-monitor",
+  "name": "Studio Monitor",
+  "version": "1.0.0",
+  "author": "Onkai",
+  "description": "波形・スペクトラム・ピアノ鍵盤・五度圏をリアルタイム表示するスタジオモニター風演出です。",
+  "entry": "index.js",
+  "context": "2d",
+  "requiredThemePackIds": ["studio-monitor-theme"]
+}

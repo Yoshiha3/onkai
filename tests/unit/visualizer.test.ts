@@ -23,6 +23,11 @@ import {
   createDefaultVisualizerRegistry,
   VisualizerRegistry
 } from '@visualizers/VisualizerRegistry'
+import {
+  buildVisualizerEntryUrl,
+  isSandboxToHostMessage,
+  normalizeVisualizerPluginModule
+} from '@visualizers/sandboxProtocol'
 import type { VisualizerRenderer } from '@visualizers/types'
 
 function createMockCanvas2DContext() {
@@ -392,5 +397,39 @@ describe('StudioMonitorRenderer', () => {
 
     // Panel corners use the custom radius token (14)
     expect(ctx.arcTo.mock.calls.some((args) => args[4] === 14)).toBe(true)
+  })
+})
+
+describe('Visualizer sandbox protocol helpers', () => {
+  it('builds normalized entry URLs and validates sandbox messages', () => {
+    expect(buildVisualizerEntryUrl('my-vis', './src/main.js', 3)).toBe(
+      'onkai-vis://sandbox/packs/my-vis/src/main.js?v=3'
+    )
+    expect(isSandboxToHostMessage({ type: 'ready', packId: 'minimal-flow' })).toBe(true)
+    expect(
+      isSandboxToHostMessage({
+        type: 'error',
+        packId: 'my-vis',
+        phase: 'render',
+        message: 'boom'
+      })
+    ).toBe(true)
+    expect(isSandboxToHostMessage({ type: 'unknown', packId: 'x' })).toBe(false)
+    expect(isSandboxToHostMessage(null)).toBe(false)
+  })
+
+  it('normalizes function and lifecycle object exports and rejects invalid modules', () => {
+    const fn = vi.fn()
+    expect(normalizeVisualizerPluginModule({ default: fn }).render).toBe(fn)
+
+    const init = vi.fn()
+    const dispose = vi.fn()
+    const lifecycle = normalizeVisualizerPluginModule({
+      default: { init, render: fn, dispose }
+    })
+    expect(lifecycle).toEqual({ init, render: fn, dispose })
+
+    expect(() => normalizeVisualizerPluginModule({})).toThrow()
+    expect(() => normalizeVisualizerPluginModule({ default: { init } })).toThrow()
   })
 })

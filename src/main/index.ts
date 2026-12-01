@@ -14,6 +14,9 @@ function getBuiltinResourcesSubdir(subdir: BuiltinResourceSubdir): string {
   if (app.isPackaged) {
     return join(process.resourcesPath, subdir)
   }
+  if (subdir === 'visualizers') {
+    return join(app.getAppPath(), 'out', 'visualizers', 'packs')
+  }
   return join(app.getAppPath(), 'resources', subdir)
 }
 

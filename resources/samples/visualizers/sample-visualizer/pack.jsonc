@@ -1,0 +1,29 @@
+{
+  // 【必須】パックの一意なID（英数字・ハイフン・アンダースコア・ドットのみ使用可）
+  // 標準パック（例: "minimal-flow", "studio-monitor"）と同じIDにすると、そのパックを置き換えられます
+  "id": "sample-visualizer",
+
+  // 【必須】設定画面の一覧に表示される名前
+  "name": "Sample Spectrum Ring",
+
+  // 【推奨】バージョン表記
+  "version": "1.0.0",
+
+  // 【推奨】作成者名
+  "author": "Onkai",
+
+  // 【推奨】設定画面に表示される説明文
+  "description": "円形スペクトラムと拍パルスを描画するサンプルビジュアライザ。ファイル内のコメントを参考に自由に編集できます。",
+
+  // 【任意】エントリ JS ファイル（省略時は "index.js"）
+  // 同一フォルダ内の別 .js / .mjs ファイルも相対 import できます（外部 URL は不可）
+  "entry": "index.js",
+
+  // 【任意】描画コンテキスト:
+  //   "2d"     (デフォルト): CanvasRenderingContext2D を受け取ります（DPR スケーリング済み）
+  //   "canvas"             : HTMLCanvasElement をそのまま受け取ります（WebGL2 / Three.js 等の 3D 向け）
+  "context": "2d"
+
+  // 【任意】切り替え時に自動で有効・無効にするテーマパック ID の配列
+  // "requiredThemePackIds": ["minimal-dark"]
+}

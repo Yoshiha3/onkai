@@ -236,6 +236,17 @@ describe('Theme & Sound Pack + Settings Pipeline (Integration)', () => {
     expect(resolvedLanes).toHaveLength(10)
     expect(resolvedLanes[9]).toMatchObject({ id: 'cowbell', label: 'Cowbell', pitch: 9 })
 
+    // Sample visualizer pack is seeded alongside theme & sound samples
+    const visualizers = loadAllVisualizerPacks(
+      join(workspaceDir, 'nonexistent-builtin'),
+      join(workspaceDir, 'visualizers')
+    )
+    const sampleVis = visualizers.find((p) => p.meta.id === 'sample-visualizer')
+    expect(sampleVis).toBeDefined()
+    expect(sampleVis?.source).toBe('user')
+    expect(sampleVis?.entry).toBe('index.js')
+    expect(sampleVis?.context).toBe('2d')
+
     // Deleting the sample pack and restarting does not resurrect it
     rmSync(join(workspaceDir, 'themes', 'sample-theme'), { recursive: true, force: true })
     const restartedRepo = new SettingsRepository(userDataDir, workspaceDir)

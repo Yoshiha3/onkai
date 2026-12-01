@@ -1,0 +1,9 @@
+{
+  "id": "minimal-flow",
+  "name": "Minimal Flow",
+  "version": "1.0.0",
+  "author": "Onkai",
+  "description": "横スクロールのノーツと静かな波紋、下部のオシロスコープ波形によるミニマルな演出です。",
+  "entry": "index.js",
+  "context": "2d"
+}
