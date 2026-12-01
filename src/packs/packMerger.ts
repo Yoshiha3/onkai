@@ -1,3 +1,4 @@
+import { isTrackType } from '@core/trackTypes'
 import {
   DEFAULT_SOUND_PACK_ID,
   DEFAULT_THEME_PACK_ID,
@@ -59,6 +60,25 @@ function resolveLayeredPacks<T extends BasePack>(
   return orderedPacks
 }
 
+function mergeVisualizerPreset(
+  base: VisualizerPreset,
+  override: Partial<VisualizerPreset>
+): VisualizerPreset {
+  return {
+    ...base,
+    ...(typeof override.background === 'string' ? { background: override.background } : {}),
+    ...(typeof override.waveColor === 'string' ? { waveColor: override.waveColor } : {}),
+    ...(typeof override.gridColor === 'string' ? { gridColor: override.gridColor } : {}),
+    ...(typeof override.noteOpacity === 'number' && Number.isFinite(override.noteOpacity)
+      ? { noteOpacity: override.noteOpacity }
+      : {}),
+    ...(typeof override.rippleScale === 'number' && Number.isFinite(override.rippleScale)
+      ? { rippleScale: override.rippleScale }
+      : {}),
+    ...(typeof override.showWaveform === 'boolean' ? { showWaveform: override.showWaveform } : {})
+  }
+}
+
 /**
  * Merges active theme packs in order (lowest -> highest priority).
  * When `baseThemePackId` exists in `allPacks`, it is ALWAYS pinned as the lowest base layer.
@@ -76,15 +96,18 @@ export function mergeThemePacks(
   let visualizer: VisualizerPreset = { ...FALLBACK_VISUALIZER_PRESET }
 
   for (const pack of orderedPacks) {
-    Object.assign(tokens, pack.tokens)
-    if (pack.overrideCss.trim().length > 0) {
+    if (pack.tokens && typeof pack.tokens === 'object') {
+      for (const [key, value] of Object.entries(pack.tokens)) {
+        if (typeof value === 'string') {
+          tokens[key] = value
+        }
+      }
+    }
+    if (typeof pack.overrideCss === 'string' && pack.overrideCss.trim().length > 0) {
       cssParts.push(`/* Theme Pack: ${pack.meta.id} */\n${pack.overrideCss}`)
     }
-    if (pack.visualizer) {
-      visualizer = {
-        ...visualizer,
-        ...pack.visualizer
-      }
+    if (pack.visualizer && typeof pack.visualizer === 'object') {
+      visualizer = mergeVisualizerPreset(visualizer, pack.visualizer)
     }
   }
 
@@ -171,8 +194,9 @@ export function resolveVisualizerThemeIssues(
 export type SoundPackCategory = 'both' | 'synth' | 'drum'
 
 export function getSoundPackCategory(pack: SoundPack): SoundPackCategory {
-  const hasSynth = pack.instruments.some((i) => i.type === 'synth')
-  const hasDrum = pack.instruments.some((i) => i.type === 'drum')
+  const instruments = Array.isArray(pack.instruments) ? pack.instruments : []
+  const hasSynth = instruments.some((i) => i?.type === 'synth')
+  const hasDrum = instruments.some((i) => i?.type === 'drum')
   if (hasSynth && hasDrum) return 'both'
   if (hasDrum) return 'drum'
   return 'synth'
@@ -200,9 +224,13 @@ export function mergeSoundPacks(
   const seenIds = new Set<string>()
 
   for (const pack of orderedPacks) {
+    if (!Array.isArray(pack.instruments)) continue
     const isBase = pack.meta.id === baseSoundPackId
     const inheritDefaultDrumLanes = pack.meta.inheritDefaultDrumLanes === true
     for (const inst of pack.instruments) {
+      if (!inst || typeof inst.id !== 'string' || !inst.id.trim() || !isTrackType(inst.type)) {
+        continue
+      }
       const resolvedId = isBase ? inst.id : `${pack.meta.id}:${inst.id}`
       if (seenIds.has(resolvedId)) continue
       seenIds.add(resolvedId)

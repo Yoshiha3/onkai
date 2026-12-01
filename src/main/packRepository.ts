@@ -1,6 +1,7 @@
 import { cpSync, existsSync, readdirSync, readFileSync, rmSync } from 'fs'
 import { join } from 'path'
 import type {
+  BasePack,
   InstrumentDef,
   PackMetadata,
   SoundPack,
@@ -14,6 +15,14 @@ import { resolveSafePackAssetPath } from './pathSecurity'
 
 export const VISUALIZER_ENTRY_EXTENSIONS = ['js', 'mjs'] as const
 const SAFE_PACK_ID_RE = /^[a-zA-Z0-9._-]+$/
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function isValidPackId(id: unknown): id is string {
+  return typeof id === 'string' && id !== '.' && id !== '..' && SAFE_PACK_ID_RE.test(id)
+}
 
 function normalizeRelativeEntry(rawEntry: unknown): string {
   const raw =
@@ -76,115 +85,102 @@ function readFirstText(paths: readonly string[]): string {
   return ''
 }
 
-export function loadThemePacksFromDirectory(
+function loadPacksFromDirectory<T extends BasePack>(
   directory: string,
-  source: 'builtin' | 'user'
-): ThemePack[] {
+  buildPack: (packDir: string, meta: PackMetadata) => T | null
+): T[] {
   if (!existsSync(directory)) return []
 
   const entries = readdirSync(directory, { withFileTypes: true })
-  const packs: ThemePack[] = []
+  const packs: T[] = []
 
   for (const entry of entries) {
     if (!entry.isDirectory()) continue
     const packDir = join(directory, entry.name)
     const meta = readFirstJsonByStem<PackMetadata>(packDir, ['pack'])
-    if (!meta || typeof meta.id !== 'string' || typeof meta.name !== 'string') {
+    if (!isPlainObject(meta) || !isValidPackId(meta.id) || typeof meta.name !== 'string') {
       continue
     }
+    const built = buildPack(packDir, meta)
+    if (built) {
+      packs.push(built)
+    }
+  }
 
-    const tokens =
-      readFirstJsonByStem<Record<string, string>>(packDir, ['tokens', join('theme', 'tokens')]) ??
-      {}
+  return packs.sort((a, b) => a.meta.name.localeCompare(b.meta.name))
+}
+
+function mergeBuiltinAndUserPacks<T extends BasePack>(
+  builtinDir: string,
+  userDir: string,
+  loader: (directory: string, source: 'builtin' | 'user') => T[]
+): T[] {
+  const builtin = loader(builtinDir, 'builtin')
+  const user = loader(userDir, 'user')
+
+  // User packs with the same ID can replace builtin packs if desired
+  const map = new Map<string, T>()
+  for (const p of builtin) map.set(p.meta.id, p)
+  for (const p of user) map.set(p.meta.id, p)
+  return Array.from(map.values())
+}
+
+export function loadThemePacksFromDirectory(
+  directory: string,
+  source: 'builtin' | 'user'
+): ThemePack[] {
+  return loadPacksFromDirectory(directory, (packDir, meta) => {
+    const rawTokens = readFirstJsonByStem<unknown>(packDir, ['tokens', join('theme', 'tokens')])
+    const tokens: Record<string, string> = {}
+    if (isPlainObject(rawTokens)) {
+      for (const [k, v] of Object.entries(rawTokens)) {
+        if (typeof v === 'string') tokens[k] = v
+      }
+    }
     const overrideCss = readFirstText([
       join(packDir, 'override.css'),
       join(packDir, 'theme', 'override.css')
     ])
-    const visualizer = readFirstJsonByStem<Partial<VisualizerPreset>>(packDir, [
+    const rawVisualizer = readFirstJsonByStem<unknown>(packDir, [
       'visualizer',
       join('visualizer', 'preset')
     ])
+    const visualizer = isPlainObject(rawVisualizer)
+      ? (rawVisualizer as Partial<VisualizerPreset>)
+      : undefined
 
-    packs.push({
-      meta,
-      source,
-      path: packDir,
-      tokens,
-      overrideCss,
-      visualizer
-    })
-  }
-
-  return packs.sort((a, b) => a.meta.name.localeCompare(b.meta.name))
+    return { meta, source, path: packDir, tokens, overrideCss, visualizer }
+  })
 }
 
 export function loadSoundPacksFromDirectory(
   directory: string,
   source: 'builtin' | 'user'
 ): SoundPack[] {
-  if (!existsSync(directory)) return []
-
-  const entries = readdirSync(directory, { withFileTypes: true })
-  const packs: SoundPack[] = []
-
-  for (const entry of entries) {
-    if (!entry.isDirectory()) continue
-    const packDir = join(directory, entry.name)
-    const meta = readFirstJsonByStem<PackMetadata>(packDir, ['pack'])
-    if (!meta || typeof meta.id !== 'string' || typeof meta.name !== 'string') {
-      continue
-    }
-
-    const instruments =
-      readFirstJsonByStem<InstrumentDef[]>(packDir, [
-        'instruments',
-        join('sounds', 'instruments')
-      ]) ?? []
-
-    packs.push({
-      meta,
-      source,
-      path: packDir,
-      instruments
-    })
-  }
-
-  return packs.sort((a, b) => a.meta.name.localeCompare(b.meta.name))
+  return loadPacksFromDirectory(directory, (packDir, meta) => {
+    const rawInstruments = readFirstJsonByStem<unknown>(packDir, [
+      'instruments',
+      join('sounds', 'instruments')
+    ])
+    const instruments = Array.isArray(rawInstruments) ? (rawInstruments as InstrumentDef[]) : []
+    return { meta, source, path: packDir, instruments }
+  })
 }
 
 export function loadVisualizerPacksFromDirectory(
   directory: string,
   source: 'builtin' | 'user'
 ): VisualizerPack[] {
-  if (!existsSync(directory)) return []
-
-  const entries = readdirSync(directory, { withFileTypes: true })
-  const packs: VisualizerPack[] = []
-
-  for (const entry of entries) {
-    if (!entry.isDirectory()) continue
-    const packDir = join(directory, entry.name)
-    const meta = readFirstJsonByStem<PackMetadata>(packDir, ['pack'])
-    if (
-      !meta ||
-      typeof meta.id !== 'string' ||
-      meta.id === '.' ||
-      meta.id === '..' ||
-      !SAFE_PACK_ID_RE.test(meta.id) ||
-      typeof meta.name !== 'string'
-    ) {
-      continue
-    }
-
+  return loadPacksFromDirectory(directory, (packDir, meta) => {
     const normalizedEntry = normalizeRelativeEntry(meta.entry)
     if (!resolveSafePackAssetPath(packDir, normalizedEntry, VISUALIZER_ENTRY_EXTENSIONS)) {
-      continue
+      return null
     }
 
     const context: VisualizerContextType = meta.context === 'canvas' ? 'canvas' : '2d'
     const requiredThemePackIds = normalizeStringList(meta.requiredThemePackIds)
 
-    packs.push({
+    return {
       meta: {
         ...meta,
         entry: normalizedEntry,
@@ -196,46 +192,23 @@ export function loadVisualizerPacksFromDirectory(
       entry: normalizedEntry,
       context,
       requiredThemePackIds
-    })
-  }
-
-  return packs.sort((a, b) => a.meta.name.localeCompare(b.meta.name))
+    }
+  })
 }
 
 export function loadAllThemePacks(builtinDir: string, userThemesDir: string): ThemePack[] {
-  const builtin = loadThemePacksFromDirectory(builtinDir, 'builtin')
-  const user = loadThemePacksFromDirectory(userThemesDir, 'user')
-
-  // User packs with the same ID can replace builtin packs if desired
-  const map = new Map<string, ThemePack>()
-  for (const p of builtin) map.set(p.meta.id, p)
-  for (const p of user) map.set(p.meta.id, p)
-  return Array.from(map.values())
+  return mergeBuiltinAndUserPacks(builtinDir, userThemesDir, loadThemePacksFromDirectory)
 }
 
 export function loadAllSoundPacks(builtinDir: string, userSoundsDir: string): SoundPack[] {
-  const builtin = loadSoundPacksFromDirectory(builtinDir, 'builtin')
-  const user = loadSoundPacksFromDirectory(userSoundsDir, 'user')
-
-  // User packs with the same ID can replace builtin packs if desired
-  const map = new Map<string, SoundPack>()
-  for (const p of builtin) map.set(p.meta.id, p)
-  for (const p of user) map.set(p.meta.id, p)
-  return Array.from(map.values())
+  return mergeBuiltinAndUserPacks(builtinDir, userSoundsDir, loadSoundPacksFromDirectory)
 }
 
 export function loadAllVisualizerPacks(
   builtinDir: string,
   userVisualizersDir: string
 ): VisualizerPack[] {
-  const builtin = loadVisualizerPacksFromDirectory(builtinDir, 'builtin')
-  const user = loadVisualizerPacksFromDirectory(userVisualizersDir, 'user')
-
-  // User packs with the same ID can replace builtin packs if desired
-  const map = new Map<string, VisualizerPack>()
-  for (const p of builtin) map.set(p.meta.id, p)
-  for (const p of user) map.set(p.meta.id, p)
-  return Array.from(map.values())
+  return mergeBuiltinAndUserPacks(builtinDir, userVisualizersDir, loadVisualizerPacksFromDirectory)
 }
 
 /**

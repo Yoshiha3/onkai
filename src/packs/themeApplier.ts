@@ -82,7 +82,7 @@ export function applyPackTheme(config: MergedThemeConfig, doc: Document = docume
   const nextKeys = new Set<string>()
 
   for (const [key, value] of Object.entries(config.tokens)) {
-    if (key.startsWith('--')) {
+    if (key.startsWith('--') && typeof value === 'string') {
       root.style.setProperty(key, value)
       nextKeys.add(key)
     }

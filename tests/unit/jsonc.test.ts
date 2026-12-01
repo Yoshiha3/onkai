@@ -39,7 +39,8 @@ describe('jsonc', () => {
     })
   })
 
-  it('handles unterminated block comments and throws on invalid JSON', () => {
+  it('handles UTF-8 BOM, unterminated block comments, and throws on invalid JSON', () => {
+    expect(parseJsonc('\uFEFF{"a": 1,}')).toEqual({ a: 1 })
     expect(stripJsoncComments('{"a": 1} /* unterminated')).toBe('{"a": 1} ')
     expect(() => parseJsonc('{ invalid }')).toThrow()
   })
