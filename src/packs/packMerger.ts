@@ -16,7 +16,6 @@ import {
 } from '@core/types'
 
 export const FALLBACK_VISUALIZER_PRESET: VisualizerPreset = {
-  rendererId: 'minimal-flow',
   background: '#f6f7f9',
   waveColor: '#3b6ea5',
   gridColor: '#e2e6ed',
@@ -269,4 +268,45 @@ export function resolveProjectSounds(
     ...merged,
     missingSoundPacks: Array.from(missingById.values())
   }
+}
+
+/**
+ * Purely toggles a non-base sound pack reference on a project while keeping
+ * `baseSoundPackId` pinned when any extra pack is active (and omitting `soundPacks`
+ * when only the base pack remains).
+ */
+export function toggleProjectSoundPackRefs(
+  project: Project,
+  packId: string,
+  availableSoundPacks: readonly SoundPack[],
+  baseSoundPackId = DEFAULT_SOUND_PACK_ID
+): Project {
+  if (packId === baseSoundPackId) return project
+
+  const existingExtras = (project.soundPacks ?? []).filter((r) => r.id !== baseSoundPackId)
+  const hasPack = existingExtras.some((r) => r.id === packId)
+  let nextExtras: SoundPackRef[]
+
+  if (hasPack) {
+    nextExtras = existingExtras.filter((r) => r.id !== packId)
+  } else {
+    const found = availableSoundPacks.find((pack) => pack.meta.id === packId)
+    nextExtras = [
+      ...existingExtras,
+      found
+        ? { id: found.meta.id, name: found.meta.name, version: found.meta.version }
+        : { id: packId }
+    ]
+  }
+
+  if (nextExtras.length === 0) {
+    const { soundPacks: _removed, ...rest } = project
+    return rest
+  }
+
+  const basePack = availableSoundPacks.find((pack) => pack.meta.id === baseSoundPackId)
+  const baseRef: SoundPackRef = basePack
+    ? { id: basePack.meta.id, name: basePack.meta.name, version: basePack.meta.version }
+    : { id: baseSoundPackId }
+  return { ...project, soundPacks: [baseRef, ...nextExtras] }
 }

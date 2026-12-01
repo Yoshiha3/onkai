@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { resolveDrumLanes } from '@core/drumKits'
+import { resolveTrackMaxPitch } from '@core/drumKits'
 import { getTrackTypeSpec } from '@core/trackTypes'
 import { resolveVisualizerPack, resolveVisualizerThemeIssues } from '@packs/packMerger'
 import { pitchToVisualYRatio } from '@visualizers/canvasUtils'
@@ -69,9 +69,7 @@ export function StageVisualizer() {
       const track = project.tracks.find((t) => t.id === evt.trackId)
       const isDrum = track ? getTrackTypeSpec(track.type).usesDrumLanes : false
       const drumLaneCount =
-        isDrum && track
-          ? resolveDrumLanes(instruments.find((i) => i.id === track.instrumentId)).length
-          : undefined
+        isDrum && track ? resolveTrackMaxPitch(track, instruments) + 1 : undefined
       const yRatio = pitchToVisualYRatio(evt.note.pitch, isDrum, drumLaneCount)
 
       ripplesRef.current.push({

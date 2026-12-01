@@ -1,6 +1,11 @@
 import { createDemoProject, createEmptyProject } from '@core/demoProject'
 import { mergeThemePacks, resolveProjectSounds } from '@packs/packMerger'
-import { buildLoadedProjectState, buildProjectSoundPatch, formatError } from '../helpers'
+import {
+  buildLoadedProjectState,
+  buildProjectSoundPatch,
+  formatError,
+  sanitizeFileName
+} from '../helpers'
 import type { SliceRuntime, StoreGet, StoreSet, WorkspaceSlice } from '../types'
 
 export function createWorkspaceSlice(
@@ -243,19 +248,13 @@ export function createWorkspaceSlice(
     async saveProjectAs() {
       saveStrategies.disposeAll()
       const { project } = get()
-      const safeName = (project.title.trim() || 'untitled').replace(/[\\/:*?"<>|]/g, '_')
-      const defaultCodec = deps.codecs.getDefault()
+      const safeName = sanitizeFileName(project.title)
       const ext = deps.codecs.getDefaultExtension()
       const encoded = deps.codecs.encodeDefault(project)
       const result = await deps.platform.saveProjectFile({
         suggestedName: `${safeName}.${ext}`,
         content: encoded,
-        filters: [
-          {
-            name: defaultCodec.label,
-            extensions: defaultCodec.extensions.map((e) => e.replace(/^\./, '').toLowerCase())
-          }
-        ]
+        filters: [deps.codecs.getDefaultFileFilter()]
       })
       if (!result.canceled && result.filePath) {
         set({

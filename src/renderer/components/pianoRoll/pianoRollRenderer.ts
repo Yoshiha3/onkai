@@ -3,6 +3,7 @@ import {
   DRUM_LANES,
   PPQN,
   TICKS_PER_BAR,
+  TRACK_PALETTE_SIZE,
   type GridDivision,
   type Note,
   type Project,
@@ -69,7 +70,7 @@ export function renderPianoRollFrame(params: PianoRollRenderParams): void {
     drumLanes
   } = params
 
-  const trackColor = theme.trackPalette[track.colorIndex % 6] ?? '#3b6ea5'
+  const trackColor = theme.trackPalette[track.colorIndex % TRACK_PALETTE_SIZE] ?? '#3b6ea5'
   const visible = computeVisibleBounds(metrics, scrollLeft, scrollTop, viewW, viewH)
 
   // 1. Background
@@ -118,7 +119,7 @@ export function renderPianoRollFrame(params: PianoRollRenderParams): void {
   if (!metrics.isDrum) {
     for (const other of project.tracks) {
       if (other.id === track.id || other.type !== 'synth') continue
-      const ghostColor = theme.trackPalette[other.colorIndex % 6] ?? '#888'
+      const ghostColor = theme.trackPalette[other.colorIndex % TRACK_PALETTE_SIZE] ?? '#888'
       ctx.save()
       ctx.fillStyle = ghostColor
       ctx.globalAlpha = 0.14

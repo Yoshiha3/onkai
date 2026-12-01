@@ -1,7 +1,11 @@
 export const PPQN = 480
 export const BEATS_PER_BAR = 4
 export const TICKS_PER_BAR = PPQN * BEATS_PER_BAR // 1920
+export const MIN_BPM = 40
+export const MAX_BPM = 300
 export const MAX_BARS = 999
+export const MIN_NOTE_DURATION_TICK = 30
+export const TRACK_PALETTE_SIZE = 6
 
 export type GridDivision = '1/4' | '1/8' | '1/16' | '1/32' | '1/6' | '1/12' | '1/24'
 
@@ -273,4 +277,17 @@ export interface AppSettings {
   noteDrawKey: string
   saveMode: SaveMode
   autoCheckUpdates: boolean
+}
+
+export function createDefaultAppSettings(workspaceDir = ''): AppSettings {
+  return {
+    workspaceDir,
+    activeThemePackIds: [DEFAULT_THEME_PACK_ID],
+    visualizerRendererId: DEFAULT_VISUALIZER_RENDERER_ID,
+    noteLengthMode: 'last-used',
+    noteInputMode: DEFAULT_NOTE_INPUT_MODE,
+    noteDrawKey: DEFAULT_NOTE_DRAW_KEY,
+    saveMode: 'auto',
+    autoCheckUpdates: true
+  }
 }

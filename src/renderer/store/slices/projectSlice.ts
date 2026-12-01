@@ -1,4 +1,4 @@
-import { resolveDrumLanes } from '@core/drumKits'
+import { resolveTrackMaxPitch } from '@core/drumKits'
 import {
   canRedo,
   canUndo,
@@ -12,12 +12,16 @@ import { canPasteNotesBetween, getTrackTypeSpec } from '@core/trackTypes'
 import {
   DEFAULT_SOUND_PACK_ID,
   MAX_BARS,
+  MAX_BPM,
+  MIN_BPM,
+  MIN_NOTE_DURATION_TICK,
   TICKS_PER_BAR,
+  TRACK_PALETTE_SIZE,
   type Note,
   type Project,
-  type SoundPackRef,
   type Track
 } from '@core/types'
+import { toggleProjectSoundPackRefs } from '@packs/packMerger'
 import { buildProjectSoundPatch, createId } from '../helpers'
 import type { ProjectSlice, SliceRuntime, StoreGet, StoreSet } from '../types'
 
@@ -64,7 +68,7 @@ export function createProjectSlice(
       commit((p) => ({ ...p, title: trimmed }))
     },
     setBpm: (bpm) => {
-      const next = clamp(Math.round(bpm), 40, 300)
+      const next = clamp(Math.round(bpm), MIN_BPM, MAX_BPM)
       if (next === get().project.bpm) return
       commit((p) => ({ ...p, bpm: next }))
     },
@@ -78,31 +82,7 @@ export function createProjectSlice(
     toggleProjectSoundPack: (packId) => {
       if (packId === DEFAULT_SOUND_PACK_ID) return
       const { availableSoundPacks } = get()
-      commit((p) => {
-        const existingExtras = (p.soundPacks ?? []).filter((r) => r.id !== DEFAULT_SOUND_PACK_ID)
-        const hasPack = existingExtras.some((r) => r.id === packId)
-        let nextExtras: SoundPackRef[]
-        if (hasPack) {
-          nextExtras = existingExtras.filter((r) => r.id !== packId)
-        } else {
-          const found = availableSoundPacks.find((pack) => pack.meta.id === packId)
-          nextExtras = [
-            ...existingExtras,
-            found
-              ? { id: found.meta.id, name: found.meta.name, version: found.meta.version }
-              : { id: packId }
-          ]
-        }
-        if (nextExtras.length === 0) {
-          const { soundPacks: _removed, ...rest } = p
-          return rest
-        }
-        const basePack = availableSoundPacks.find((pack) => pack.meta.id === DEFAULT_SOUND_PACK_ID)
-        const baseRef: SoundPackRef = basePack
-          ? { id: basePack.meta.id, name: basePack.meta.name, version: basePack.meta.version }
-          : { id: DEFAULT_SOUND_PACK_ID }
-        return { ...p, soundPacks: [baseRef, ...nextExtras] }
-      })
+      commit((p) => toggleProjectSoundPackRefs(p, packId, availableSoundPacks))
     },
 
     addTrack: (type) => {
@@ -114,7 +94,7 @@ export function createProjectSlice(
         name: `${spec.defaultNamePrefix} ${project.tracks.length + 1}`,
         type,
         instrumentId: matchingInst?.id ?? spec.defaultInstrumentId,
-        colorIndex: project.tracks.length % 6,
+        colorIndex: project.tracks.length % TRACK_PALETTE_SIZE,
         volume: 0.78,
         muted: false,
         solo: false,
@@ -198,7 +178,9 @@ export function createProjectSlice(
         tracks: mapTrack(p.tracks, trackId, (t) => ({ ...t, notes: [...t.notes, note] }))
       }))
       if (track && getTrackTypeSpec(track.type).remembersLastNoteDuration) {
-        set({ lastNoteDurationTick: Math.max(30, Math.round(note.durationTick)) })
+        set({
+          lastNoteDurationTick: Math.max(MIN_NOTE_DURATION_TICK, Math.round(note.durationTick))
+        })
       }
       return note
     },
@@ -217,7 +199,9 @@ export function createProjectSlice(
         getTrackTypeSpec(track.type).remembersLastNoteDuration &&
         typeof patch.durationTick === 'number'
       ) {
-        set({ lastNoteDurationTick: Math.max(30, Math.round(patch.durationTick)) })
+        set({
+          lastNoteDurationTick: Math.max(MIN_NOTE_DURATION_TICK, Math.round(patch.durationTick))
+        })
       }
     },
 
@@ -253,10 +237,7 @@ export function createProjectSlice(
       if (!track) return null
       const spec = getTrackTypeSpec(track.type)
       const minPitch = spec.minPitch
-      const maxPitch = spec.usesDrumLanes
-        ? resolveDrumLanes(mergedSounds.instruments.find((i) => i.id === track.instrumentId))
-            .length - 1
-        : spec.maxPitch
+      const maxPitch = resolveTrackMaxPitch(track, mergedSounds.instruments)
       const maxTicks = project.bars * TICKS_PER_BAR
       const idSet = new Set(selectedNoteIds)
 
@@ -313,10 +294,7 @@ export function createProjectSlice(
         return null
       }
       const targetSpec = getTrackTypeSpec(targetTrack.type)
-      const maxPitch = targetSpec.usesDrumLanes
-        ? resolveDrumLanes(mergedSounds.instruments.find((i) => i.id === targetTrack.instrumentId))
-            .length - 1
-        : targetSpec.maxPitch
+      const maxPitch = resolveTrackMaxPitch(targetTrack, mergedSounds.instruments)
       const maxTicks = project.bars * TICKS_PER_BAR
       const pasted = cloneNotesForPaste(clipboardNotes, targetTick, maxTicks, () =>
         createId('note')

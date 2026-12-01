@@ -1,10 +1,8 @@
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'fs'
 import { dirname, join } from 'path'
 import {
-  DEFAULT_NOTE_DRAW_KEY,
-  DEFAULT_NOTE_INPUT_MODE,
+  createDefaultAppSettings,
   DEFAULT_THEME_PACK_ID,
-  DEFAULT_VISUALIZER_RENDERER_ID,
   isValidNoteDrawKey,
   type AppSettings
 } from '@core/types'
@@ -60,16 +58,7 @@ export class SettingsRepository {
   }
 
   load(): AppSettings {
-    const defaults: AppSettings = {
-      workspaceDir: this.defaultWorkspaceDir,
-      activeThemePackIds: [DEFAULT_THEME_PACK_ID],
-      visualizerRendererId: DEFAULT_VISUALIZER_RENDERER_ID,
-      noteLengthMode: 'last-used',
-      noteInputMode: DEFAULT_NOTE_INPUT_MODE,
-      noteDrawKey: DEFAULT_NOTE_DRAW_KEY,
-      saveMode: 'auto',
-      autoCheckUpdates: true
-    }
+    const defaults = createDefaultAppSettings(this.defaultWorkspaceDir)
     if (!existsSync(this.settingsFilePath)) {
       this.samplePacksSeeded = false
       ensureWorkspaceDirectories(defaults.workspaceDir)

@@ -22,6 +22,10 @@ export function formatError(err: unknown): string {
   return err instanceof Error ? err.message : String(err)
 }
 
+export function sanitizeFileName(rawTitle: string): string {
+  return (rawTitle.trim() || 'untitled').replace(/[\\/:*?"<>|]/g, '_')
+}
+
 export function buildProjectSoundPatch(
   project: Project,
   availableSoundPacks: readonly SoundPack[]

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { TRACK_TYPES } from '@core/trackTypes'
+import { TRACK_PALETTE_SIZE } from '@core/types'
 import { extractSoundPackIdFromInstrumentId } from '@packs/packMerger'
 import { isImeComposing } from '../shortcuts'
 import { projectStore, useProjectStore } from '../store/useProjectStore'
@@ -158,7 +159,9 @@ export function TrackList() {
             >
               <div
                 className={styles.colorBar}
-                style={{ backgroundColor: `var(--track-color-${track.colorIndex % 6})` }}
+                style={{
+                  backgroundColor: `var(--track-color-${track.colorIndex % TRACK_PALETTE_SIZE})`
+                }}
               />
 
               <div className={styles.rowTop}>

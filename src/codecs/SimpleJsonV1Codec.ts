@@ -1,4 +1,15 @@
-import { MAX_BARS, PPQN, type Note, type Project, type SoundPackRef, type Track } from '@core/types'
+import { isTrackType } from '@core/trackTypes'
+import {
+  MAX_BARS,
+  MAX_BPM,
+  MIN_BPM,
+  PPQN,
+  TRACK_PALETTE_SIZE,
+  type Note,
+  type Project,
+  type SoundPackRef,
+  type Track
+} from '@core/types'
 import type { ProjectCodec } from './types'
 
 const FORMAT_ID = 'onkai/v1'
@@ -44,7 +55,7 @@ function isObject(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null
 }
 
-function validateNote(raw: unknown, index: number): Note {
+function validateNote(raw: unknown, index: number, tickScale: number): Note {
   if (!isObject(raw)) {
     throw new Error(`Invalid note at index ${index}`)
   }
@@ -52,28 +63,39 @@ function validateNote(raw: unknown, index: number): Note {
   if (
     typeof id !== 'string' ||
     typeof pitch !== 'number' ||
+    !Number.isFinite(pitch) ||
     typeof startTick !== 'number' ||
-    typeof durationTick !== 'number'
+    !Number.isFinite(startTick) ||
+    typeof durationTick !== 'number' ||
+    !Number.isFinite(durationTick)
   ) {
     throw new Error(`Invalid note fields at index ${index}`)
   }
   return {
     id,
-    pitch,
-    startTick: Math.max(0, Math.round(startTick)),
-    durationTick: Math.max(1, Math.round(durationTick)),
-    velocity: typeof velocity === 'number' ? Math.max(0, Math.min(1, velocity)) : 0.8
+    pitch: Math.round(pitch),
+    startTick: Math.max(0, Math.round(startTick * tickScale)),
+    durationTick: Math.max(1, Math.round(durationTick * tickScale)),
+    velocity:
+      typeof velocity === 'number' && Number.isFinite(velocity)
+        ? Math.max(0, Math.min(1, velocity))
+        : 0.8
   }
 }
 
-function validateTrack(raw: unknown, index: number): Track {
+function normalizeColorIndex(raw: unknown, fallbackIndex: number): number {
+  const value = typeof raw === 'number' && Number.isFinite(raw) ? Math.trunc(raw) : fallbackIndex
+  return ((value % TRACK_PALETTE_SIZE) + TRACK_PALETTE_SIZE) % TRACK_PALETTE_SIZE
+}
+
+function validateTrack(raw: unknown, index: number, tickScale: number): Track {
   if (!isObject(raw)) {
     throw new Error(`Invalid track at index ${index}`)
   }
   if (
     typeof raw.id !== 'string' ||
     typeof raw.name !== 'string' ||
-    (raw.type !== 'synth' && raw.type !== 'drum') ||
+    !isTrackType(raw.type) ||
     typeof raw.instrumentId !== 'string' ||
     !Array.isArray(raw.notes)
   ) {
@@ -84,11 +106,14 @@ function validateTrack(raw: unknown, index: number): Track {
     name: raw.name,
     type: raw.type,
     instrumentId: raw.instrumentId,
-    colorIndex: typeof raw.colorIndex === 'number' ? raw.colorIndex : index % 6,
-    volume: typeof raw.volume === 'number' ? Math.max(0, Math.min(1, raw.volume)) : 0.8,
+    colorIndex: normalizeColorIndex(raw.colorIndex, index),
+    volume:
+      typeof raw.volume === 'number' && Number.isFinite(raw.volume)
+        ? Math.max(0, Math.min(1, raw.volume))
+        : 0.8,
     muted: Boolean(raw.muted),
     solo: Boolean(raw.solo),
-    notes: raw.notes.map((n, i) => validateNote(n, i))
+    notes: raw.notes.map((n, i) => validateNote(n, i, tickScale))
   }
 }
 
@@ -135,20 +160,30 @@ export class SimpleJsonV1Codec implements ProjectCodec {
     if (
       typeof parsed.title !== 'string' ||
       typeof parsed.bpm !== 'number' ||
+      !Number.isFinite(parsed.bpm) ||
       typeof parsed.bars !== 'number' ||
+      !Number.isFinite(parsed.bars) ||
       !Array.isArray(parsed.tracks)
     ) {
       throw new Error('Project file is missing required fields')
     }
 
+    let tickScale = 1
+    if (parsed.ppqn !== undefined) {
+      if (typeof parsed.ppqn !== 'number' || !Number.isFinite(parsed.ppqn) || parsed.ppqn <= 0) {
+        throw new Error('Project file has an invalid PPQN value')
+      }
+      tickScale = PPQN / parsed.ppqn
+    }
+
     const soundPacks = validateSoundPackRefs(parsed.soundPacks)
     return {
       title: parsed.title,
-      bpm: Math.max(40, Math.min(300, parsed.bpm)),
+      bpm: Math.max(MIN_BPM, Math.min(MAX_BPM, parsed.bpm)),
       bars: Math.max(1, Math.min(MAX_BARS, Math.round(parsed.bars))),
       loopEnabled: typeof parsed.loopEnabled === 'boolean' ? parsed.loopEnabled : true,
       ...(soundPacks ? { soundPacks } : {}),
-      tracks: parsed.tracks.map((t, i) => validateTrack(t, i))
+      tracks: parsed.tracks.map((t, i) => validateTrack(t, i, tickScale))
     }
   }
 }

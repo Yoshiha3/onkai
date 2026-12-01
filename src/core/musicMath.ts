@@ -28,13 +28,13 @@ export function floorTickToGrid(tick: number, division: GridDivision): number {
 }
 
 export function ticksToSeconds(ticks: number, bpm: number): number {
-  if (bpm <= 0) throw new Error('BPM must be positive')
+  if (!Number.isFinite(bpm) || bpm <= 0) throw new Error('BPM must be positive')
   const beats = ticks / PPQN
   return (beats * 60) / bpm
 }
 
 export function secondsToTicks(seconds: number, bpm: number): number {
-  if (bpm <= 0) throw new Error('BPM must be positive')
+  if (!Number.isFinite(bpm) || bpm <= 0) throw new Error('BPM must be positive')
   const beats = (seconds * bpm) / 60
   return beats * PPQN
 }

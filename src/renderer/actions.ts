@@ -1,11 +1,9 @@
 import type { LeaveDecision } from '@persistence/types'
 import { audioEngine, audioExporterRegistry } from './audioContext'
-import { formatError } from './store/helpers'
+import { formatError, sanitizeFileName } from './store/helpers'
 import { defaultPlatform, projectStore } from './store/useProjectStore'
 
-export function sanitizeFileName(rawTitle: string): string {
-  return (rawTitle.trim() || 'untitled').replace(/[\\/:*?"<>|]/g, '_')
-}
+export { sanitizeFileName }
 
 function askUnsavedDecision(
   actionContext: string,

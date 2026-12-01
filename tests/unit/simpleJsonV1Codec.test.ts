@@ -41,6 +41,46 @@ describe('SimpleJsonV1Codec & CodecRegistry', () => {
     expect(codec.canDecode('not json')).toBe(false)
     expect(codec.canDecode('{"format":"other/v9"}')).toBe(false)
     expect(() => codec.decode('{"format":"other/v9"}')).toThrow()
+    expect(() =>
+      codec.decode(
+        JSON.stringify({ format: 'onkai/v1', ppqn: 0, title: 'Bad', bpm: 120, bars: 4, tracks: [] })
+      )
+    ).toThrow('PPQN')
+  })
+
+  it('normalizes out-of-range colorIndex and rescales note ticks when PPQN differs', () => {
+    const codec = new SimpleJsonV1Codec()
+    const raw = JSON.stringify({
+      format: 'onkai/v1',
+      ppqn: 240,
+      title: 'Rescaled',
+      bpm: 120,
+      bars: 2,
+      loopEnabled: true,
+      tracks: [
+        {
+          id: 't1',
+          name: 'Lead',
+          type: 'synth',
+          instrumentId: 'soft-sine',
+          colorIndex: -1,
+          volume: 0.8,
+          muted: false,
+          solo: false,
+          notes: [{ id: 'n1', pitch: 60.4, startTick: 240, durationTick: 120, velocity: 0.9 }]
+        }
+      ]
+    })
+
+    const decoded = codec.decode(raw)
+    expect(decoded.tracks[0].colorIndex).toBe(5)
+    expect(decoded.tracks[0].notes[0]).toEqual({
+      id: 'n1',
+      pitch: 60,
+      startTick: 480,
+      durationTick: 240,
+      velocity: 0.9
+    })
   })
 
   it('supports swapping/adding custom codecs via CodecRegistry', () => {

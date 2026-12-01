@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { GRID_DIVISIONS, MAX_BARS, type GridDivision } from '@core/types'
+import { GRID_DIVISIONS, MAX_BARS, MAX_BPM, MIN_BPM, type GridDivision } from '@core/types'
 import {
   exportCurrentProject,
   requestNewProject,
@@ -100,8 +100,8 @@ export function TransportBar() {
           <span>BPM</span>
           <NumericInput
             value={bpm}
-            min={40}
-            max={300}
+            min={MIN_BPM}
+            max={MAX_BPM}
             onCommit={setBpm}
             className={styles.bpmInput}
             testId="bpm-input"

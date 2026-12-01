@@ -1,4 +1,4 @@
-import { PPQN } from '@core/types'
+import { MIN_NOTE_DURATION_TICK, PPQN } from '@core/types'
 import type { LeaveDecision } from '@persistence/types'
 import { clampPxPerBeat, DEFAULT_PX_PER_BEAT } from '../../components/pianoRoll/pianoRollGeometry'
 import type { StoreGet, StoreSet, UiSlice } from '../types'
@@ -63,7 +63,7 @@ export function createUiSlice(
     setPianoRollScroll: (pianoRollScroll) => set({ pianoRollScroll }),
     consumeScrollToPlayhead: () => set({ pendingScrollToPlayhead: false }),
     setLastNoteDurationTick: (ticks) =>
-      set({ lastNoteDurationTick: Math.max(30, Math.round(ticks)) }),
+      set({ lastNoteDurationTick: Math.max(MIN_NOTE_DURATION_TICK, Math.round(ticks)) }),
     setIsPlaying: (isPlaying) => set({ isPlaying }),
     setSelectedTrackId: (selectedTrackId) =>
       set((s) =>

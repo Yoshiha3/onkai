@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_DRUM_LANE_DEFS, resolveDrumLanes } from '@core/drumKits'
+import { DEFAULT_DRUM_LANE_DEFS, resolveDrumLanes, resolveTrackMaxPitch } from '@core/drumKits'
 import type { InstrumentDef } from '@core/types'
 
 describe('drumKits', () => {
@@ -67,5 +67,22 @@ describe('drumKits', () => {
     expect(resolved[0].tone?.startFreq).toBe(110)
     expect(resolved[1].id).toBe('snare')
     expect(resolved[9]).toMatchObject({ pitch: 9, id: 'cowbell', label: 'Cowbell' })
+
+    expect(
+      resolveTrackMaxPitch({ type: 'drum', instrumentId: 'sample:custom', notes: [] }, [
+        inheritedKit
+      ])
+    ).toBe(9)
+    expect(
+      resolveTrackMaxPitch(
+        {
+          type: 'drum',
+          instrumentId: 'missing:kit',
+          notes: [{ id: 'n1', pitch: 12, startTick: 0, durationTick: 120, velocity: 0.8 }]
+        },
+        [],
+        { extendForMissingInstrumentNotes: true }
+      )
+    ).toBe(12)
   })
 })

@@ -51,6 +51,10 @@ export const TRACK_TYPE_SPECS: Record<TrackType, TrackTypeSpec> = {
 
 export const TRACK_TYPES: readonly TrackTypeSpec[] = Object.values(TRACK_TYPE_SPECS)
 
+export function isTrackType(value: unknown): value is TrackType {
+  return typeof value === 'string' && Object.hasOwn(TRACK_TYPE_SPECS, value)
+}
+
 export function getTrackTypeSpec(type: TrackType): TrackTypeSpec {
   return TRACK_TYPE_SPECS[type]
 }

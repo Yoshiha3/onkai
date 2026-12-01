@@ -6,7 +6,14 @@ import {
   snapTick
 } from '@core/musicMath'
 import { getTrackTypeSpec } from '@core/trackTypes'
-import type { GridDivision, Note, NoteInputMode, NoteLengthMode, Track } from '@core/types'
+import {
+  MIN_NOTE_DURATION_TICK,
+  type GridDivision,
+  type Note,
+  type NoteInputMode,
+  type NoteLengthMode,
+  type Track
+} from '@core/types'
 import {
   contentXToTick,
   contentYToPitch,
@@ -108,7 +115,10 @@ function createNoteAt(
     trackSpec.remembersLastNoteDuration && env.noteLengthMode === 'last-used'
       ? env.lastNoteDurationTick
       : step
-  const durationTick = Math.max(30, Math.min(metrics.totalTicks - startTick, preferredDuration))
+  const durationTick = Math.max(
+    MIN_NOTE_DURATION_TICK,
+    Math.min(metrics.totalTicks - startTick, preferredDuration)
+  )
   const created = env.addNote(track.id, { pitch, startTick, durationTick, velocity: 0.8 })
   env.setSelectedNoteIds([created.id])
   env.previewNote(track, pitch, 0.18)

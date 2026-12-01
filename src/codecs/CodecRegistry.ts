@@ -2,6 +2,10 @@ import type { Project } from '@core/types'
 import { SimpleJsonV1Codec } from './SimpleJsonV1Codec'
 import type { ProjectCodec } from './types'
 
+function normalizeExtension(ext: string): string {
+  return ext.replace(/^\./, '').toLowerCase()
+}
+
 export class CodecRegistry {
   private readonly codecs = new Map<string, ProjectCodec>()
   private defaultCodecId: string | null = null
@@ -37,14 +41,22 @@ export class CodecRegistry {
     if (!ext) {
       throw new Error(`Default codec has no extensions: ${this.getDefault().id}`)
     }
-    return ext.replace(/^\./, '').toLowerCase()
+    return normalizeExtension(ext)
+  }
+
+  getDefaultFileFilter(): { name: string; extensions: string[] } {
+    const codec = this.getDefault()
+    return {
+      name: codec.label,
+      extensions: codec.extensions.map(normalizeExtension)
+    }
   }
 
   getAllExtensions(): string[] {
     const seen = new Set<string>()
     for (const codec of this.codecs.values()) {
       for (const ext of codec.extensions) {
-        const normalized = ext.replace(/^\./, '').toLowerCase()
+        const normalized = normalizeExtension(ext)
         if (normalized) seen.add(normalized)
       }
     }
@@ -55,7 +67,7 @@ export class CodecRegistry {
     const codecs = this.list()
     const perCodec = codecs.map((codec) => ({
       name: codec.label,
-      extensions: codec.extensions.map((ext) => ext.replace(/^\./, '').toLowerCase())
+      extensions: codec.extensions.map(normalizeExtension)
     }))
     if (perCodec.length <= 1) return perCodec
     return [{ name: 'All Supported Projects', extensions: this.getAllExtensions() }, ...perCodec]

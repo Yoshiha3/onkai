@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { resolveDrumLanes } from '@core/drumKits'
+import { resolveDrumLanes, resolveTrackMaxPitch } from '@core/drumKits'
 import { getTrackTypeSpec, TRACK_TYPE_SPECS } from '@core/trackTypes'
 import { formatNoteDrawKeyLabel } from '@core/types'
 import { audioEngine } from '../audioContext'
@@ -61,11 +61,9 @@ export function PianoRoll() {
     [isDrum, trackInstrument]
   )
   const drumLaneCount = useMemo(() => {
-    if (!isDrum) return undefined
-    const baseCount = drumLanes?.length ?? 0
-    if (trackInstrument || !track) return baseCount
-    return Math.max(baseCount, ...track.notes.map((n) => n.pitch + 1))
-  }, [isDrum, drumLanes?.length, trackInstrument, track])
+    if (!isDrum || !track) return undefined
+    return resolveTrackMaxPitch(track, instruments, { extendForMissingInstrumentNotes: true }) + 1
+  }, [isDrum, track, instruments])
 
   const metrics = useMemo(
     () => createPianoRollMetrics(Boolean(isDrum), project.bars, pxPerBeat, drumLaneCount),

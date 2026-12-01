@@ -1,4 +1,5 @@
-import { DRUM_LANES, type DrumKitParams, type DrumLaneDef, type InstrumentDef } from './types'
+import { getTrackTypeSpec } from './trackTypes'
+import { DRUM_LANES, type DrumLaneDef, type InstrumentDef, type Track } from './types'
 
 export interface ResolvedDrumLane extends DrumLaneDef {
   pitch: number
@@ -139,12 +140,20 @@ export const DEFAULT_DRUM_LANE_DEFS: readonly (DrumLaneDef & { label: string })[
   }
 ]
 
-export const DEFAULT_DRUM_KIT: DrumKitParams = {
-  gainScale: 1.0,
-  lanes: DEFAULT_DRUM_LANE_DEFS
-}
+const DEFAULT_RESOLVED_DRUM_LANES: readonly ResolvedDrumLane[] = DEFAULT_DRUM_LANE_DEFS.map(
+  (lane, pitch) => ({ ...lane, pitch })
+)
 
 const DEFAULT_LABEL_BY_ID = new Map<string, string>(DRUM_LANES.map((lane) => [lane.id, lane.label]))
+const resolvedLanesCache = new WeakMap<InstrumentDef, readonly ResolvedDrumLane[]>()
+
+function normalizeDrumLane(lane: DrumLaneDef): (DrumLaneDef & { label: string }) | null {
+  if (!lane || typeof lane.id !== 'string' || lane.id.trim().length === 0) {
+    return null
+  }
+  const label = lane.label?.trim() || DEFAULT_LABEL_BY_ID.get(lane.id) || lane.id
+  return { ...lane, label }
+}
 
 /**
  * Resolves the effective ordered list of drum lanes for a given drum instrument.
@@ -154,45 +163,66 @@ const DEFAULT_LABEL_BY_ID = new Map<string, string>(DRUM_LANES.map((lane) => [la
  * - `inheritDefaultDrumLanes: false` (default) -> uses only the instrument's declared lanes.
  */
 export function resolveDrumLanes(instrument?: InstrumentDef): readonly ResolvedDrumLane[] {
-  const customLanes = instrument?.drum?.lanes
+  if (!instrument) return DEFAULT_RESOLVED_DRUM_LANES
+
+  const cached = resolvedLanesCache.get(instrument)
+  if (cached) return cached
+
+  const customLanes = instrument.drum?.lanes
+  let resolved: readonly ResolvedDrumLane[]
+
   if (!customLanes || customLanes.length === 0) {
-    return DEFAULT_DRUM_LANE_DEFS.map((lane, pitch) => ({
-      ...lane,
-      pitch
-    }))
-  }
+    resolved = DEFAULT_RESOLVED_DRUM_LANES
+  } else {
+    const base: (DrumLaneDef & { label: string })[] = instrument.inheritDefaultDrumLanes
+      ? DEFAULT_DRUM_LANE_DEFS.map((lane) => ({ ...lane }))
+      : []
+    const indexById = new Map<string, number>(base.map((lane, idx) => [lane.id, idx]))
 
-  if (instrument.inheritDefaultDrumLanes) {
-    const merged: (DrumLaneDef & { label: string })[] = DEFAULT_DRUM_LANE_DEFS.map((lane) => ({
-      ...lane
-    }))
-    const indexById = new Map<string, number>(merged.map((lane, idx) => [lane.id, idx]))
-
-    for (const lane of customLanes) {
-      if (!lane || typeof lane.id !== 'string' || lane.id.trim().length === 0) continue
-      const existingIdx = indexById.get(lane.id)
-      const label = lane.label?.trim() || DEFAULT_LABEL_BY_ID.get(lane.id) || lane.id
+    for (const rawLane of customLanes) {
+      const normalized = normalizeDrumLane(rawLane)
+      if (!normalized) continue
+      const existingIdx = indexById.get(normalized.id)
       if (existingIdx !== undefined) {
-        merged[existingIdx] = { ...lane, label }
+        base[existingIdx] = normalized
       } else {
-        indexById.set(lane.id, merged.length)
-        merged.push({ ...lane, label })
+        indexById.set(normalized.id, base.length)
+        base.push(normalized)
       }
     }
 
-    return merged.map((lane, pitch) => ({ ...lane, pitch }))
+    resolved =
+      base.length > 0
+        ? base.map((lane, pitch) => ({ ...lane, pitch }))
+        : DEFAULT_RESOLVED_DRUM_LANES
   }
 
-  const valid = customLanes.filter(
-    (lane): lane is DrumLaneDef =>
-      Boolean(lane) && typeof lane.id === 'string' && lane.id.trim().length > 0
-  )
-  if (valid.length === 0) {
-    return DEFAULT_DRUM_LANE_DEFS.map((lane, pitch) => ({ ...lane, pitch }))
+  resolvedLanesCache.set(instrument, resolved)
+  return resolved
+}
+
+/**
+ * Resolves the effective maximum pitch index for a track, accounting for custom drum kit lane counts.
+ * When `extendForMissingInstrumentNotes` is true and the track's drum instrument is not installed,
+ * expands the range to keep existing higher-index drum notes visible.
+ */
+export function resolveTrackMaxPitch(
+  track: Pick<Track, 'type' | 'instrumentId' | 'notes'>,
+  instruments: readonly InstrumentDef[],
+  options?: { extendForMissingInstrumentNotes?: boolean }
+): number {
+  const spec = getTrackTypeSpec(track.type)
+  if (!spec.usesDrumLanes) {
+    return spec.maxPitch
   }
-  return valid.map((lane, pitch) => ({
-    ...lane,
-    label: lane.label?.trim() || DEFAULT_LABEL_BY_ID.get(lane.id) || lane.id,
-    pitch
-  }))
+  const instrument = instruments.find((i) => i.id === track.instrumentId)
+  const baseMax = resolveDrumLanes(instrument).length - 1
+  if (options?.extendForMissingInstrumentNotes && !instrument && track.notes.length > 0) {
+    let highestNotePitch = baseMax
+    for (const note of track.notes) {
+      if (note.pitch > highestNotePitch) highestNotePitch = note.pitch
+    }
+    return highestNotePitch
+  }
+  return baseMax
 }
