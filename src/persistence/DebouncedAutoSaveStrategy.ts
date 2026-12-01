@@ -12,6 +12,7 @@ export class DebouncedAutoSaveStrategy implements SaveStrategy {
 
   private readonly delayMs: number
   private timerId: ReturnType<typeof setTimeout> | null = null
+  private inFlightSave: Promise<boolean> | null = null
 
   constructor(delayMs = 1200) {
     this.delayMs = delayMs
@@ -24,19 +25,19 @@ export class DebouncedAutoSaveStrategy implements SaveStrategy {
 
     this.timerId = setTimeout(() => {
       this.timerId = null
-      const latest = getContext()
-      if (latest.hasFilePath && latest.isDirty) {
-        void latest.saveQuietly()
-      }
+      void this.runQuietSave(getContext)
     }, this.delayMs)
   }
 
   async prepareLeave(getContext: () => SaveContext): Promise<boolean> {
     this.clearTimer()
+    if (this.inFlightSave) {
+      await this.inFlightSave
+    }
     const ctx = getContext()
     if (!ctx.isDirty) return true
     if (ctx.hasFilePath) {
-      return ctx.saveQuietly()
+      return this.runQuietSave(getContext)
     }
     const decision = await ctx.askLeaveDecision()
     if (decision === 'save') {
@@ -47,6 +48,30 @@ export class DebouncedAutoSaveStrategy implements SaveStrategy {
 
   dispose(): void {
     this.clearTimer()
+  }
+
+  private runQuietSave(getContext: () => SaveContext): Promise<boolean> {
+    const previous = this.inFlightSave
+    const task = (async (): Promise<boolean> => {
+      if (previous) {
+        await previous
+      }
+      const latest = getContext()
+      if (!latest.hasFilePath || !latest.isDirty) return true
+      try {
+        return await latest.saveQuietly()
+      } catch {
+        return false
+      }
+    })()
+
+    this.inFlightSave = task
+    void task.finally(() => {
+      if (this.inFlightSave === task) {
+        this.inFlightSave = null
+      }
+    })
+    return task
   }
 
   private clearTimer(): void {

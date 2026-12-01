@@ -54,6 +54,47 @@ describe('SaveStrategy (pluggable persistence policies)', () => {
     expect(saveQuietly).toHaveBeenCalledTimes(2)
   })
 
+  it('awaits in-flight quiet saves on leave without overlapping writes and flushes mid-save edits', async () => {
+    const strategy = new DebouncedAutoSaveStrategy(300)
+    let dirty = true
+    const deferred: { resolve: (ok: boolean) => void } = { resolve: () => {} }
+    const saveQuietly = vi
+      .fn<() => Promise<boolean>>()
+      .mockImplementationOnce(
+        () =>
+          new Promise<boolean>((resolve) => {
+            // Simulate a newer edit arriving before this write finished (dirty remains true)
+            deferred.resolve = resolve
+          })
+      )
+      .mockImplementationOnce(async () => {
+        dirty = false
+        return true
+      })
+
+    const getCtx = (): SaveContext => ({
+      hasFilePath: true,
+      isDirty: dirty,
+      saveQuietly,
+      saveExplicitly: async () => true,
+      askLeaveDecision: async () => 'cancel'
+    })
+
+    strategy.onProjectChanged(getCtx)
+    vi.advanceTimersByTime(300)
+    expect(saveQuietly).toHaveBeenCalledTimes(1)
+
+    // Leave while first save is still running; second save must wait until first resolves
+    const leavePromise = strategy.prepareLeave(getCtx)
+    expect(saveQuietly).toHaveBeenCalledTimes(1)
+
+    deferred.resolve(true)
+    const canLeave = await leavePromise
+    expect(canLeave).toBe(true)
+    expect(saveQuietly).toHaveBeenCalledTimes(2)
+    expect(dirty).toBe(false)
+  })
+
   it('prompts save/discard/cancel in auto mode when dirty project has no file path', async () => {
     const strategy = new DebouncedAutoSaveStrategy(500)
     const saveQuietly = vi.fn(async () => true)

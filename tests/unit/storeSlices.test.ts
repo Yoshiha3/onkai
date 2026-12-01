@@ -526,6 +526,51 @@ describe('Store Slices: workspaceSlice error handling & fallbacks', () => {
     expect(store.getState().statusMessage).toContain('削除失敗')
   })
 
+  it('keeps isDirty true when edits occur during an in-flight save and syncs history on rename', async () => {
+    const platform = new MemoryPlatformAdapter()
+    const store = createProjectStore({
+      platform,
+      codecs: createDefaultCodecRegistry()
+    })
+
+    const created = await store.getState().createWorkspaceProject('empty', {
+      openImmediately: true
+    })
+    expect(created).not.toBeNull()
+    const originalPath = created!.filePath
+
+    // Rename active project, then edit + undo should keep the renamed title
+    expect(await store.getState().renameWorkspaceProject(originalPath, 'Renamed Song')).toBe(true)
+    expect(store.getState().project.title).toBe('Renamed Song')
+    store.getState().setBpm(140)
+    store.getState().undo()
+    expect(store.getState().project.title).toBe('Renamed Song')
+    expect(store.getState().project.bpm).toBe(120)
+
+    // Trigger quiet save and mutate project while writeProjectFile is still pending
+    const deferredWrite = { finish: () => {} }
+    const origWrite = platform.writeProjectFile.bind(platform)
+    vi.spyOn(platform, 'writeProjectFile').mockImplementationOnce(
+      (filePath, content) =>
+        new Promise((resolve) => {
+          deferredWrite.finish = () => {
+            void origWrite(filePath, content).then(resolve)
+          }
+        })
+    )
+
+    store.getState().setBpm(128)
+    expect(store.getState().isDirty).toBe(true)
+    const savePromise = store.getState().saveProjectQuietly()
+    // Newer edit arrives before save finishes
+    store.getState().setBpm(132)
+    deferredWrite.finish()
+    await savePromise
+
+    expect(store.getState().isAutoSaving).toBe(false)
+    expect(store.getState().isDirty).toBe(true)
+  })
+
   it('builds consistent loaded project state and formats unknown error values', () => {
     const empty = {
       title: 'Empty',

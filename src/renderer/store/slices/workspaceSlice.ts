@@ -117,11 +117,13 @@ export function createWorkspaceSlice(
     async renameWorkspaceProject(filePath, newTitle) {
       try {
         const updated = await deps.platform.renameWorkspaceProject(filePath, newTitle)
-        const { currentFilePath, project } = get()
+        const { currentFilePath, project, history } = get()
         if (currentFilePath === filePath) {
+          const renamedProject = { ...project, title: updated.title }
           set({
             currentFilePath: updated.filePath,
-            project: { ...project, title: updated.title }
+            project: renamedProject,
+            history: { ...history, present: renamedProject }
           })
         }
         await get().refreshWorkspaceProjects()
@@ -197,7 +199,9 @@ export function createWorkspaceSlice(
         const encoded = deps.codecs.encodeDefault(project)
         const result = await deps.platform.writeProjectFile(currentFilePath, encoded)
         if (!result.canceled) {
-          set({ isDirty: false, isAutoSaving: false })
+          const stillCurrent =
+            get().project === project && get().currentFilePath === currentFilePath
+          set(stillCurrent ? { isDirty: false, isAutoSaving: false } : { isAutoSaving: false })
           return true
         }
         set({ isAutoSaving: false })
@@ -219,7 +223,12 @@ export function createWorkspaceSlice(
           const encoded = deps.codecs.encodeDefault(project)
           const result = await deps.platform.writeProjectFile(currentFilePath, encoded)
           if (!result.canceled) {
-            set({ isDirty: false, statusMessage: '上書き保存しました' })
+            const stillCurrent =
+              get().project === project && get().currentFilePath === currentFilePath
+            set({
+              ...(stillCurrent ? { isDirty: false } : {}),
+              statusMessage: '上書き保存しました'
+            })
             return true
           }
           return false
@@ -251,7 +260,7 @@ export function createWorkspaceSlice(
       if (!result.canceled && result.filePath) {
         set({
           currentFilePath: result.filePath,
-          isDirty: false,
+          isDirty: get().project !== project,
           statusMessage: 'プロジェクトを保存しました'
         })
         return true
