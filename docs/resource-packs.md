@@ -83,9 +83,10 @@ themes/my-pastel-theme/
 
 ### 3. `visualizer.json`（任意・部分上書き可能）
 
+Stage Mode のビジュアライザで使われる配色や不透明度などの見た目パラメータを設定します（使用するビジュアライザの種類自体は設定画面の「ビジュアライザ」タブから選択します）。
+
 ```json
 {
-  "rendererId": "minimal-flow",
   "background": "#f6f7f9",
   "waveColor": "#3b6ea5",
   "gridColor": "#e2e6ed",

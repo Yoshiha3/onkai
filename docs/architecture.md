@@ -77,8 +77,8 @@ flowchart TD
 
 ### ビジュアライザー演出を追加する（`VisualizerRenderer`）
 
-1. `src/visualizers/` に `VisualizerRenderer`（`id`, `name`, `render(ctx, frame, preset)`）を実装します。
-2. `src/visualizers/VisualizerRegistry.ts` の `createDefaultVisualizerRegistry()` に登録し、テーマパックの `visualizer.jsonc` で `"rendererId": "<登録したID>"` を指定すれば切り替えられます。
+1. `src/visualizers/` に `VisualizerRenderer`（`id`, `name`, `description`, `requiredThemePackIds?`, `render(ctx, frame, preset)`）を実装します。
+2. `src/visualizers/VisualizerRegistry.ts` の `createDefaultVisualizerRegistry()` に登録すると、設定画面の「ビジュアライザ」タブから選択できるようになります（`requiredThemePackIds` を指定した場合は、切り替え時に対応するテーマパックを自動で有効・無効にします）。
 
 ### 音源ボイスを追加・差し替える（`AudioVoice`）
 
