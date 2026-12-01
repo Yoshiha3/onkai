@@ -6,6 +6,7 @@ import type {
   VisualizerPack,
   WorkspaceFolderTarget
 } from '@core/types'
+import type { CheckForUpdatesOptions, UpdateState } from './updater'
 
 export interface SaveFileResult {
   canceled: boolean
@@ -42,7 +43,7 @@ export interface ExportFileOptions {
 
 export type SamplePackKind = 'themes' | 'sounds' | 'visualizers'
 
-export interface PlatformAdapter {
+export interface PlatformInvokeAdapter {
   saveProjectFile(options: SaveProjectFileOptions): Promise<SaveFileResult>
   writeProjectFile(filePath: string, content: string): Promise<SaveFileResult>
   openProjectFile(options: OpenProjectFileOptions): Promise<OpenFileResult>
@@ -61,4 +62,16 @@ export interface PlatformAdapter {
   renameWorkspaceProject(filePath: string, newTitle: string): Promise<ProjectSummary>
   duplicateWorkspaceProject(filePath: string): Promise<ProjectSummary>
   deleteWorkspaceProject(filePath: string): Promise<void>
+  getUpdateState(): Promise<UpdateState>
+  checkForUpdates(options?: CheckForUpdatesOptions): Promise<UpdateState>
+  downloadUpdate(): Promise<UpdateState>
+  cancelUpdateDownload(): Promise<UpdateState>
+  applyUpdate(): Promise<void>
+  openReleasePage(): Promise<void>
 }
+
+export interface PlatformEventAdapter {
+  onUpdateStateChanged(listener: (state: UpdateState) => void): () => void
+}
+
+export type PlatformAdapter = PlatformInvokeAdapter & PlatformEventAdapter

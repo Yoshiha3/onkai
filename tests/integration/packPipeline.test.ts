@@ -158,6 +158,7 @@ describe('Theme & Sound Pack + Settings Pipeline (Integration)', () => {
     expect(initial.noteInputMode).toBe('click')
     expect(initial.noteDrawKey).toBe('KeyA')
     expect(initial.saveMode).toBe('auto')
+    expect(initial.autoCheckUpdates).toBe(true)
 
     repo.save({
       workspaceDir: customWorkspace,
@@ -166,7 +167,8 @@ describe('Theme & Sound Pack + Settings Pipeline (Integration)', () => {
       noteLengthMode: 'grid-step',
       noteInputMode: 'key',
       noteDrawKey: 'KeyD',
-      saveMode: 'manual'
+      saveMode: 'manual',
+      autoCheckUpdates: false
     })
     const reloaded = repo.load()
     expect(reloaded.workspaceDir).toBe(customWorkspace)
@@ -176,6 +178,7 @@ describe('Theme & Sound Pack + Settings Pipeline (Integration)', () => {
     expect(reloaded.noteInputMode).toBe('key')
     expect(reloaded.noteDrawKey).toBe('KeyD')
     expect(reloaded.saveMode).toBe('manual')
+    expect(reloaded.autoCheckUpdates).toBe(false)
 
     // Invalid persisted values fall back to safe defaults
     writeFileSync(
@@ -184,13 +187,15 @@ describe('Theme & Sound Pack + Settings Pipeline (Integration)', () => {
         workspaceDir: customWorkspace,
         visualizerRendererId: '   ',
         noteInputMode: 'invalid',
-        noteDrawKey: 'Space'
+        noteDrawKey: 'Space',
+        autoCheckUpdates: 'invalid'
       })
     )
     const sanitized = repo.load()
     expect(sanitized.visualizerRendererId).toBe('minimal-flow')
     expect(sanitized.noteInputMode).toBe('click')
     expect(sanitized.noteDrawKey).toBe('KeyA')
+    expect(sanitized.autoCheckUpdates).toBe(true)
   })
 
   it('seeds documented JSONC sample packs once without overwriting or resurrecting deleted samples', () => {

@@ -17,6 +17,7 @@ import type {
   SaveFileResult,
   SaveProjectFileOptions
 } from './types'
+import type { CheckForUpdatesOptions, UpdateState } from './updater'
 
 interface StoredMemoryProject {
   content: string
@@ -72,6 +73,19 @@ export class MemoryPlatformAdapter implements PlatformAdapter {
   themePacks: ThemePack[]
   soundPacks: SoundPack[]
   visualizerPacks: VisualizerPack[]
+  updateState: UpdateState = {
+    currentVersion: '0.2.0',
+    mode: 'assisted',
+    platform: 'darwin',
+    arch: 'arm64',
+    status: 'idle'
+  }
+  checkForUpdatesCalls: CheckForUpdatesOptions[] = []
+  downloadUpdateCount = 0
+  cancelUpdateDownloadCount = 0
+  applyUpdateCount = 0
+  openReleasePageCount = 0
+  private updateListeners = new Set<(state: UpdateState) => void>()
   private workspaceFiles = new Map<string, StoredMemoryProject>()
   private clock = 1_700_000_000_000
 
@@ -85,7 +99,8 @@ export class MemoryPlatformAdapter implements PlatformAdapter {
       noteLengthMode: 'last-used',
       noteInputMode: DEFAULT_NOTE_INPUT_MODE,
       noteDrawKey: DEFAULT_NOTE_DRAW_KEY,
-      saveMode: 'auto'
+      saveMode: 'auto',
+      autoCheckUpdates: true
     },
     initialVisualizerPacks: VisualizerPack[] = []
   ) {
@@ -263,6 +278,47 @@ export class MemoryPlatformAdapter implements PlatformAdapter {
     if (this.lastSavedProjectPath === filePath) {
       this.lastSavedProjectPath = null
       this.lastSavedProjectContent = null
+    }
+  }
+
+  emitUpdateState(next: UpdateState): void {
+    this.updateState = { ...next }
+    for (const listener of this.updateListeners) {
+      listener({ ...this.updateState })
+    }
+  }
+
+  async getUpdateState(): Promise<UpdateState> {
+    return { ...this.updateState }
+  }
+
+  async checkForUpdates(options?: CheckForUpdatesOptions): Promise<UpdateState> {
+    this.checkForUpdatesCalls.push(options ?? {})
+    return { ...this.updateState }
+  }
+
+  async downloadUpdate(): Promise<UpdateState> {
+    this.downloadUpdateCount++
+    return { ...this.updateState }
+  }
+
+  async cancelUpdateDownload(): Promise<UpdateState> {
+    this.cancelUpdateDownloadCount++
+    return { ...this.updateState }
+  }
+
+  async applyUpdate(): Promise<void> {
+    this.applyUpdateCount++
+  }
+
+  async openReleasePage(): Promise<void> {
+    this.openReleasePageCount++
+  }
+
+  onUpdateStateChanged(listener: (state: UpdateState) => void): () => void {
+    this.updateListeners.add(listener)
+    return () => {
+      this.updateListeners.delete(listener)
     }
   }
 }

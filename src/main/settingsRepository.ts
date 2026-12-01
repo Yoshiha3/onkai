@@ -67,7 +67,8 @@ export class SettingsRepository {
       noteLengthMode: 'last-used',
       noteInputMode: DEFAULT_NOTE_INPUT_MODE,
       noteDrawKey: DEFAULT_NOTE_DRAW_KEY,
-      saveMode: 'auto'
+      saveMode: 'auto',
+      autoCheckUpdates: true
     }
     if (!existsSync(this.settingsFilePath)) {
       this.samplePacksSeeded = false
@@ -106,7 +107,11 @@ export class SettingsRepository {
         saveMode:
           parsed.saveMode === 'auto' || parsed.saveMode === 'manual'
             ? parsed.saveMode
-            : defaults.saveMode
+            : defaults.saveMode,
+        autoCheckUpdates:
+          typeof parsed.autoCheckUpdates === 'boolean'
+            ? parsed.autoCheckUpdates
+            : defaults.autoCheckUpdates
       }
       ensureWorkspaceDirectories(settings.workspaceDir)
       return settings

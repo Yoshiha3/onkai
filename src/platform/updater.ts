@@ -21,6 +21,10 @@ export interface UpdateProgress {
   totalBytes: number
 }
 
+export interface CheckForUpdatesOptions {
+  silent?: boolean
+}
+
 export interface UpdateState {
   currentVersion: string
   mode: UpdateMode

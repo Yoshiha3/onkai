@@ -29,7 +29,8 @@ export function createSettingsSlice(
       noteLengthMode: 'last-used',
       noteInputMode: DEFAULT_NOTE_INPUT_MODE,
       noteDrawKey: DEFAULT_NOTE_DRAW_KEY,
-      saveMode: 'auto'
+      saveMode: 'auto',
+      autoCheckUpdates: true
     },
     availableThemePacks: [],
     mergedTheme: INITIAL_MERGED_THEME,

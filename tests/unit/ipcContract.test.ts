@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join, resolve } from 'path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createIpcPlatformBridge, IPC_CHANNELS } from '@platform/ipcContract'
+import { createIpcPlatformBridge, IPC_CHANNELS, IPC_EVENTS } from '@platform/ipcContract'
 import { registerAllIpcHandlers } from '../../src/main/ipc'
 import { SettingsRepository } from '../../src/main/settingsRepository'
 
@@ -15,12 +15,22 @@ describe('IPC Contract & Main Handler Registration', () => {
     }
   })
 
-  it('maps every PlatformAdapter method in createIpcPlatformBridge to its exact IPC channel', async () => {
+  it('maps every PlatformAdapter method in createIpcPlatformBridge to its exact IPC channel and event', async () => {
     const invoked: Array<{ channel: string; args: unknown[] }> = []
-    const bridge = createIpcPlatformBridge(async (channel, ...args) => {
-      invoked.push({ channel, args })
-      return 'ok'
-    })
+    const subscribed: Array<{ channel: string; listener: (...args: unknown[]) => void }> = []
+    const unsubscribed: string[] = []
+    const bridge = createIpcPlatformBridge(
+      async (channel, ...args) => {
+        invoked.push({ channel, args })
+        return 'ok'
+      },
+      (channel, listener) => {
+        subscribed.push({ channel, listener })
+        return () => {
+          unsubscribed.push(channel)
+        }
+      }
+    )
 
     await bridge.loadSettings()
     await bridge.openFolder('themes')
@@ -30,8 +40,13 @@ describe('IPC Contract & Main Handler Registration', () => {
       extension: 'mp3',
       data: new Uint8Array([1, 2])
     })
+    await bridge.checkForUpdates({ silent: true })
+    const unsubscribe = bridge.onUpdateStateChanged(() => {})
+    unsubscribe()
 
-    expect(Object.keys(bridge).sort()).toEqual(Object.keys(IPC_CHANNELS).sort())
+    expect(Object.keys(bridge).sort()).toEqual(
+      [...Object.keys(IPC_CHANNELS), ...Object.keys(IPC_EVENTS)].sort()
+    )
     expect(invoked).toEqual([
       { channel: IPC_CHANNELS.loadSettings, args: [] },
       { channel: IPC_CHANNELS.openFolder, args: ['themes'] },
@@ -45,8 +60,11 @@ describe('IPC Contract & Main Handler Registration', () => {
             data: new Uint8Array([1, 2])
           }
         ]
-      }
+      },
+      { channel: IPC_CHANNELS.checkForUpdates, args: [{ silent: true }] }
     ])
+    expect(subscribed.map((s) => s.channel)).toEqual([IPC_EVENTS.onUpdateStateChanged])
+    expect(unsubscribed).toEqual([IPC_EVENTS.onUpdateStateChanged])
   })
 
   it('registers all IPC_CHANNELS without omission and forwards dialog filters accurately', async () => {

@@ -15,6 +15,7 @@ import type {
   SaveFileResult,
   SaveProjectFileOptions
 } from './types'
+import type { CheckForUpdatesOptions, UpdateState } from './updater'
 
 declare global {
   interface Window {
@@ -100,5 +101,33 @@ export class ElectronPlatformAdapter implements PlatformAdapter {
 
   deleteWorkspaceProject(filePath: string): Promise<void> {
     return this.bridge.deleteWorkspaceProject(filePath)
+  }
+
+  getUpdateState(): Promise<UpdateState> {
+    return this.bridge.getUpdateState()
+  }
+
+  checkForUpdates(options?: CheckForUpdatesOptions): Promise<UpdateState> {
+    return this.bridge.checkForUpdates(options)
+  }
+
+  downloadUpdate(): Promise<UpdateState> {
+    return this.bridge.downloadUpdate()
+  }
+
+  cancelUpdateDownload(): Promise<UpdateState> {
+    return this.bridge.cancelUpdateDownload()
+  }
+
+  applyUpdate(): Promise<void> {
+    return this.bridge.applyUpdate()
+  }
+
+  openReleasePage(): Promise<void> {
+    return this.bridge.openReleasePage()
+  }
+
+  onUpdateStateChanged(listener: (state: UpdateState) => void): () => void {
+    return this.bridge.onUpdateStateChanged(listener)
   }
 }

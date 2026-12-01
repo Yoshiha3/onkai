@@ -13,7 +13,14 @@ describe('ElectronPlatformAdapter', () => {
     expect(() => adapter.loadSettings()).toThrow('window.onkai')
   })
 
-  it('delegates all 17 PlatformAdapter methods to window.onkai', async () => {
+  it('delegates all PlatformAdapter methods to window.onkai', async () => {
+    const sampleUpdateState = {
+      currentVersion: '0.2.0',
+      mode: 'assisted' as const,
+      platform: 'darwin',
+      arch: 'arm64',
+      status: 'idle' as const
+    }
     const bridge: PlatformAdapter = {
       saveProjectFile: vi.fn(async () => ({ canceled: false, filePath: '/p.json' })),
       writeProjectFile: vi.fn(async () => ({ canceled: false, filePath: '/p.json' })),
@@ -26,7 +33,8 @@ describe('ElectronPlatformAdapter', () => {
         noteLengthMode: 'last-used' as const,
         noteInputMode: 'click' as const,
         noteDrawKey: 'KeyA',
-        saveMode: 'auto' as const
+        saveMode: 'auto' as const,
+        autoCheckUpdates: true
       })),
       saveSettings: vi.fn(async (s) => s),
       chooseWorkspaceDir: vi.fn(async () => '/new-ws'),
@@ -64,7 +72,14 @@ describe('ElectronPlatformAdapter', () => {
         trackCount: 2,
         updatedAtMs: 3
       })),
-      deleteWorkspaceProject: vi.fn(async () => {})
+      deleteWorkspaceProject: vi.fn(async () => {}),
+      getUpdateState: vi.fn(async () => sampleUpdateState),
+      checkForUpdates: vi.fn(async () => sampleUpdateState),
+      downloadUpdate: vi.fn(async () => sampleUpdateState),
+      cancelUpdateDownload: vi.fn(async () => sampleUpdateState),
+      applyUpdate: vi.fn(async () => {}),
+      openReleasePage: vi.fn(async () => {}),
+      onUpdateStateChanged: vi.fn(() => () => {})
     }
 
     vi.stubGlobal('window', { onkai: bridge })
@@ -99,6 +114,14 @@ describe('ElectronPlatformAdapter', () => {
     await adapter.renameWorkspaceProject('/p.json', 'q')
     await adapter.duplicateWorkspaceProject('/p.json')
     await adapter.deleteWorkspaceProject('/p.json')
+    await adapter.getUpdateState()
+    await adapter.checkForUpdates({ silent: true })
+    await adapter.downloadUpdate()
+    await adapter.cancelUpdateDownload()
+    await adapter.applyUpdate()
+    await adapter.openReleasePage()
+    const unsubscribe = adapter.onUpdateStateChanged(() => {})
+    unsubscribe()
 
     for (const fn of Object.values(bridge)) {
       expect(fn).toHaveBeenCalledTimes(1)

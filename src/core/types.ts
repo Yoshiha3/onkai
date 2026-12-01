@@ -272,4 +272,5 @@ export interface AppSettings {
   noteInputMode: NoteInputMode
   noteDrawKey: string
   saveMode: SaveMode
+  autoCheckUpdates: boolean
 }

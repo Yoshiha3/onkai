@@ -14,6 +14,7 @@ import {
   selectReleaseAsset,
   UPDATE_LATEST_RELEASE_API_URL,
   UPDATE_RELEASES_PAGE_URL,
+  type CheckForUpdatesOptions,
   type GitHubReleaseDto,
   type SelectedReleaseAsset,
   type UpdateEnvironment,
@@ -51,9 +52,7 @@ export interface UpdaterShellLike {
   openExternal(url: string): Promise<void>
 }
 
-export interface CheckForUpdatesOptions {
-  silent?: boolean
-}
+export type { CheckForUpdatesOptions }
 
 export interface UpdateServiceDeps {
   currentVersion: string
