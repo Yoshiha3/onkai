@@ -272,6 +272,8 @@ describe('Theme & Sound Pack + Settings Pipeline (Integration)', () => {
     mkdirSync(join(userDir, 'webgl-3d'), { recursive: true })
     mkdirSync(join(userDir, 'bad-escape'), { recursive: true })
     mkdirSync(join(userDir, 'bad-id'), { recursive: true })
+    mkdirSync(join(userDir, 'dot-id'), { recursive: true })
+    mkdirSync(join(userDir, 'dotdot-id'), { recursive: true })
 
     writeFileSync(
       join(builtinDir, 'minimal-flow', 'pack.jsonc'),
@@ -341,6 +343,24 @@ describe('Theme & Sound Pack + Settings Pipeline (Integration)', () => {
       })
     )
     writeFileSync(join(userDir, 'bad-id', 'index.js'), 'export default () => {}')
+
+    // Dot-only pack IDs must also be rejected so URL normalization cannot break pack lookup
+    for (const [dirName, dotId] of [
+      ['dot-id', '.'],
+      ['dotdot-id', '..']
+    ] as const) {
+      writeFileSync(
+        join(userDir, dirName, 'pack.jsonc'),
+        JSON.stringify({
+          id: dotId,
+          name: `Dot ID ${dotId}`,
+          version: '1.0.0',
+          author: 'Evil',
+          description: 'Dot-only id'
+        })
+      )
+      writeFileSync(join(userDir, dirName, 'index.js'), 'export default () => {}')
+    }
 
     const packs = loadAllVisualizerPacks(builtinDir, userDir)
     expect(packs.map((p) => p.meta.id)).toEqual(['minimal-flow', 'webgl-3d'])

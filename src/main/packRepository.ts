@@ -168,6 +168,8 @@ export function loadVisualizerPacksFromDirectory(
     if (
       !meta ||
       typeof meta.id !== 'string' ||
+      meta.id === '.' ||
+      meta.id === '..' ||
       !SAFE_PACK_ID_RE.test(meta.id) ||
       typeof meta.name !== 'string'
     ) {

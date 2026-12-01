@@ -15,7 +15,7 @@ export const VISUALIZER_SANDBOX_CSP = [
   "style-src 'unsafe-inline'",
   `img-src ${VISUALIZER_SANDBOX_ORIGIN} data: blob:`,
   `font-src ${VISUALIZER_SANDBOX_ORIGIN} data:`,
-  "connect-src 'none'",
+  `connect-src ${VISUALIZER_SANDBOX_ORIGIN}`,
   "frame-src 'none'",
   "object-src 'none'",
   "base-uri 'none'",
