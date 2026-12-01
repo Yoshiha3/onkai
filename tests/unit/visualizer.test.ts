@@ -1,10 +1,21 @@
 import { describe, expect, it, vi } from 'vitest'
-import { createDemoProject } from '@core/demoProject'
+import { createDemoProject, createEmptyProject } from '@core/demoProject'
 import { TRACK_TYPE_SPECS } from '@core/trackTypes'
 import { DRUM_LANES } from '@core/types'
 import { FALLBACK_VISUALIZER_PRESET } from '@packs/packMerger'
 import { drawRoundedRect, pitchToVisualYRatio } from '@visualizers/canvasUtils'
 import { MinimalFlowRenderer } from '@visualizers/MinimalFlowRenderer'
+import { StudioMonitorRenderer } from '@visualizers/StudioMonitorRenderer'
+import {
+  buildChromaPolygonIndices,
+  buildKeyboardLayout,
+  computeKeyboardRange,
+  computeSpectrumBands,
+  computeStudioMonitorLayout,
+  findZeroCrossingIndex,
+  formatTimeDisplay,
+  getCircleOfFifthsIndex
+} from '@visualizers/studioMonitorGeometry'
 import {
   createDefaultVisualizerRegistry,
   VisualizerRegistry
@@ -17,19 +28,27 @@ function createMockCanvas2DContext() {
     strokeStyle: '',
     globalAlpha: 1,
     lineWidth: 1,
+    font: '',
+    textAlign: 'left',
+    textBaseline: 'alphabetic',
     fillRect: vi.fn(),
+    rect: vi.fn(),
+    fillText: vi.fn(),
+    measureText: vi.fn((text: string) => ({ width: text.length * 7 })),
     beginPath: vi.fn(),
     moveTo: vi.fn(),
     lineTo: vi.fn(),
     arcTo: vi.fn(),
     arc: vi.fn(),
     closePath: vi.fn(),
+    clip: vi.fn(),
     fill: vi.fn(),
     stroke: vi.fn(),
     save: vi.fn(),
     restore: vi.fn()
   } as unknown as CanvasRenderingContext2D & {
     fillRect: ReturnType<typeof vi.fn>
+    fillText: ReturnType<typeof vi.fn>
     arcTo: ReturnType<typeof vi.fn>
     arc: ReturnType<typeof vi.fn>
     fill: ReturnType<typeof vi.fn>
@@ -38,10 +57,11 @@ function createMockCanvas2DContext() {
 }
 
 describe('VisualizerRegistry', () => {
-  it('registers minimal-flow by default and falls back to default for unknown ids', () => {
+  it('registers built-in renderers with minimal-flow as default and falls back for unknown ids', () => {
     const registry = createDefaultVisualizerRegistry()
-    expect(registry.list().map((r) => r.id)).toEqual(['minimal-flow'])
+    expect(registry.list().map((r) => r.id)).toEqual(['minimal-flow', 'studio-monitor'])
     expect(registry.get('minimal-flow').id).toBe('minimal-flow')
+    expect(registry.get('studio-monitor').id).toBe('studio-monitor')
     expect(registry.get('non-existent').id).toBe('minimal-flow')
   })
 
@@ -149,5 +169,182 @@ describe('MinimalFlowRenderer', () => {
     )
 
     expect(ctx.fillRect).toHaveBeenCalledWith(0, 0, 640, 360)
+  })
+})
+
+describe('StudioMonitorRenderer', () => {
+  it('computes keyboard range/layout, spectrum bands, zero-crossing index, and formatted time', () => {
+    const emptyBands = computeSpectrumBands(undefined, 8)
+    expect(emptyBands).toEqual([0, 0, 0, 0, 0, 0, 0, 0])
+
+    const freq = new Uint8Array(new ArrayBuffer(256))
+    freq.fill(128)
+    const bands = computeSpectrumBands(freq, 16)
+    expect(bands).toHaveLength(16)
+    expect(bands.every((v) => v > 0 && v <= 1)).toBe(true)
+
+    const wf = new Uint8Array(new ArrayBuffer(32))
+    wf.set([120, 122, 127, 130, 140])
+    expect(findZeroCrossingIndex(wf)).toBe(3)
+
+    expect(formatTimeDisplay(0)).toBe('00:00.0')
+    expect(formatTimeDisplay(72.46)).toBe('01:12.4')
+
+    // Keyboard range fits demo synth notes with octave boundaries and >= 3 octaves
+    const demo = createDemoProject()
+    const range = computeKeyboardRange(demo, new Set(demo.tracks.map((t) => t.id)))
+    expect(range.minPitch % 12).toBe(0)
+    expect(range.maxPitch - range.minPitch).toBeGreaterThanOrEqual(36)
+
+    const layout = buildKeyboardLayout(48, 60, 10, 200)
+    expect(layout.orderedWhite).toHaveLength(8) // C3..C4
+    expect(layout.orderedBlack).toHaveLength(5)
+    expect(layout.slots.get(48)?.x).toBe(10)
+    expect(layout.slots.get(49)?.isBlack).toBe(true)
+
+    const withRhythm = computeStudioMonitorLayout(1280, 760, true)
+    expect(withRhythm.rhythm).not.toBeNull()
+    expect(withRhythm.chromaIsWide).toBe(false)
+    expect(withRhythm.chroma.x).toBeGreaterThan(withRhythm.rhythm!.x)
+
+    const withoutRhythm = computeStudioMonitorLayout(1280, 760, false)
+    expect(withoutRhythm.rhythm).toBeNull()
+    expect(withoutRhythm.chromaIsWide).toBe(true)
+    expect(withoutRhythm.chroma.w).toBeGreaterThan(withRhythm.chroma.w)
+  })
+
+  it('renders falling note flow, split RHYTHM + ORBIT panels when drums exist, and meters', () => {
+    const renderer = new StudioMonitorRenderer()
+    const ctx = createMockCanvas2DContext()
+    const project = createDemoProject()
+
+    const waveform = new Uint8Array(new ArrayBuffer(128))
+    for (let i = 0; i < waveform.length; i++) {
+      waveform[i] = Math.round(128 + Math.sin(i / 6) * 40)
+    }
+    const frequency = new Uint8Array(new ArrayBuffer(256))
+    frequency.fill(110)
+
+    renderer.render(
+      ctx,
+      {
+        width: 1280,
+        height: 760,
+        nowMs: 1000,
+        currentTick: 490,
+        isPlaying: true,
+        project,
+        trackColors: ['#3b6ea5', '#3c8d7a', '#c07a45'],
+        waveform,
+        frequency,
+        ripples: [{ xRatio: 0.28, yRatio: 0.5, color: '#3b6ea5', createdAtMs: 850, strength: 0.9 }]
+      },
+      FALLBACK_VISUALIZER_PRESET
+    )
+
+    expect(ctx.fillRect).toHaveBeenCalledWith(0, 0, 1280, 760)
+    const renderedTexts = ctx.fillText.mock.calls.map((args) => String(args[0]))
+    expect(renderedTexts).toContain('NOTE FLOW')
+    expect(renderedTexts).toContain('TIMELINE')
+    expect(renderedTexts).toContain('RHYTHM')
+    expect(renderedTexts).toContain('CHROMA')
+    expect(renderedTexts).toContain('FIFTHS')
+    expect(renderedTexts).toContain('SPECTRUM')
+    expect(renderedTexts).toContain('OSCILLOSCOPE')
+    expect(renderedTexts).toContain('TRACKS')
+    expect(renderedTexts).toContain('BD')
+  })
+
+  it('expands CHROMA full-width without RHYTHM when a project has no audible drum notes', () => {
+    expect(getCircleOfFifthsIndex(0)).toBe(0) // C
+    expect(getCircleOfFifthsIndex(7)).toBe(1) // G
+    expect(getCircleOfFifthsIndex(5)).toBe(11) // F
+    expect(buildChromaPolygonIndices([4, 0, 7, 0])).toEqual([0, 1, 4])
+
+    const renderer = new StudioMonitorRenderer()
+    const ctx = createMockCanvas2DContext()
+    const project = createEmptyProject()
+    project.tracks[0].muted = true
+
+    renderer.render(
+      ctx,
+      {
+        width: 1100,
+        height: 640,
+        nowMs: 200,
+        currentTick: 0,
+        isPlaying: false,
+        project,
+        trackColors: ['#6b9ed4'],
+        waveform: new Uint8Array(new ArrayBuffer(64)).fill(128),
+        ripples: []
+      },
+      { ...FALLBACK_VISUALIZER_PRESET, background: '#16191f' }
+    )
+
+    expect(ctx.fillRect).toHaveBeenCalledWith(0, 0, 1100, 640)
+    const renderedTexts = ctx.fillText.mock.calls.map((args) => String(args[0]))
+    expect(renderedTexts).not.toContain('RHYTHM')
+    expect(renderedTexts).toContain('CHROMA')
+    expect(renderedTexts).toContain('FIFTHS')
+    expect(renderedTexts).toContain('TONES')
+    expect(renderedTexts).toContain('MUTE')
+  })
+
+  it('renders single-note and triad states cleanly in CHROMA without spoke lines or centroid dots', () => {
+    const renderer = new StudioMonitorRenderer()
+    const ctx = createMockCanvas2DContext()
+    const project = createEmptyProject()
+    // Single note C4 on bar 1
+    project.tracks[0].notes = [
+      { id: 's1', pitch: 60, startTick: 0, durationTick: 480, velocity: 0.8 }
+    ]
+
+    renderer.render(
+      ctx,
+      {
+        width: 1100,
+        height: 640,
+        nowMs: 100,
+        currentTick: 10,
+        isPlaying: true,
+        project,
+        trackColors: ['#3b6ea5'],
+        waveform: new Uint8Array(new ArrayBuffer(64)).fill(128),
+        ripples: []
+      },
+      FALLBACK_VISUALIZER_PRESET
+    )
+
+    const singleTexts = ctx.fillText.mock.calls.map((args) => String(args[0]))
+    expect(singleTexts).toContain('1 ACTIVE')
+    expect(singleTexts).toContain('C')
+
+    // Triad C-E-G
+    project.tracks[0].notes = [
+      { id: 'c1', pitch: 60, startTick: 0, durationTick: 480, velocity: 0.8 },
+      { id: 'c2', pitch: 64, startTick: 0, durationTick: 480, velocity: 0.8 },
+      { id: 'c3', pitch: 67, startTick: 0, durationTick: 480, velocity: 0.8 }
+    ]
+    ctx.fillText.mockClear()
+    renderer.render(
+      ctx,
+      {
+        width: 1100,
+        height: 640,
+        nowMs: 200,
+        currentTick: 10,
+        isPlaying: true,
+        project,
+        trackColors: ['#3b6ea5'],
+        waveform: new Uint8Array(new ArrayBuffer(64)).fill(128),
+        ripples: []
+      },
+      FALLBACK_VISUALIZER_PRESET
+    )
+
+    const triadTexts = ctx.fillText.mock.calls.map((args) => String(args[0]))
+    expect(triadTexts).toContain('3 ACTIVE')
+    expect(triadTexts).toContain('C · G · E')
   })
 })

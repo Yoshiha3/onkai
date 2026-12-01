@@ -1,4 +1,5 @@
 import { MinimalFlowRenderer } from './MinimalFlowRenderer'
+import { StudioMonitorRenderer } from './StudioMonitorRenderer'
 import type { VisualizerRenderer } from './types'
 
 export class VisualizerRegistry {
@@ -30,5 +31,6 @@ export class VisualizerRegistry {
 export function createDefaultVisualizerRegistry(): VisualizerRegistry {
   const registry = new VisualizerRegistry()
   registry.register(new MinimalFlowRenderer(), true)
+  registry.register(new StudioMonitorRenderer())
   return registry
 }

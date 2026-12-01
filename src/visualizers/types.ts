@@ -8,6 +8,18 @@ export interface ActiveRipple {
   strength: number
 }
 
+export interface VisualizerThemeColors {
+  surface: string
+  surfaceAlt: string
+  border: string
+  textPrimary: string
+  textSecondary: string
+  textMuted: string
+  accent: string
+  fontUi: string
+  fontMono: string
+}
+
 export interface VisualizerFrameState {
   width: number
   height: number
@@ -17,7 +29,9 @@ export interface VisualizerFrameState {
   project: Project
   trackColors: readonly string[]
   waveform: Uint8Array<ArrayBuffer>
+  frequency?: Uint8Array<ArrayBuffer>
   ripples: readonly ActiveRipple[]
+  theme?: VisualizerThemeColors
 }
 
 /**
