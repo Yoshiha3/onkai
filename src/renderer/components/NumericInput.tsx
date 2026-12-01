@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { clamp } from '@core/musicMath'
 import { isImeComposing } from '../shortcuts'
 
@@ -26,6 +26,7 @@ export function NumericInput({
   ariaLabel
 }: NumericInputProps) {
   const [text, setText] = useState(String(value))
+  const skipBlurCommitRef = useRef(false)
 
   useEffect(() => {
     setText(String(value))
@@ -51,22 +52,39 @@ export function NumericInput({
       inputMode="numeric"
       value={text}
       aria-label={ariaLabel}
-      onChange={(e) => setText(e.target.value)}
-      onBlur={commit}
+      onFocus={() => {
+        skipBlurCommitRef.current = false
+      }}
+      onChange={(e) => {
+        skipBlurCommitRef.current = false
+        setText(e.target.value)
+      }}
+      onBlur={() => {
+        if (skipBlurCommitRef.current) {
+          skipBlurCommitRef.current = false
+          return
+        }
+        commit()
+      }}
       onKeyDown={(e) => {
         if (isImeComposing(e)) return
         if (e.key === 'Enter') {
+          skipBlurCommitRef.current = true
           commit()
           e.currentTarget.blur()
         } else if (e.key === 'Escape') {
+          e.stopPropagation()
+          skipBlurCommitRef.current = true
           setText(String(value))
           e.currentTarget.blur()
         } else if (e.key === 'ArrowUp') {
           e.preventDefault()
-          onCommit(clamp(value + 1, min, max))
+          const next = clamp(value + 1, min, max)
+          if (next !== value) onCommit(next)
         } else if (e.key === 'ArrowDown') {
           e.preventDefault()
-          onCommit(clamp(value - 1, min, max))
+          const next = clamp(value - 1, min, max)
+          if (next !== value) onCommit(next)
         }
       }}
       className={className}

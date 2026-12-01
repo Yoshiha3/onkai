@@ -1,8 +1,25 @@
+import type { LeaveDecision } from '@persistence/types'
 import { audioEngine, audioExporterRegistry } from './audioContext'
+import { formatError } from './store/helpers'
 import { defaultPlatform, projectStore } from './store/useProjectStore'
 
 export function sanitizeFileName(rawTitle: string): string {
   return (rawTitle.trim() || 'untitled').replace(/[\\/:*?"<>|]/g, '_')
+}
+
+function askUnsavedDecision(
+  actionContext: string,
+  saveLabel: string,
+  discardLabel: string
+): () => Promise<LeaveDecision> {
+  return () => {
+    const state = projectStore.getState()
+    return state.requestLeaveDecision({
+      message: `「${state.project.title}」に未保存の変更があります。${actionContext}前に保存しますか？`,
+      saveLabel,
+      discardLabel
+    })
+  }
 }
 
 export function togglePlayPause(): void {
@@ -22,26 +39,21 @@ export function stopPlayback(): void {
 }
 
 export async function requestReturnToHome(): Promise<boolean> {
-  stopPlayback()
   const state = projectStore.getState()
-  return state.returnToHome(() =>
-    state.requestLeaveDecision({
-      message: `「${state.project.title}」に未保存の変更があります。ホーム画面へ戻る前に保存しますか？`,
-      saveLabel: '保存して戻る',
-      discardLabel: '保存せず戻る'
-    })
+  const left = await state.returnToHome(
+    askUnsavedDecision('ホーム画面へ戻る', '保存して戻る', '保存せず戻る')
   )
+  if (left) {
+    stopPlayback()
+  }
+  return left
 }
 
 export async function requestNewProject(): Promise<boolean> {
   const state = projectStore.getState()
   if (state.viewMode !== 'home') {
-    const canLeave = await state.prepareLeaveCurrentProject(() =>
-      state.requestLeaveDecision({
-        message: `「${state.project.title}」に未保存の変更があります。新規プロジェクトを作成する前に保存しますか？`,
-        saveLabel: '保存して作成',
-        discardLabel: '保存せず作成'
-      })
+    const canLeave = await state.prepareLeaveCurrentProject(
+      askUnsavedDecision('新規プロジェクトを作成する', '保存して作成', '保存せず作成')
     )
     if (!canLeave) return false
   }
@@ -53,12 +65,8 @@ export async function requestNewProject(): Promise<boolean> {
 export async function requestOpenExternalProject(): Promise<boolean> {
   const state = projectStore.getState()
   if (state.viewMode !== 'home') {
-    const canLeave = await state.prepareLeaveCurrentProject(() =>
-      state.requestLeaveDecision({
-        message: `「${state.project.title}」に未保存の変更があります。別のプロジェクトを開く前に保存しますか？`,
-        saveLabel: '保存して開く',
-        discardLabel: '保存せず開く'
-      })
+    const canLeave = await state.prepareLeaveCurrentProject(
+      askUnsavedDecision('別のプロジェクトを開く', '保存して開く', '保存せず開く')
     )
     if (!canLeave) return false
   }
@@ -68,30 +76,32 @@ export async function requestOpenExternalProject(): Promise<boolean> {
 
 export async function requestApplyUpdate(): Promise<boolean> {
   const state = projectStore.getState()
-  if (state.updateState.mode === 'auto') {
+  const applied = await state.applyUpdate(
+    askUnsavedDecision('アップデートのために再起動する', '保存して再起動', '保存せず再起動')
+  )
+  if (applied && state.updateState.mode === 'auto') {
     stopPlayback()
   }
-  return state.applyUpdate(() =>
-    state.requestLeaveDecision({
-      message: `「${state.project.title}」に未保存の変更があります。アップデートのために再起動する前に保存しますか？`,
-      saveLabel: '保存して再起動',
-      discardLabel: '保存せず再起動'
-    })
-  )
+  return applied
 }
 
 export async function exportCurrentProject(exporterId?: string): Promise<boolean> {
-  const { project, mergedSounds } = projectStore.getState()
-  const exporter = exporterId
-    ? audioExporterRegistry.get(exporterId)
-    : audioExporterRegistry.getDefault()
-  const bytes = await exporter.export(project, mergedSounds.instruments)
-  const fileName = `${sanitizeFileName(project.title)}.${exporter.extension}`
-  const result = await defaultPlatform.saveExportFile({
-    suggestedName: fileName,
-    filterName: exporter.label,
-    extension: exporter.extension,
-    data: bytes
-  })
-  return !result.canceled
+  try {
+    const { project, mergedSounds } = projectStore.getState()
+    const exporter = exporterId
+      ? audioExporterRegistry.get(exporterId)
+      : audioExporterRegistry.getDefault()
+    const bytes = await exporter.export(project, mergedSounds.instruments)
+    const fileName = `${sanitizeFileName(project.title)}.${exporter.extension}`
+    const result = await defaultPlatform.saveExportFile({
+      suggestedName: fileName,
+      filterName: exporter.label,
+      extension: exporter.extension,
+      data: bytes
+    })
+    return !result.canceled
+  } catch (err) {
+    projectStore.setState({ statusMessage: `書き出しに失敗しました: ${formatError(err)}` })
+    return false
+  }
 }

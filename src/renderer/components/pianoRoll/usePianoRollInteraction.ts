@@ -52,6 +52,7 @@ export function usePianoRollInteraction({
 
   const sessionRef = useRef<InteractionSession>(createInteractionSession())
   const isDraggingRef = useRef(false)
+  const dragTrackIdRef = useRef<string | null>(null)
   const pointerClientRef = useRef<{ x: number; y: number } | null>(null)
   const hoverClientRef = useRef<{ x: number; y: number } | null>(null)
   const autoScrollRafRef = useRef<number | null>(null)
@@ -142,6 +143,7 @@ export function usePianoRollInteraction({
 
   const stopActiveDragTracking = useCallback((): void => {
     isDraggingRef.current = false
+    dragTrackIdRef.current = null
     pointerClientRef.current = null
     if (autoScrollRafRef.current !== null) {
       cancelAnimationFrame(autoScrollRafRef.current)
@@ -154,16 +156,21 @@ export function usePianoRollInteraction({
   }, [])
 
   const finishDrag = useCallback((): void => {
+    const dragTrackId = dragTrackIdRef.current
     stopActiveDragTracking()
     const activeTrack = latestRef.current.track
-    if (!activeTrack) return
+    if (!activeTrack || (dragTrackId !== null && activeTrack.id !== dragTrackId)) {
+      sessionRef.current = createInteractionSession()
+      return
+    }
     finishPianoRollDrag(sessionRef.current, buildEnv(activeTrack))
   }, [buildEnv, stopActiveDragTracking])
 
   const startActiveDragTracking = useCallback(
-    (endTrigger: DragEndTrigger): void => {
+    (trackId: string, endTrigger: DragEndTrigger): void => {
       stopActiveDragTracking()
       isDraggingRef.current = true
+      dragTrackIdRef.current = trackId
 
       const syncPointerAtClient = (clientX: number, clientY: number): void => {
         const activeTrack = latestRef.current.track
@@ -283,13 +290,21 @@ export function usePianoRollInteraction({
       e.preventDefault()
       if (sessionRef.current.drag.kind !== 'none') {
         pointerClientRef.current = { x: hover.x, y: hover.y }
-        startActiveDragTracking({ kind: 'key', code: cur.noteDrawKey })
+        startActiveDragTracking(activeTrack.id, { kind: 'key', code: cur.noteDrawKey })
       }
     }
 
     window.addEventListener('keydown', onWindowKeyDown)
     return () => window.removeEventListener('keydown', onWindowKeyDown)
   }, [buildEnv, canvasRef, getCoordsFromClient, startActiveDragTracking])
+
+  // Discard any in-progress drag if the active track changes mid-drag
+  useEffect(() => {
+    if (isDraggingRef.current && dragTrackIdRef.current !== (track?.id ?? null)) {
+      stopActiveDragTracking()
+      sessionRef.current = createInteractionSession()
+    }
+  }, [track?.id, stopActiveDragTracking])
 
   useEffect(() => {
     return () => {
@@ -318,7 +333,7 @@ export function usePianoRollInteraction({
     )
     if (sessionRef.current.drag.kind !== 'none') {
       pointerClientRef.current = { x: e.clientX, y: e.clientY }
-      startActiveDragTracking({ kind: 'pointer' })
+      startActiveDragTracking(track.id, { kind: 'pointer' })
     }
   }
 

@@ -57,12 +57,16 @@ describe('actions', () => {
 
   it('stops playback and delegates requestReturnToHome to store.returnToHome', async () => {
     const stopSpy = vi.spyOn(audioEngine, 'stop').mockImplementation(() => {})
-    const returnSpy = vi.spyOn(projectStore.getState(), 'returnToHome').mockResolvedValue(true)
+    const returnSpy = vi.spyOn(projectStore.getState(), 'returnToHome').mockResolvedValueOnce(false)
 
+    expect(await requestReturnToHome()).toBe(false)
+    expect(stopSpy).not.toHaveBeenCalled()
+
+    returnSpy.mockResolvedValueOnce(true)
     const result = await requestReturnToHome()
     expect(result).toBe(true)
     expect(stopSpy).toHaveBeenCalledTimes(1)
-    expect(returnSpy).toHaveBeenCalledTimes(1)
+    expect(returnSpy).toHaveBeenCalledTimes(2)
   })
 
   it('guards requestNewProject and requestOpenExternalProject when leaving edit view is canceled', async () => {
@@ -174,5 +178,14 @@ describe('actions', () => {
     expect(await requestApplyUpdate()).toBe(true)
     expect(stopSpy).toHaveBeenCalledTimes(1)
     expect(applySpy).toHaveBeenCalledTimes(2)
+  })
+
+  it('reports export errors via statusMessage instead of rejecting', async () => {
+    const defaultExporter = audioExporterRegistry.getDefault()
+    vi.spyOn(defaultExporter, 'export').mockRejectedValueOnce(new Error('Disk full'))
+
+    expect(await exportCurrentProject()).toBe(false)
+    expect(projectStore.getState().statusMessage).toContain('書き出しに失敗しました')
+    expect(projectStore.getState().statusMessage).toContain('Disk full')
   })
 })

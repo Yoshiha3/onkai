@@ -364,7 +364,7 @@
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
   background: var(--bg-surface);
-  font-family: var(--font-sans);
+  font-family: var(--font-ui);
   font-size: 11px;
   line-height: 1.5;
   color: var(--text-secondary);

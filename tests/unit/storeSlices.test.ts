@@ -452,6 +452,40 @@ describe('Store Slices: projectSlice', () => {
     store.getState().undo()
     expect(store.getState().project.tracks.map((t) => t.id)).toEqual(initialIds)
   })
+
+  it('reconciles selectedTrackId on undo, skips no-op commits, and supports preview track updates', () => {
+    const store = createProjectStore({
+      platform: new MemoryPlatformAdapter(),
+      codecs: createDefaultCodecRegistry()
+    })
+
+    const initialTracks = store.getState().project.tracks
+    store.getState().addTrack('synth')
+    const addedId = store.getState().selectedTrackId
+    expect(addedId).not.toBe(initialTracks[0].id)
+
+    // Undoing addTrack must not leave selectedTrackId pointing at the removed track
+    store.getState().undo()
+    expect(store.getState().project.tracks.some((t) => t.id === addedId)).toBe(false)
+    expect(store.getState().selectedTrackId).toBe(initialTracks[0].id)
+
+    // No-op BPM, bars, and track updates must not push redundant undo entries
+    const pastLenBefore = store.getState().history.past.length
+    store.getState().setBpm(store.getState().project.bpm)
+    store.getState().setBars(store.getState().project.bars)
+    store.getState().updateTrack(initialTracks[0].id, { name: initialTracks[0].name })
+    expect(store.getState().history.past.length).toBe(pastLenBefore)
+
+    // Preview update mutates live project without recording history until commitProjectSnapshot
+    store.getState().updateTrack(initialTracks[0].id, { volume: 0.42 }, { recordHistory: false })
+    expect(store.getState().project.tracks[0].volume).toBe(0.42)
+    expect(store.getState().history.past.length).toBe(pastLenBefore)
+
+    store.getState().commitProjectSnapshot(store.getState().project)
+    expect(store.getState().history.past.length).toBe(pastLenBefore + 1)
+    store.getState().undo()
+    expect(store.getState().project.tracks[0].volume).toBe(initialTracks[0].volume)
+  })
 })
 
 describe('Store Slices: workspaceSlice error handling & fallbacks', () => {

@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { TRACK_TYPES } from '@core/trackTypes'
 import { extractSoundPackIdFromInstrumentId } from '@packs/packMerger'
 import { isImeComposing } from '../shortcuts'
-import { useProjectStore } from '../store/useProjectStore'
+import { projectStore, useProjectStore } from '../store/useProjectStore'
 import styles from './TrackList.module.css'
 
 export function TrackList() {
@@ -20,23 +20,53 @@ export function TrackList() {
 
   const [editingTrackId, setEditingTrackId] = useState<string | null>(null)
   const [draftName, setDraftName] = useState('')
+  const renameSettledRef = useRef(false)
+  const volumeDragRef = useRef<{ trackId: string; initialVolume: number } | null>(null)
   const [draggingIndex, setDraggingIndex] = useState<number | null>(null)
   const [dropTargetIndex, setDropTargetIndex] = useState<number | null>(null)
 
   const canReorder = tracks.length > 1
 
   const startRename = (trackId: string, currentName: string): void => {
+    renameSettledRef.current = false
     setEditingTrackId(trackId)
     setDraftName(currentName)
   }
 
-  const commitRename = (trackId: string): void => {
+  const commitRename = (trackId: string, currentName: string): void => {
+    if (renameSettledRef.current) return
+    renameSettledRef.current = true
     const trimmed = draftName.trim()
-    if (trimmed.length > 0) {
+    setEditingTrackId(null)
+    if (trimmed.length > 0 && trimmed !== currentName) {
       updateTrack(trackId, { name: trimmed })
     }
+  }
+
+  const cancelRename = (): void => {
+    renameSettledRef.current = true
     setEditingTrackId(null)
   }
+
+  const finishVolumeDrag = useCallback((): void => {
+    const active = volumeDragRef.current
+    if (!active) return
+    volumeDragRef.current = null
+    const state = projectStore.getState()
+    const currentTrack = state.project.tracks.find((t) => t.id === active.trackId)
+    if (currentTrack && currentTrack.volume !== active.initialVolume) {
+      state.commitProjectSnapshot(state.project)
+    }
+  }, [])
+
+  useEffect(() => {
+    window.addEventListener('pointerup', finishVolumeDrag)
+    window.addEventListener('pointercancel', finishVolumeDrag)
+    return () => {
+      window.removeEventListener('pointerup', finishVolumeDrag)
+      window.removeEventListener('pointercancel', finishVolumeDrag)
+    }
+  }, [finishVolumeDrag])
 
   const clearDragState = (): void => {
     setDraggingIndex(null)
@@ -163,15 +193,15 @@ export function TrackList() {
                     onFocus={(e) => e.currentTarget.select()}
                     onClick={(e) => e.stopPropagation()}
                     onChange={(e) => setDraftName(e.target.value)}
-                    onBlur={() => commitRename(track.id)}
+                    onBlur={() => commitRename(track.id, track.name)}
                     onKeyDown={(e) => {
                       if (isImeComposing(e)) return
                       if (e.key === 'Enter') {
                         e.stopPropagation()
-                        commitRename(track.id)
+                        commitRename(track.id, track.name)
                       } else if (e.key === 'Escape') {
                         e.stopPropagation()
-                        setEditingTrackId(null)
+                        cancelRename()
                       }
                     }}
                     data-testid={`track-name-input-${track.id}`}
@@ -261,7 +291,19 @@ export function TrackList() {
                   max={1}
                   step={0.02}
                   value={track.volume}
-                  onChange={(e) => updateTrack(track.id, { volume: Number(e.target.value) })}
+                  onPointerDown={() => {
+                    volumeDragRef.current = { trackId: track.id, initialVolume: track.volume }
+                  }}
+                  onChange={(e) => {
+                    const nextVolume = Number(e.target.value)
+                    const isDragging = volumeDragRef.current?.trackId === track.id
+                    updateTrack(
+                      track.id,
+                      { volume: nextVolume },
+                      isDragging ? { recordHistory: false } : undefined
+                    )
+                  }}
+                  onBlur={finishVolumeDrag}
                   className={styles.volumeSlider}
                   title={`音量: ${Math.round(track.volume * 100)}%`}
                 />

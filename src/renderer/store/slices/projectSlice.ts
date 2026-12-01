@@ -3,9 +3,9 @@ import {
   canRedo,
   canUndo,
   createHistory,
-  pushHistory,
   redoHistory,
-  undoHistory
+  undoHistory,
+  type HistoryStack
 } from '@core/history'
 import { clamp, cloneNotesForPaste, getNotesEndTick, moveNotes } from '@core/musicMath'
 import { canPasteNotesBetween, getTrackTypeSpec } from '@core/trackTypes'
@@ -21,6 +21,14 @@ import {
 import { buildProjectSoundPatch, createId } from '../helpers'
 import type { ProjectSlice, SliceRuntime, StoreGet, StoreSet } from '../types'
 
+function mapTrack(
+  tracks: readonly Track[],
+  trackId: string,
+  updater: (track: Track) => Track
+): Track[] {
+  return tracks.map((t) => (t.id === trackId ? updater(t) : t))
+}
+
 export function createProjectSlice(
   set: StoreSet,
   get: StoreGet,
@@ -28,6 +36,23 @@ export function createProjectSlice(
   initialProject: Project
 ): ProjectSlice {
   const { commit, notifyProjectChanged } = runtime
+
+  const applyHistoryTransition = (nextHistory: HistoryStack<Project>): void => {
+    const { selectedTrackId, availableSoundPacks } = get()
+    const tracks = nextHistory.present.tracks
+    const nextSelectedTrackId = tracks.some((t) => t.id === selectedTrackId)
+      ? selectedTrackId
+      : (tracks[0]?.id ?? '')
+    set({
+      history: nextHistory,
+      project: nextHistory.present,
+      selectedTrackId: nextSelectedTrackId,
+      selectedNoteIds: [],
+      isDirty: true,
+      ...buildProjectSoundPatch(nextHistory.present, availableSoundPacks)
+    })
+    notifyProjectChanged()
+  }
 
   return {
     history: createHistory(initialProject),
@@ -38,8 +63,16 @@ export function createProjectSlice(
       if (!trimmed || trimmed === get().project.title) return
       commit((p) => ({ ...p, title: trimmed }))
     },
-    setBpm: (bpm) => commit((p) => ({ ...p, bpm: clamp(Math.round(bpm), 40, 300) })),
-    setBars: (bars) => commit((p) => ({ ...p, bars: clamp(Math.round(bars), 1, MAX_BARS) })),
+    setBpm: (bpm) => {
+      const next = clamp(Math.round(bpm), 40, 300)
+      if (next === get().project.bpm) return
+      commit((p) => ({ ...p, bpm: next }))
+    },
+    setBars: (bars) => {
+      const next = clamp(Math.round(bars), 1, MAX_BARS)
+      if (next === get().project.bars) return
+      commit((p) => ({ ...p, bars: next }))
+    },
     toggleLoop: () => commit((p) => ({ ...p, loopEnabled: !p.loopEnabled })),
 
     toggleProjectSoundPack: (packId) => {
@@ -121,24 +154,39 @@ export function createProjectSlice(
       })
     },
 
-    updateTrack: (trackId, patch) => {
+    updateTrack: (trackId, patch, options) => {
+      const existing = get().project.tracks.find((t) => t.id === trackId)
+      if (!existing) return
+      const changed = (Object.keys(patch) as (keyof typeof patch)[]).some(
+        (key) => patch[key] !== undefined && existing[key] !== patch[key]
+      )
+      if (!changed) return
+      if (options?.recordHistory === false) {
+        set((s) => ({
+          project: {
+            ...s.project,
+            tracks: mapTrack(s.project.tracks, trackId, (t) => ({ ...t, ...patch }))
+          }
+        }))
+        return
+      }
       commit((p) => ({
         ...p,
-        tracks: p.tracks.map((t) => (t.id === trackId ? { ...t, ...patch } : t))
+        tracks: mapTrack(p.tracks, trackId, (t) => ({ ...t, ...patch }))
       }))
     },
 
     toggleMute: (trackId) => {
       commit((p) => ({
         ...p,
-        tracks: p.tracks.map((t) => (t.id === trackId ? { ...t, muted: !t.muted } : t))
+        tracks: mapTrack(p.tracks, trackId, (t) => ({ ...t, muted: !t.muted }))
       }))
     },
 
     toggleSolo: (trackId) => {
       commit((p) => ({
         ...p,
-        tracks: p.tracks.map((t) => (t.id === trackId ? { ...t, solo: !t.solo } : t))
+        tracks: mapTrack(p.tracks, trackId, (t) => ({ ...t, solo: !t.solo }))
       }))
     },
 
@@ -147,7 +195,7 @@ export function createProjectSlice(
       const track = get().project.tracks.find((t) => t.id === trackId)
       commit((p) => ({
         ...p,
-        tracks: p.tracks.map((t) => (t.id === trackId ? { ...t, notes: [...t.notes, note] } : t))
+        tracks: mapTrack(p.tracks, trackId, (t) => ({ ...t, notes: [...t.notes, note] }))
       }))
       if (track && getTrackTypeSpec(track.type).remembersLastNoteDuration) {
         set({ lastNoteDurationTick: Math.max(30, Math.round(note.durationTick)) })
@@ -159,11 +207,10 @@ export function createProjectSlice(
       const track = get().project.tracks.find((t) => t.id === trackId)
       commit((p) => ({
         ...p,
-        tracks: p.tracks.map((t) =>
-          t.id === trackId
-            ? { ...t, notes: t.notes.map((n) => (n.id === noteId ? { ...n, ...patch } : n)) }
-            : t
-        )
+        tracks: mapTrack(p.tracks, trackId, (t) => ({
+          ...t,
+          notes: t.notes.map((n) => (n.id === noteId ? { ...n, ...patch } : n))
+        }))
       }))
       if (
         track &&
@@ -177,9 +224,10 @@ export function createProjectSlice(
     deleteNote: (trackId, noteId) => {
       commit((p) => ({
         ...p,
-        tracks: p.tracks.map((t) =>
-          t.id === trackId ? { ...t, notes: t.notes.filter((n) => n.id !== noteId) } : t
-        )
+        tracks: mapTrack(p.tracks, trackId, (t) => ({
+          ...t,
+          notes: t.notes.filter((n) => n.id !== noteId)
+        }))
       }))
       set((s) => ({ selectedNoteIds: s.selectedNoteIds.filter((id) => id !== noteId) }))
     },
@@ -190,9 +238,10 @@ export function createProjectSlice(
       const idSet = new Set(selectedNoteIds)
       commit((p) => ({
         ...p,
-        tracks: p.tracks.map((t) =>
-          t.id === selectedTrackId ? { ...t, notes: t.notes.filter((n) => !idSet.has(n.id)) } : t
-        )
+        tracks: mapTrack(p.tracks, selectedTrackId, (t) => ({
+          ...t,
+          notes: t.notes.filter((n) => !idSet.has(n.id))
+        }))
       }))
       set({ selectedNoteIds: [] })
     },
@@ -228,7 +277,7 @@ export function createProjectSlice(
 
       commit((p) => ({
         ...p,
-        tracks: p.tracks.map((t) => (t.id === selectedTrackId ? { ...t, notes: nextNotes } : t))
+        tracks: mapTrack(p.tracks, selectedTrackId, (t) => ({ ...t, notes: nextNotes }))
       }))
 
       const anchorId = selectedNoteIds[0]
@@ -279,9 +328,10 @@ export function createProjectSlice(
       if (pasted.length === 0 || rawEndTick === null) return null
       commit((p) => ({
         ...p,
-        tracks: p.tracks.map((t) =>
-          t.id === selectedTrackId ? { ...t, notes: [...t.notes, ...pasted] } : t
-        )
+        tracks: mapTrack(p.tracks, selectedTrackId, (t) => ({
+          ...t,
+          notes: [...t.notes, ...pasted]
+        }))
       }))
       set({
         selectedNoteIds: pasted.map((n) => n.id),
@@ -291,38 +341,19 @@ export function createProjectSlice(
     },
 
     commitProjectSnapshot: (nextProject) => {
-      const state = get()
-      const nextHistory = pushHistory(state.history, nextProject)
-      set({ history: nextHistory, project: nextProject, isDirty: true })
-      notifyProjectChanged()
+      commit(() => nextProject)
     },
 
     undo: () => {
-      const { history, availableSoundPacks } = get()
+      const { history } = get()
       if (!canUndo(history)) return
-      const prev = undoHistory(history)
-      set({
-        history: prev,
-        project: prev.present,
-        selectedNoteIds: [],
-        isDirty: true,
-        ...buildProjectSoundPatch(prev.present, availableSoundPacks)
-      })
-      notifyProjectChanged()
+      applyHistoryTransition(undoHistory(history))
     },
 
     redo: () => {
-      const { history, availableSoundPacks } = get()
+      const { history } = get()
       if (!canRedo(history)) return
-      const next = redoHistory(history)
-      set({
-        history: next,
-        project: next.present,
-        selectedNoteIds: [],
-        isDirty: true,
-        ...buildProjectSoundPatch(next.present, availableSoundPacks)
-      })
-      notifyProjectChanged()
+      applyHistoryTransition(redoHistory(history))
     },
 
     canUndo: () => canUndo(get().history),
