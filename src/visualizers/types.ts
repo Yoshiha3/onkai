@@ -42,5 +42,8 @@ export interface VisualizerFrameState {
 export interface VisualizerRenderer {
   readonly id: string
   readonly name: string
+  readonly description: string
+  /** Optional theme pack IDs automatically toggled with this visualizer */
+  readonly requiredThemePackIds?: readonly string[]
   render(ctx: CanvasRenderingContext2D, frame: VisualizerFrameState, preset: VisualizerPreset): void
 }

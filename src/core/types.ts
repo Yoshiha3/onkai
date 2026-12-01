@@ -153,7 +153,8 @@ export interface InstrumentDef {
 }
 
 export interface VisualizerPreset {
-  rendererId: string
+  /** @deprecated Visualizer selection is controlled by AppSettings.visualizerRendererId */
+  rendererId?: string
   background: string
   waveColor: string
   gridColor: string
@@ -162,8 +163,15 @@ export interface VisualizerPreset {
   showWaveform: boolean
 }
 
+export interface VisualizerThemeIssue {
+  packId: string
+  packName?: string
+  reason: 'missing' | 'disabled'
+}
+
 export const DEFAULT_THEME_PACK_ID = 'minimal-light'
 export const DEFAULT_SOUND_PACK_ID = 'default-sounds'
+export const DEFAULT_VISUALIZER_RENDERER_ID = 'minimal-flow'
 
 export interface PackMetadata {
   id: string
@@ -236,6 +244,7 @@ export interface ProjectSummary {
 export interface AppSettings {
   workspaceDir: string
   activeThemePackIds: string[]
+  visualizerRendererId: string
   noteLengthMode: NoteLengthMode
   noteInputMode: NoteInputMode
   noteDrawKey: string

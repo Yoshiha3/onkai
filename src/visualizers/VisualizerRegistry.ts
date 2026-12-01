@@ -34,3 +34,5 @@ export function createDefaultVisualizerRegistry(): VisualizerRegistry {
   registry.register(new StudioMonitorRenderer())
   return registry
 }
+
+export const defaultVisualizerRegistry = createDefaultVisualizerRegistry()

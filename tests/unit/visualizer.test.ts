@@ -72,6 +72,7 @@ describe('VisualizerRegistry', () => {
     const custom: VisualizerRenderer = {
       id: 'custom-neon',
       name: 'Custom Neon',
+      description: 'Custom test renderer',
       render: vi.fn()
     }
     empty.register(custom, true)

@@ -2,9 +2,14 @@ import {
   DEFAULT_NOTE_DRAW_KEY,
   DEFAULT_NOTE_INPUT_MODE,
   DEFAULT_THEME_PACK_ID,
+  DEFAULT_VISUALIZER_RENDERER_ID,
   type AppSettings
 } from '@core/types'
-import { mergeThemePacks, resolveProjectSounds } from '@packs/packMerger'
+import {
+  applyVisualizerThemeDependencies,
+  mergeThemePacks,
+  resolveProjectSounds
+} from '@packs/packMerger'
 import { INITIAL_MERGED_SOUNDS, INITIAL_MERGED_THEME } from '../helpers'
 import type { SettingsSlice, SliceRuntime, StoreGet, StoreSet } from '../types'
 
@@ -13,12 +18,13 @@ export function createSettingsSlice(
   get: StoreGet,
   runtime: SliceRuntime
 ): SettingsSlice {
-  const { deps, saveStrategies, notifyProjectChanged } = runtime
+  const { deps, saveStrategies, visualizers, notifyProjectChanged } = runtime
 
   return {
     settings: {
       workspaceDir: '',
       activeThemePackIds: [DEFAULT_THEME_PACK_ID],
+      visualizerRendererId: DEFAULT_VISUALIZER_RENDERER_ID,
       noteLengthMode: 'last-used',
       noteInputMode: DEFAULT_NOTE_INPUT_MODE,
       noteDrawKey: DEFAULT_NOTE_DRAW_KEY,
@@ -81,9 +87,32 @@ export function createSettingsSlice(
 
       const nextSettings: AppSettings = { ...settings, ...patch }
       const statePatch: Partial<SettingsSlice> = {}
+      let shouldRecomputeTheme = patch.activeThemePackIds !== undefined
 
-      if (patch.activeThemePackIds !== undefined) {
-        const mergedTheme = mergeThemePacks(availableThemePacks, patch.activeThemePackIds)
+      if (patch.visualizerRendererId !== undefined) {
+        const prevRenderer = visualizers.get(settings.visualizerRendererId)
+        const nextRenderer = visualizers.get(patch.visualizerRendererId)
+        nextSettings.visualizerRendererId = nextRenderer.id
+
+        if (patch.activeThemePackIds === undefined) {
+          const nextThemeIds = applyVisualizerThemeDependencies(
+            settings.activeThemePackIds,
+            availableThemePacks,
+            prevRenderer.requiredThemePackIds,
+            nextRenderer.requiredThemePackIds
+          )
+          const changed =
+            nextThemeIds.length !== settings.activeThemePackIds.length ||
+            nextThemeIds.some((id, idx) => id !== settings.activeThemePackIds[idx])
+          if (changed) {
+            nextSettings.activeThemePackIds = nextThemeIds
+            shouldRecomputeTheme = true
+          }
+        }
+      }
+
+      if (shouldRecomputeTheme) {
+        const mergedTheme = mergeThemePacks(availableThemePacks, nextSettings.activeThemePackIds)
         nextSettings.activeThemePackIds = mergedTheme.activeThemePackIds
         statePatch.mergedTheme = mergedTheme
       }

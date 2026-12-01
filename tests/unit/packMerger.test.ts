@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { Project, SoundPack, ThemePack } from '@core/types'
 import {
+  applyVisualizerThemeDependencies,
   getSoundPackCategory,
   mergeSoundPacks,
   mergeThemePacks,
-  resolveProjectSounds
+  resolveProjectSounds,
+  resolveVisualizerThemeIssues
 } from '@packs/packMerger'
 
 const lightTheme: ThemePack = {
@@ -174,5 +176,67 @@ describe('mergeThemePacks & mergeSoundPacks', () => {
       { id: 'missing-lofi', name: 'Lo-Fi Keys', version: '1.0.0' },
       { id: 'unlisted-pack' }
     ])
+  })
+
+  it('auto-enables and disables visualizer theme dependencies and detects missing or disabled themes', () => {
+    const neonTheme: ThemePack = {
+      meta: {
+        id: 'neon-stage',
+        name: 'Neon Stage',
+        version: '1.0.0',
+        author: 'Test',
+        description: 'Visualizer companion theme'
+      },
+      source: 'user',
+      path: '/themes/neon-stage',
+      tokens: {},
+      overrideCss: ''
+    }
+    const available = [lightTheme, darkTheme, neonTheme]
+
+    // Enabling a visualizer with a required theme turns that theme on while keeping other themes
+    const enabled = applyVisualizerThemeDependencies(
+      ['minimal-light', 'minimal-dark'],
+      available,
+      [],
+      ['neon-stage']
+    )
+    expect(enabled).toEqual(['minimal-light', 'minimal-dark', 'neon-stage'])
+
+    // Switching away turns the previous visualizer's required theme off
+    const disabled = applyVisualizerThemeDependencies(enabled, available, ['neon-stage'], [])
+    expect(disabled).toEqual(['minimal-light', 'minimal-dark'])
+
+    // Re-selecting the visualizer restores a manually disabled dependency theme
+    const restored = applyVisualizerThemeDependencies(
+      ['minimal-light'],
+      available,
+      ['neon-stage'],
+      ['neon-stage']
+    )
+    expect(restored).toEqual(['minimal-light', 'neon-stage'])
+
+    // Never disables the pinned base theme even if listed
+    const baseSafe = applyVisualizerThemeDependencies(
+      ['minimal-light', 'minimal-dark'],
+      available,
+      ['minimal-light'],
+      []
+    )
+    expect(baseSafe).toEqual(['minimal-light', 'minimal-dark'])
+
+    // Reports both missing (uninstalled) and manually disabled required themes
+    const issues = resolveVisualizerThemeIssues(['neon-stage', 'uninstalled-theme'], available, [
+      'minimal-light'
+    ])
+    expect(issues).toEqual([
+      { packId: 'neon-stage', packName: 'Neon Stage', reason: 'disabled' },
+      { packId: 'uninstalled-theme', reason: 'missing' }
+    ])
+
+    // No issues once required theme is active
+    expect(
+      resolveVisualizerThemeIssues(['neon-stage'], available, ['minimal-light', 'neon-stage'])
+    ).toEqual([])
   })
 })

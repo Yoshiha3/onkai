@@ -138,6 +138,7 @@ describe('Theme & Sound Pack + Settings Pipeline (Integration)', () => {
     const initial = repo.load()
     expect(initial.workspaceDir).toBe(defaultWorkspace)
     expect(initial.activeThemePackIds).toEqual(['minimal-light'])
+    expect(initial.visualizerRendererId).toBe('minimal-flow')
     expect(initial.noteLengthMode).toBe('last-used')
     expect(initial.noteInputMode).toBe('click')
     expect(initial.noteDrawKey).toBe('KeyA')
@@ -146,6 +147,7 @@ describe('Theme & Sound Pack + Settings Pipeline (Integration)', () => {
     repo.save({
       workspaceDir: customWorkspace,
       activeThemePackIds: ['minimal-dark'],
+      visualizerRendererId: 'studio-monitor',
       noteLengthMode: 'grid-step',
       noteInputMode: 'key',
       noteDrawKey: 'KeyD',
@@ -154,6 +156,7 @@ describe('Theme & Sound Pack + Settings Pipeline (Integration)', () => {
     const reloaded = repo.load()
     expect(reloaded.workspaceDir).toBe(customWorkspace)
     expect(reloaded.activeThemePackIds).toEqual(['minimal-light', 'minimal-dark'])
+    expect(reloaded.visualizerRendererId).toBe('studio-monitor')
     expect(reloaded.noteLengthMode).toBe('grid-step')
     expect(reloaded.noteInputMode).toBe('key')
     expect(reloaded.noteDrawKey).toBe('KeyD')
@@ -164,11 +167,13 @@ describe('Theme & Sound Pack + Settings Pipeline (Integration)', () => {
       join(userDataDir, 'settings.json'),
       JSON.stringify({
         workspaceDir: customWorkspace,
+        visualizerRendererId: '   ',
         noteInputMode: 'invalid',
         noteDrawKey: 'Space'
       })
     )
     const sanitized = repo.load()
+    expect(sanitized.visualizerRendererId).toBe('minimal-flow')
     expect(sanitized.noteInputMode).toBe('click')
     expect(sanitized.noteDrawKey).toBe('KeyA')
   })

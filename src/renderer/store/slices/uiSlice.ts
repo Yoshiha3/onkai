@@ -20,7 +20,6 @@ export function createUiSlice(
     pendingScrollToPlayhead: false,
     lastNoteDurationTick: PPQN / 2,
     viewMode: 'home',
-    stageRendererId: null,
     settingsOpen: false,
     isPlaying: false,
     statusMessage: null,
@@ -52,7 +51,6 @@ export function createUiSlice(
         pendingScrollToPlayhead:
           s.viewMode === 'stage' && viewMode === 'edit' ? true : s.pendingScrollToPlayhead
       })),
-    setStageRendererId: (stageRendererId) => set({ stageRendererId }),
     setSettingsOpen: (settingsOpen) => set({ settingsOpen }),
     setGridDivision: (gridDivision) => set({ gridDivision }),
     setPxPerBeat: (pxPerBeat) => set({ pxPerBeat: clampPxPerBeat(pxPerBeat) }),

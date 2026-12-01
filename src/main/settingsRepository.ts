@@ -4,6 +4,7 @@ import {
   DEFAULT_NOTE_DRAW_KEY,
   DEFAULT_NOTE_INPUT_MODE,
   DEFAULT_THEME_PACK_ID,
+  DEFAULT_VISUALIZER_RENDERER_ID,
   isValidNoteDrawKey,
   type AppSettings
 } from '@core/types'
@@ -59,6 +60,7 @@ export class SettingsRepository {
     const defaults: AppSettings = {
       workspaceDir: this.defaultWorkspaceDir,
       activeThemePackIds: [DEFAULT_THEME_PACK_ID],
+      visualizerRendererId: DEFAULT_VISUALIZER_RENDERER_ID,
       noteLengthMode: 'last-used',
       noteInputMode: DEFAULT_NOTE_INPUT_MODE,
       noteDrawKey: DEFAULT_NOTE_DRAW_KEY,
@@ -82,6 +84,11 @@ export class SettingsRepository {
           parsed.activeThemePackIds,
           DEFAULT_THEME_PACK_ID
         ),
+        visualizerRendererId:
+          typeof parsed.visualizerRendererId === 'string' &&
+          parsed.visualizerRendererId.trim().length > 0
+            ? parsed.visualizerRendererId.trim()
+            : defaults.visualizerRendererId,
         noteLengthMode:
           parsed.noteLengthMode === 'grid-step' || parsed.noteLengthMode === 'last-used'
             ? parsed.noteLengthMode

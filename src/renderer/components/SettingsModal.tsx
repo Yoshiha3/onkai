@@ -5,6 +5,7 @@ import { EditorSettingsTab } from './settings/EditorSettingsTab'
 import { SoundPacksSettingsTab } from './settings/SoundPacksSettingsTab'
 import { StorageSettingsTab } from './settings/StorageSettingsTab'
 import { ThemeSettingsTab } from './settings/ThemeSettingsTab'
+import { VisualizerSettingsTab } from './settings/VisualizerSettingsTab'
 import styles from './SettingsModal.module.css'
 import confirmStyles from './UnsavedChangesModal.module.css'
 
@@ -41,6 +42,12 @@ const RESTORE_SAMPLE_CONFIRM_COPY: Record<
  */
 export const SETTINGS_TABS = [
   { id: 'themes', label: 'テーマ', testId: 'tab-themes', component: ThemeSettingsTab },
+  {
+    id: 'visualizer',
+    label: 'ビジュアライザ',
+    testId: 'tab-visualizer',
+    component: VisualizerSettingsTab
+  },
   { id: 'sounds', label: '音源パック', testId: 'tab-sounds', component: SoundPacksSettingsTab },
   { id: 'editor', label: 'エディタ', testId: 'tab-editor', component: EditorSettingsTab },
   { id: 'storage', label: '保存先フォルダ', testId: 'tab-storage', component: StorageSettingsTab }

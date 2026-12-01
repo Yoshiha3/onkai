@@ -129,6 +129,8 @@ function drawChromaPolygon(
 export class StudioMonitorRenderer implements VisualizerRenderer {
   readonly id = 'studio-monitor'
   readonly name = 'Studio Monitor'
+  readonly description =
+    '縦落ちノーツと鍵盤、リズム・五度圏ポリゴン・スペクトラム・波形を整然と表示するモニター画面です。'
 
   private lastNowMs = 0
   private smoothedBands: number[] = Array(SPECTRUM_BANDS).fill(0)

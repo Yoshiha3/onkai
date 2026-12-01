@@ -22,6 +22,7 @@ describe('ElectronPlatformAdapter', () => {
       loadSettings: vi.fn(async () => ({
         workspaceDir: '/ws',
         activeThemePackIds: ['minimal-light'],
+        visualizerRendererId: 'minimal-flow',
         noteLengthMode: 'last-used' as const,
         noteInputMode: 'click' as const,
         noteDrawKey: 'KeyA',

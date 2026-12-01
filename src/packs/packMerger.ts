@@ -9,7 +9,8 @@ import {
   type SoundPack,
   type SoundPackRef,
   type ThemePack,
-  type VisualizerPreset
+  type VisualizerPreset,
+  type VisualizerThemeIssue
 } from '@core/types'
 
 export const FALLBACK_VISUALIZER_PRESET: VisualizerPreset = {
@@ -92,6 +93,61 @@ export function mergeThemePacks(
     overrideCss: cssParts.join('\n\n'),
     visualizer
   }
+}
+
+/**
+ * Updates active theme pack IDs when switching visualizers:
+ * disables theme packs required only by the previous visualizer (excluding the pinned base),
+ * and enables available theme packs required by the newly selected visualizer.
+ */
+export function applyVisualizerThemeDependencies(
+  currentActiveThemeIds: readonly string[],
+  availableThemePacks: readonly ThemePack[],
+  prevRequiredIds: readonly string[] = [],
+  nextRequiredIds: readonly string[] = [],
+  baseThemePackId = DEFAULT_THEME_PACK_ID
+): string[] {
+  const availableIds = new Set(availableThemePacks.map((p) => p.meta.id))
+  const nextRequiredSet = new Set(nextRequiredIds)
+  const toRemove = new Set(
+    prevRequiredIds.filter((id) => id !== baseThemePackId && !nextRequiredSet.has(id))
+  )
+
+  const result = currentActiveThemeIds.filter((id) => !toRemove.has(id))
+  for (const id of nextRequiredIds) {
+    if (availableIds.has(id) && !result.includes(id)) {
+      result.push(id)
+    }
+  }
+  return result
+}
+
+/**
+ * Reports any theme packs required by the active visualizer that are either
+ * uninstalled ('missing') or currently toggled off ('disabled').
+ */
+export function resolveVisualizerThemeIssues(
+  requiredThemePackIds: readonly string[] | undefined,
+  availableThemePacks: readonly ThemePack[],
+  activeThemePackIds: readonly string[]
+): VisualizerThemeIssue[] {
+  if (!requiredThemePackIds || requiredThemePackIds.length === 0) return []
+  const availableById = new Map(availableThemePacks.map((p) => [p.meta.id, p]))
+  const activeSet = new Set(activeThemePackIds)
+  const issues: VisualizerThemeIssue[] = []
+  const seen = new Set<string>()
+
+  for (const packId of requiredThemePackIds) {
+    if (!packId || seen.has(packId)) continue
+    seen.add(packId)
+    const pack = availableById.get(packId)
+    if (!pack) {
+      issues.push({ packId, reason: 'missing' })
+    } else if (!activeSet.has(packId)) {
+      issues.push({ packId, packName: pack.meta.name, reason: 'disabled' })
+    }
+  }
+  return issues
 }
 
 export type SoundPackCategory = 'both' | 'synth' | 'drum'

@@ -2,6 +2,7 @@ import {
   DEFAULT_NOTE_DRAW_KEY,
   DEFAULT_NOTE_INPUT_MODE,
   DEFAULT_THEME_PACK_ID,
+  DEFAULT_VISUALIZER_RENDERER_ID,
   type AppSettings,
   type ProjectSummary,
   type SoundPack,
@@ -78,6 +79,7 @@ export class MemoryPlatformAdapter implements PlatformAdapter {
     initialSettings: AppSettings = {
       workspaceDir: '/memory/Onkai',
       activeThemePackIds: [DEFAULT_THEME_PACK_ID],
+      visualizerRendererId: DEFAULT_VISUALIZER_RENDERER_ID,
       noteLengthMode: 'last-used',
       noteInputMode: DEFAULT_NOTE_INPUT_MODE,
       noteDrawKey: DEFAULT_NOTE_DRAW_KEY,

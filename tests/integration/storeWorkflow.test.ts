@@ -253,6 +253,7 @@ describe('Store + Codec + Platform + Pack Integration Workflow', () => {
     expect(appliedBgs).toEqual(['#f6f7f9'])
 
     await store.getState().updateSettings({
+      visualizerRendererId: 'studio-monitor',
       noteLengthMode: 'grid-step',
       noteInputMode: 'key',
       noteDrawKey: 'KeyF',
@@ -261,11 +262,13 @@ describe('Store + Codec + Platform + Pack Integration Workflow', () => {
     })
 
     const savedSettings = await platform.loadSettings()
+    expect(store.getState().settings.visualizerRendererId).toBe('studio-monitor')
     expect(store.getState().settings.noteLengthMode).toBe('grid-step')
     expect(store.getState().settings.noteInputMode).toBe('key')
     expect(store.getState().settings.noteDrawKey).toBe('KeyF')
     expect(store.getState().settings.saveMode).toBe('manual')
     expect(store.getState().settings.activeThemePackIds).toEqual(['minimal-light', 'minimal-dark'])
+    expect(savedSettings.visualizerRendererId).toBe('studio-monitor')
     expect(savedSettings.noteLengthMode).toBe('grid-step')
     expect(savedSettings.noteInputMode).toBe('key')
     expect(savedSettings.noteDrawKey).toBe('KeyF')
