@@ -20,6 +20,7 @@ export function StageVisualizer() {
   const activeThemePackIds = useProjectStore((s) => s.settings.activeThemePackIds)
   const availableThemePacks = useProjectStore((s) => s.availableThemePacks)
   const preset = useProjectStore((s) => s.mergedTheme.visualizer)
+  const mergedThemeTokens = useProjectStore((s) => s.mergedTheme.tokens)
   const mergedThemePackIds = useProjectStore((s) => s.mergedTheme.activeThemePackIds)
   const instruments = useProjectStore((s) => s.mergedSounds.instruments)
 
@@ -114,7 +115,7 @@ export function StageVisualizer() {
               waveform: waveformRef.current,
               frequency: frequencyRef.current,
               ripples: ripplesRef.current,
-              theme: themeColorsRef.current
+              theme: { ...themeColorsRef.current, tokens: mergedThemeTokens }
             },
             preset
           )
@@ -126,7 +127,7 @@ export function StageVisualizer() {
 
     rafId = requestAnimationFrame(draw)
     return () => cancelAnimationFrame(rafId)
-  }, [project, preset, activeRenderer])
+  }, [project, preset, activeRenderer, mergedThemeTokens])
 
   return (
     <div className={styles.stage} data-testid="stage-visualizer">
@@ -152,6 +153,13 @@ export function StageVisualizer() {
             data-testid="stage-stop-btn"
           >
             停止
+          </button>
+          <button
+            type="button"
+            onClick={() => setSettingsOpen(true)}
+            data-testid="stage-settings-btn"
+          >
+            設定
           </button>
           <button type="button" onClick={() => setViewMode('edit')} data-testid="exit-stage-btn">
             編集に戻る

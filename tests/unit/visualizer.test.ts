@@ -5,7 +5,10 @@ import { DRUM_LANES } from '@core/types'
 import { FALLBACK_VISUALIZER_PRESET } from '@packs/packMerger'
 import { drawRoundedRect, pitchToVisualYRatio } from '@visualizers/canvasUtils'
 import { MinimalFlowRenderer } from '@visualizers/MinimalFlowRenderer'
-import { StudioMonitorRenderer } from '@visualizers/StudioMonitorRenderer'
+import {
+  STUDIO_MONITOR_THEME_PACK_ID,
+  StudioMonitorRenderer
+} from '@visualizers/StudioMonitorRenderer'
 import {
   buildChromaPolygonIndices,
   buildKeyboardLayout,
@@ -347,5 +350,47 @@ describe('StudioMonitorRenderer', () => {
     const triadTexts = ctx.fillText.mock.calls.map((args) => String(args[0]))
     expect(triadTexts).toContain('3 ACTIVE')
     expect(triadTexts).toContain('C · G · E')
+  })
+
+  it('declares its companion theme pack dependency and applies visualizer-specific tokens', () => {
+    const renderer = new StudioMonitorRenderer()
+    expect(renderer.requiredThemePackIds).toEqual([STUDIO_MONITOR_THEME_PACK_ID])
+
+    const ctx = createMockCanvas2DContext()
+    const project = createEmptyProject()
+    renderer.render(
+      ctx,
+      {
+        width: 1100,
+        height: 640,
+        nowMs: 100,
+        currentTick: 0,
+        isPlaying: false,
+        project,
+        trackColors: ['#3b6ea5'],
+        waveform: new Uint8Array(new ArrayBuffer(64)).fill(128),
+        ripples: [],
+        theme: {
+          surface: '#ffffff',
+          surfaceAlt: '#f1f3f7',
+          border: '#e2e6ed',
+          textPrimary: '#1e2430',
+          textSecondary: '#5c6678',
+          textMuted: '#8c96a8',
+          accent: '#3b6ea5',
+          fontUi: 'sans-serif',
+          fontMono: 'monospace',
+          tokens: {
+            '--viz-monitor-accent': '#2f8f83',
+            '--viz-monitor-chroma': '#7b63a8',
+            '--viz-monitor-panel-radius': '14'
+          }
+        }
+      },
+      FALLBACK_VISUALIZER_PRESET
+    )
+
+    // Panel corners use the custom radius token (14)
+    expect(ctx.arcTo.mock.calls.some((args) => args[4] === 14)).toBe(true)
   })
 })

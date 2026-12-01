@@ -71,8 +71,19 @@ describe('Theme & Sound Pack + Settings Pipeline (Integration)', () => {
 
     const themes = loadAllThemePacks(builtinThemesDir, join(tempRoot, 'themes'))
     expect(themes.map((p) => p.meta.id)).toEqual(
-      expect.arrayContaining(['minimal-light', 'minimal-dark', 'custom-accent'])
+      expect.arrayContaining([
+        'minimal-light',
+        'minimal-dark',
+        'studio-monitor-theme',
+        'custom-accent'
+      ])
     )
+
+    // Layering studio-monitor-theme over minimal-dark adds monitor tokens without changing base app colors
+    const monitorOnDark = mergeThemePacks(themes, ['minimal-dark', 'studio-monitor-theme'])
+    expect(monitorOnDark.tokens['--bg-app']).toBe('#16191f')
+    expect(monitorOnDark.tokens['--viz-monitor-accent']).toBe('#2f8f83')
+    expect(monitorOnDark.tokens['--viz-monitor-chroma']).toBe('#7b63a8')
 
     const sounds = loadAllSoundPacks(builtinSoundsDir, join(tempRoot, 'sounds'))
     expect(sounds.map((p) => p.meta.id)).toEqual(

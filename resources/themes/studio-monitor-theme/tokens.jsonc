@@ -1,0 +1,6 @@
+{
+  // Studio Monitor 固有トークン（アプリ全体のライト／ダーク配色には影響しません）
+  "--viz-monitor-accent": "#2f8f83",
+  "--viz-monitor-chroma": "#7b63a8",
+  "--viz-monitor-panel-radius": "12"
+}

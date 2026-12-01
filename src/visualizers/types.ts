@@ -18,6 +18,8 @@ export interface VisualizerThemeColors {
   accent: string
   fontUi: string
   fontMono: string
+  /** Merged CSS custom property tokens from active theme packs for visualizer-specific styling */
+  readonly tokens?: Readonly<Record<string, string>>
 }
 
 export interface VisualizerFrameState {

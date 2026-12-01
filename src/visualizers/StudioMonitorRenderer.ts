@@ -62,13 +62,39 @@ function isDarkHexColor(hex: string): boolean {
   return luminance < 128
 }
 
+export const STUDIO_MONITOR_THEME_PACK_ID = 'studio-monitor-theme'
+
+interface ResolvedMonitorTheme extends VisualizerThemeColors {
+  chromaAccent: string
+  panelRadius: number
+}
+
+function parseRadiusToken(raw: string | undefined, fallback: number): number {
+  if (!raw) return fallback
+  const parsed = Number.parseFloat(raw)
+  if (!Number.isFinite(parsed)) return fallback
+  return Math.max(0, Math.min(24, parsed))
+}
+
 function resolveTheme(
   theme: VisualizerThemeColors | undefined,
   preset: VisualizerPreset
-): VisualizerThemeColors {
-  if (theme) return theme
-  const base = isDarkHexColor(preset.background) ? FALLBACK_THEME_DARK : FALLBACK_THEME_LIGHT
-  return { ...base, accent: preset.waveColor || base.accent }
+): ResolvedMonitorTheme {
+  const base = theme
+    ? theme
+    : {
+        ...(isDarkHexColor(preset.background) ? FALLBACK_THEME_DARK : FALLBACK_THEME_LIGHT),
+        accent:
+          preset.waveColor ||
+          (isDarkHexColor(preset.background)
+            ? FALLBACK_THEME_DARK.accent
+            : FALLBACK_THEME_LIGHT.accent)
+      }
+  const tokens = base.tokens
+  const accent = tokens?.['--viz-monitor-accent']?.trim() || base.accent
+  const chromaAccent = tokens?.['--viz-monitor-chroma']?.trim() || accent
+  const panelRadius = parseRadiusToken(tokens?.['--viz-monitor-panel-radius'], PANEL_RADIUS)
+  return { ...base, accent, chromaAccent, panelRadius }
 }
 
 function truncateText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string {
@@ -131,6 +157,7 @@ export class StudioMonitorRenderer implements VisualizerRenderer {
   readonly name = 'Studio Monitor'
   readonly description =
     '縦落ちノーツと鍵盤、リズム・五度圏ポリゴン・スペクトラム・波形を整然と表示するモニター画面です。'
+  readonly requiredThemePackIds = [STUDIO_MONITOR_THEME_PACK_ID] as const
 
   private lastNowMs = 0
   private smoothedBands: number[] = Array(SPECTRUM_BANDS).fill(0)
@@ -288,12 +315,12 @@ export class StudioMonitorRenderer implements VisualizerRenderer {
   private beginPanel(
     ctx: CanvasRenderingContext2D,
     rect: PanelRect,
-    theme: VisualizerThemeColors,
+    theme: ResolvedMonitorTheme,
     title: string,
     badge?: { text: string; highlight?: boolean }
   ): PanelRect {
     ctx.save()
-    drawRoundedRect(ctx, rect.x, rect.y, rect.w, rect.h, PANEL_RADIUS)
+    drawRoundedRect(ctx, rect.x, rect.y, rect.w, rect.h, theme.panelRadius)
     ctx.fillStyle = theme.surface
     ctx.fill()
     ctx.strokeStyle = theme.border
@@ -340,7 +367,7 @@ export class StudioMonitorRenderer implements VisualizerRenderer {
     rect: PanelRect,
     frame: VisualizerFrameState,
     preset: VisualizerPreset,
-    theme: VisualizerThemeColors,
+    theme: ResolvedMonitorTheme,
     audibleIds: ReadonlySet<string>
   ): void {
     const { project, currentTick, trackColors } = frame
@@ -543,7 +570,7 @@ export class StudioMonitorRenderer implements VisualizerRenderer {
     ctx: CanvasRenderingContext2D,
     rect: PanelRect,
     frame: VisualizerFrameState,
-    theme: VisualizerThemeColors
+    theme: ResolvedMonitorTheme
   ): void {
     const { project, currentTick } = frame
     const totalTicks = Math.max(TICKS_PER_BAR, project.bars * TICKS_PER_BAR)
@@ -640,7 +667,7 @@ export class StudioMonitorRenderer implements VisualizerRenderer {
     ctx: CanvasRenderingContext2D,
     rect: PanelRect,
     frame: VisualizerFrameState,
-    theme: VisualizerThemeColors,
+    theme: ResolvedMonitorTheme,
     drumTracks: readonly Track[]
   ): void {
     const currentBarIndex = Math.max(
@@ -775,10 +802,11 @@ export class StudioMonitorRenderer implements VisualizerRenderer {
     ctx: CanvasRenderingContext2D,
     rect: PanelRect,
     frame: VisualizerFrameState,
-    theme: VisualizerThemeColors,
+    theme: ResolvedMonitorTheme,
     liveChromaPcs: ReadonlySet<number>,
     isWide: boolean
   ): void {
+    const chromaColor = theme.chromaAccent
     const inner = this.beginPanel(ctx, rect, theme, 'CHROMA', {
       text: 'FIFTHS',
       highlight: frame.isPlaying && liveChromaPcs.size > 0
@@ -817,14 +845,14 @@ export class StudioMonitorRenderer implements VisualizerRenderer {
       ctx,
       buildChromaPolygonIndices(trailingPcs),
       vertexPos,
-      theme.accent,
+      chromaColor,
       0.11,
       0.34,
       1.2
     )
 
     const liveIndices = buildChromaPolygonIndices(Array.from(liveChromaPcs))
-    drawChromaPolygon(ctx, liveIndices, vertexPos, theme.accent, 0.22, 0.92, 1.8)
+    drawChromaPolygon(ctx, liveIndices, vertexPos, chromaColor, 0.22, 0.92, 1.8)
 
     // 3. Twelve pitch-class nodes & labels around the Circle of Fifths
     const fontSize = Math.max(7.5, Math.min(10, minDim * 0.068))
@@ -918,7 +946,7 @@ export class StudioMonitorRenderer implements VisualizerRenderer {
   private renderSpectrumPanel(
     ctx: CanvasRenderingContext2D,
     rect: PanelRect,
-    theme: VisualizerThemeColors
+    theme: ResolvedMonitorTheme
   ): void {
     const inner = this.beginPanel(ctx, rect, theme, 'SPECTRUM', { text: `${SPECTRUM_BANDS} BAND` })
     const labelH = 14
@@ -979,7 +1007,7 @@ export class StudioMonitorRenderer implements VisualizerRenderer {
     rect: PanelRect,
     frame: VisualizerFrameState,
     preset: VisualizerPreset,
-    theme: VisualizerThemeColors,
+    theme: ResolvedMonitorTheme,
     rms: number
   ): void {
     const inner = this.beginPanel(ctx, rect, theme, 'OSCILLOSCOPE', {
@@ -1003,6 +1031,8 @@ export class StudioMonitorRenderer implements VisualizerRenderer {
 
     const wf = frame.waveform
     if (wf.length > 1) {
+      const waveColor =
+        theme.tokens?.['--viz-monitor-accent']?.trim() || preset.waveColor || theme.accent
       const startIdx = findZeroCrossingIndex(wf)
       const sampleCount = Math.max(2, Math.floor(wf.length * 0.5))
       const stepX = inner.w / (sampleCount - 1)
@@ -1016,7 +1046,7 @@ export class StudioMonitorRenderer implements VisualizerRenderer {
       }
       ctx.lineTo(inner.x + inner.w, midY)
       ctx.closePath()
-      ctx.fillStyle = preset.waveColor || theme.accent
+      ctx.fillStyle = waveColor
       ctx.globalAlpha = 0.14
       ctx.fill()
 
@@ -1029,7 +1059,7 @@ export class StudioMonitorRenderer implements VisualizerRenderer {
         if (i === 0) ctx.moveTo(x, y)
         else ctx.lineTo(x, y)
       }
-      ctx.strokeStyle = preset.waveColor || theme.accent
+      ctx.strokeStyle = waveColor
       ctx.globalAlpha = 0.95
       ctx.lineWidth = 1.8
       ctx.stroke()
@@ -1043,7 +1073,7 @@ export class StudioMonitorRenderer implements VisualizerRenderer {
     ctx: CanvasRenderingContext2D,
     rect: PanelRect,
     frame: VisualizerFrameState,
-    theme: VisualizerThemeColors,
+    theme: ResolvedMonitorTheme,
     audibleIds: ReadonlySet<string>
   ): void {
     const { tracks } = frame.project
