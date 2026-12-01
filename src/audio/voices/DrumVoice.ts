@@ -1,8 +1,20 @@
 import { resolveDrumLanes } from '@core/drumKits'
-import type { DrumMetallicParams, DrumNoiseParams, DrumToneParams } from '@core/types'
+import type {
+  DrumMetallicParams,
+  DrumNoiseFilterType,
+  DrumNoiseParams,
+  DrumToneParams,
+  SynthWaveform
+} from '@core/types'
 import type { AudioVoice, VoiceTriggerParams } from '../types'
 
 const NOISE_BUFFER_DURATION_SEC = 2.4
+const VALID_WAVEFORMS = new Set<SynthWaveform>(['sine', 'square', 'sawtooth', 'triangle'])
+const VALID_NOISE_FILTERS = new Set<DrumNoiseFilterType>(['highpass', 'bandpass', 'lowpass'])
+
+function safeNumber(value: unknown, fallback: number): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : fallback
+}
 
 function createNoiseBuffer(context: BaseAudioContext, durationSeconds: number): AudioBuffer {
   const length = Math.max(1, Math.floor(context.sampleRate * durationSeconds))
@@ -33,9 +45,10 @@ export class DrumVoice implements AudioVoice {
     const lane = lanes[pitch]
     if (!lane) return
 
-    const kitScale = instrument?.drum?.gainScale ?? 1.0
-    const laneScale = lane.gainScale ?? 1.0
-    const baseGain = Math.max(0.05, Math.min(1, velocity)) * 0.6 * kitScale * laneScale
+    const kitScale = safeNumber(instrument?.drum?.gainScale, 1.0)
+    const laneScale = safeNumber(lane.gainScale, 1.0)
+    const baseGain =
+      Math.max(0.05, Math.min(1, safeNumber(velocity, 0.8))) * 0.6 * kitScale * laneScale
 
     if (lane.tone) {
       this.triggerTone(context, destination, startTime, baseGain, lane.tone)
@@ -57,14 +70,19 @@ export class DrumVoice implements AudioVoice {
   ): void {
     const osc = context.createOscillator()
     const env = context.createGain()
-    const decay = Math.max(0.015, cfg.decay)
-    const startFreq = Math.max(20, cfg.startFreq)
-    const gainLevel = Math.max(0.001, baseGain * (cfg.gain ?? 1.0))
+    const decay = Math.max(0.015, safeNumber(cfg.decay, 0.15))
+    const startFreq = Math.max(20, safeNumber(cfg.startFreq, 120))
+    const gainLevel = Math.max(0.001, baseGain * safeNumber(cfg.gain, 1.0))
 
-    osc.type = cfg.waveform
+    osc.type = VALID_WAVEFORMS.has(cfg.waveform) ? cfg.waveform : 'sine'
     osc.frequency.setValueAtTime(startFreq, time)
-    if (typeof cfg.endFreq === 'number' && cfg.endFreq > 0 && cfg.endFreq !== startFreq) {
-      const pitchDecay = Math.max(0.005, cfg.pitchDecay ?? decay * 0.5)
+    if (
+      typeof cfg.endFreq === 'number' &&
+      Number.isFinite(cfg.endFreq) &&
+      cfg.endFreq > 0 &&
+      cfg.endFreq !== startFreq
+    ) {
+      const pitchDecay = Math.max(0.005, safeNumber(cfg.pitchDecay, decay * 0.5))
       osc.frequency.exponentialRampToValueAtTime(Math.max(20, cfg.endFreq), time + pitchDecay)
     }
 
@@ -85,22 +103,28 @@ export class DrumVoice implements AudioVoice {
     cfg: DrumNoiseParams
   ): void {
     const offsets = cfg.burstOffsets && cfg.burstOffsets.length > 0 ? cfg.burstOffsets : [0]
-    const decay = Math.max(0.015, cfg.decay)
-    const startFreq = Math.max(40, cfg.filterFreq)
-    const gainLevel = Math.max(0.001, baseGain * (cfg.gain ?? 0.6))
+    const decay = Math.max(0.015, safeNumber(cfg.decay, 0.12))
+    const startFreq = Math.max(40, safeNumber(cfg.filterFreq, 1200))
+    const gainLevel = Math.max(0.001, baseGain * safeNumber(cfg.gain, 0.6))
+    const filterType = VALID_NOISE_FILTERS.has(cfg.filterType) ? cfg.filterType : 'highpass'
 
     for (const offset of offsets) {
-      const t = time + Math.max(0, offset)
+      const t = time + Math.max(0, safeNumber(offset, 0))
       const noise = context.createBufferSource()
       noise.buffer = this.getNoiseBuffer(context)
+      noise.loop = true
 
       const filter = context.createBiquadFilter()
-      filter.type = cfg.filterType
+      filter.type = filterType
       filter.frequency.setValueAtTime(startFreq, t)
-      if (typeof cfg.filterEndFreq === 'number' && cfg.filterEndFreq > 0) {
+      if (
+        typeof cfg.filterEndFreq === 'number' &&
+        Number.isFinite(cfg.filterEndFreq) &&
+        cfg.filterEndFreq > 0
+      ) {
         filter.frequency.exponentialRampToValueAtTime(Math.max(40, cfg.filterEndFreq), t + decay)
       }
-      if (typeof cfg.filterQ === 'number' && cfg.filterQ > 0) {
+      if (typeof cfg.filterQ === 'number' && Number.isFinite(cfg.filterQ) && cfg.filterQ > 0) {
         filter.Q.setValueAtTime(cfg.filterQ, t)
       }
 
@@ -124,12 +148,12 @@ export class DrumVoice implements AudioVoice {
     cfg: DrumMetallicParams
   ): void {
     if (cfg.freqs.length === 0) return
-    const decay = Math.max(0.02, cfg.decay)
-    const gainLevel = Math.max(0.001, baseGain * (cfg.gain ?? 0.1))
+    const decay = Math.max(0.02, safeNumber(cfg.decay, 0.5))
+    const gainLevel = Math.max(0.001, baseGain * safeNumber(cfg.gain, 0.1))
 
     const hp = context.createBiquadFilter()
     hp.type = 'highpass'
-    hp.frequency.setValueAtTime(Math.max(40, cfg.filterFreq ?? 3200), time)
+    hp.frequency.setValueAtTime(Math.max(40, safeNumber(cfg.filterFreq, 3200)), time)
 
     const env = context.createGain()
     env.gain.setValueAtTime(0.0001, time)
@@ -140,6 +164,7 @@ export class DrumVoice implements AudioVoice {
     env.connect(destination)
 
     for (const freq of cfg.freqs) {
+      if (typeof freq !== 'number' || !Number.isFinite(freq)) continue
       const osc = context.createOscillator()
       osc.type = 'square'
       osc.frequency.setValueAtTime(Math.max(20, freq), time)

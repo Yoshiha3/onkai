@@ -1,16 +1,19 @@
 import { secondsToTicks, ticksToSeconds } from '@core/musicMath'
 import { getTrackTypeSpec } from '@core/trackTypes'
 import { TICKS_PER_BAR, type InstrumentDef, type Project, type Track } from '@core/types'
-import { collectScheduledNotes } from './scheduler'
+import { collectScheduledNotes, computeNoteDurationSeconds, MASTER_GAIN } from './scheduler'
 import type { NoteTriggerEvent } from './types'
 import { createDefaultVoiceRegistry, type VoiceRegistry } from './VoiceRegistry'
 
 const LOOKAHEAD_MS = 25
 const SCHEDULE_AHEAD_SEC = 0.12
+const STOP_FADE_SEC = 0.015
 
 export class AudioEngine {
   private context: AudioContext | null = null
   private masterGain: GainNode | null = null
+  private playbackBus: GainNode | null = null
+  private trackGainNodes = new Map<string, GainNode>()
   private analyser: AnalyserNode | null = null
   private readonly voiceRegistry: VoiceRegistry
 
@@ -42,7 +45,7 @@ export class AudioEngine {
       const AudioCtx = window.AudioContext
       this.context = new AudioCtx()
       this.masterGain = this.context.createGain()
-      this.masterGain.gain.value = 0.85
+      this.masterGain.gain.value = MASTER_GAIN
 
       this.analyser = this.context.createAnalyser()
       this.analyser.fftSize = 1024
@@ -55,6 +58,62 @@ export class AudioEngine {
       void this.context.resume()
     }
     return this.context
+  }
+
+  private ensurePlaybackBus(ctx: AudioContext): GainNode {
+    if (!this.playbackBus) {
+      const bus = ctx.createGain()
+      bus.gain.value = 1
+      if (this.masterGain) {
+        bus.connect(this.masterGain)
+      }
+      this.playbackBus = bus
+    }
+    return this.playbackBus
+  }
+
+  private getTrackGainNode(ctx: AudioContext, track: Track): GainNode {
+    const bus = this.ensurePlaybackBus(ctx)
+    let node = this.trackGainNodes.get(track.id)
+    if (!node) {
+      node = ctx.createGain()
+      node.connect(bus)
+      this.trackGainNodes.set(track.id, node)
+    }
+    node.gain.value = track.volume
+    return node
+  }
+
+  private resetPlaybackBus(): void {
+    const prevBus = this.playbackBus
+    this.playbackBus = null
+    this.trackGainNodes.clear()
+    if (!prevBus) return
+
+    if (
+      this.context &&
+      typeof prevBus.gain.setValueAtTime === 'function' &&
+      typeof prevBus.gain.linearRampToValueAtTime === 'function'
+    ) {
+      const now = this.context.currentTime
+      prevBus.gain.setValueAtTime(prevBus.gain.value, now)
+      prevBus.gain.linearRampToValueAtTime(0, now + STOP_FADE_SEC)
+      if (typeof prevBus.disconnect === 'function') {
+        setTimeout(() => {
+          try {
+            prevBus.disconnect()
+          } catch {
+            // Ignore disconnect failures after context close
+          }
+        }, 30)
+      }
+      return
+    }
+
+    prevBus.gain.value = 0
+    if (typeof prevBus.disconnect === 'function') {
+      prevBus.disconnect()
+    }
   }
 
   onNoteTrigger(listener: (event: NoteTriggerEvent) => void): () => void {
@@ -115,6 +174,9 @@ export class AudioEngine {
     if (this.context) {
       this.lastTickUpdateTime = this.context.currentTime
     }
+    if (this.isPlaying) {
+      this.resetPlaybackBus()
+    }
   }
 
   play(): void {
@@ -149,6 +211,7 @@ export class AudioEngine {
       clearInterval(this.timerId)
       this.timerId = null
     }
+    this.resetPlaybackBus()
     this.notifyPlayStateChange(false)
   }
 
@@ -215,11 +278,9 @@ export class AudioEngine {
 
       const deltaTicks = item.absTick - playheadAbsTick
       const startTime = Math.max(now, now + ticksToSeconds(deltaTicks, project.bpm))
-      const durationSeconds = Math.max(0.03, ticksToSeconds(item.note.durationTick, project.bpm))
+      const durationSeconds = computeNoteDurationSeconds(item.note.durationTick, project.bpm)
 
-      const trackGain = ctx.createGain()
-      trackGain.gain.value = item.track.volume
-      trackGain.connect(this.masterGain)
+      const trackGain = this.getTrackGainNode(ctx, item.track)
 
       const voice = this.voiceRegistry.get(item.track.type)
       voice.trigger({
@@ -248,6 +309,9 @@ export class AudioEngine {
 
   dispose(): void {
     this.stop()
+    this.resetPlaybackBus()
+    this.listeners.clear()
+    this.playStateListeners.clear()
     if (this.context) {
       void this.context.close()
       this.context = null

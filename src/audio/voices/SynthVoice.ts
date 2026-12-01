@@ -1,6 +1,8 @@
 import { midiToFrequency } from '@core/musicMath'
-import type { SynthParams } from '@core/types'
+import type { SynthParams, SynthWaveform } from '@core/types'
 import type { AudioVoice, VoiceTriggerParams } from '../types'
+
+const VALID_WAVEFORMS = new Set<SynthWaveform>(['sine', 'square', 'sawtooth', 'triangle'])
 
 const DEFAULT_SYNTH: SynthParams = {
   waveform: 'sine',
@@ -11,6 +13,10 @@ const DEFAULT_SYNTH: SynthParams = {
   gainScale: 0.85
 }
 
+function safeNumber(value: unknown, fallback: number): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : fallback
+}
+
 export class SynthVoice implements AudioVoice {
   readonly type = 'synth' as const
 
@@ -19,32 +25,43 @@ export class SynthVoice implements AudioVoice {
     const cfg = instrument?.synth ?? DEFAULT_SYNTH
 
     const osc = context.createOscillator()
-    osc.type = cfg.waveform
+    osc.type = VALID_WAVEFORMS.has(cfg.waveform) ? cfg.waveform : DEFAULT_SYNTH.waveform
     osc.frequency.setValueAtTime(midiToFrequency(pitch), startTime)
-    if (cfg.detuneCents) {
+    if (
+      typeof cfg.detuneCents === 'number' &&
+      Number.isFinite(cfg.detuneCents) &&
+      cfg.detuneCents !== 0
+    ) {
       osc.detune.setValueAtTime(cfg.detuneCents, startTime)
     }
 
     const env = context.createGain()
-    const peakGain = Math.max(0.001, velocity * (cfg.gainScale ?? 0.8) * 0.35)
-    const sustainGain = Math.max(0.0005, peakGain * cfg.sustain)
+    const safeVelocity = Math.max(0, Math.min(1, safeNumber(velocity, 0.8)))
+    const gainScale = Math.max(0, safeNumber(cfg.gainScale, 0.8))
+    const sustain = Math.max(0, Math.min(1, safeNumber(cfg.sustain, DEFAULT_SYNTH.sustain)))
+    const peakGain = Math.max(0.001, safeVelocity * gainScale * 0.35)
+    const sustainGain = Math.max(0.0005, peakGain * sustain)
 
-    const attackEnd = startTime + Math.max(0.002, cfg.attack)
-    const decayEnd = attackEnd + Math.max(0.005, cfg.decay)
-    const noteOffTime = Math.max(attackEnd, startTime + durationSeconds)
-    const releaseEnd = noteOffTime + Math.max(0.01, cfg.release)
+    const attackEnd = startTime + Math.max(0.002, safeNumber(cfg.attack, DEFAULT_SYNTH.attack))
+    const decayEnd = attackEnd + Math.max(0.005, safeNumber(cfg.decay, DEFAULT_SYNTH.decay))
+    const noteOffTime = Math.max(attackEnd, startTime + Math.max(0.005, durationSeconds))
+    const releaseEnd = noteOffTime + Math.max(0.01, safeNumber(cfg.release, DEFAULT_SYNTH.release))
 
     env.gain.setValueAtTime(0.0001, startTime)
     env.gain.linearRampToValueAtTime(peakGain, attackEnd)
     if (decayEnd < noteOffTime) {
       env.gain.exponentialRampToValueAtTime(sustainGain, decayEnd)
       env.gain.setValueAtTime(sustainGain, noteOffTime)
-    } else {
+    } else if (noteOffTime > attackEnd) {
       env.gain.exponentialRampToValueAtTime(sustainGain, noteOffTime)
     }
     env.gain.exponentialRampToValueAtTime(0.0001, releaseEnd)
 
-    if (cfg.filterCutoff && cfg.filterCutoff > 0) {
+    if (
+      typeof cfg.filterCutoff === 'number' &&
+      Number.isFinite(cfg.filterCutoff) &&
+      cfg.filterCutoff > 0
+    ) {
       const filter = context.createBiquadFilter()
       filter.type = 'lowpass'
       filter.frequency.setValueAtTime(cfg.filterCutoff, startTime)

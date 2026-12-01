@@ -1,7 +1,15 @@
-import { getAudibleTrackIds, ticksToSeconds } from '@core/musicMath'
+import { ticksToSeconds } from '@core/musicMath'
 import { TICKS_PER_BAR, type InstrumentDef, type Project } from '@core/types'
+import {
+  collectScheduledNotes,
+  computeNoteDurationSeconds,
+  estimateVoiceTailSeconds,
+  MASTER_GAIN
+} from '../scheduler'
 import type { AudioExporter } from '../types'
 import { createDefaultVoiceRegistry, type VoiceRegistry } from '../VoiceRegistry'
+
+const MIN_EXPORT_TAIL_SEC = 0.8
 
 function writeString(view: DataView, offset: number, str: string): void {
   for (let i = 0; i < str.length; i++) {
@@ -84,42 +92,50 @@ export class WavExporter implements AudioExporter {
   async export(project: Project, instruments: readonly InstrumentDef[]): Promise<Uint8Array> {
     const sampleRate = 44100
     const totalTicks = project.bars * TICKS_PER_BAR
-    // Add 0.8s tail so note releases ring out cleanly
-    const durationSec = ticksToSeconds(totalTicks, project.bpm) + 0.8
-    const frameCount = Math.ceil(durationSec * sampleRate)
+    const scheduled = collectScheduledNotes({ ...project, loopEnabled: false }, 0, totalTicks)
+    const instrumentById = new Map(instruments.map((inst) => [inst.id, inst]))
 
+    let renderDurationSec = ticksToSeconds(totalTicks, project.bpm) + MIN_EXPORT_TAIL_SEC
+    const triggerItems = scheduled.flatMap((item) => {
+      const instrument = instrumentById.get(item.track.instrumentId)
+      if (!instrument) return []
+      const startTime = ticksToSeconds(item.absTick, project.bpm)
+      const durationSeconds = computeNoteDurationSeconds(item.note.durationTick, project.bpm)
+      const tailSec = estimateVoiceTailSeconds(item.track.type, item.note.pitch, instrument)
+      const noteEndSec =
+        item.track.type === 'drum' ? startTime + tailSec : startTime + durationSeconds + tailSec
+      if (noteEndSec > renderDurationSec) {
+        renderDurationSec = noteEndSec
+      }
+      return [{ track: item.track, note: item.note, instrument, startTime, durationSeconds }]
+    })
+
+    const frameCount = Math.ceil(renderDurationSec * sampleRate)
     const offline = new OfflineAudioContext(2, frameCount, sampleRate)
     const masterGain = offline.createGain()
-    masterGain.gain.value = 0.85
+    masterGain.gain.value = MASTER_GAIN
     masterGain.connect(offline.destination)
 
-    const audibleIds = getAudibleTrackIds(project.tracks)
-
-    for (const track of project.tracks) {
-      if (!audibleIds.has(track.id) || track.volume <= 0.001) continue
-      const instrument = instruments.find((i) => i.id === track.instrumentId)
-      if (!instrument) continue
-
-      const trackGain = offline.createGain()
-      trackGain.gain.value = track.volume
-      trackGain.connect(masterGain)
-
-      const voice = this.voiceRegistry.get(track.type)
-
-      for (const note of track.notes) {
-        if (note.startTick >= totalTicks) continue
-        const startTime = ticksToSeconds(note.startTick, project.bpm)
-        const durationSeconds = Math.max(0.03, ticksToSeconds(note.durationTick, project.bpm))
-        voice.trigger({
-          context: offline,
-          destination: trackGain,
-          pitch: note.pitch,
-          startTime,
-          durationSeconds,
-          velocity: note.velocity,
-          instrument
-        })
+    const trackGains = new Map<string, GainNode>()
+    for (const item of triggerItems) {
+      let trackGain = trackGains.get(item.track.id)
+      if (!trackGain) {
+        trackGain = offline.createGain()
+        trackGain.gain.value = item.track.volume
+        trackGain.connect(masterGain)
+        trackGains.set(item.track.id, trackGain)
       }
+
+      const voice = this.voiceRegistry.get(item.track.type)
+      voice.trigger({
+        context: offline,
+        destination: trackGain,
+        pitch: item.note.pitch,
+        startTime: item.startTime,
+        durationSeconds: item.durationSeconds,
+        velocity: item.note.velocity,
+        instrument: item.instrument
+      })
     }
 
     const rendered = await offline.startRendering()

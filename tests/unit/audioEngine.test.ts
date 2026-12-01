@@ -25,6 +25,7 @@ function createFakeAudioContext() {
   }> = []
   const bufferSources: Array<{
     buffer: unknown
+    loop?: boolean
     connect: ReturnType<typeof vi.fn>
     start: ReturnType<typeof vi.fn>
     stop: ReturnType<typeof vi.fn>
@@ -240,6 +241,7 @@ describe('SynthVoice & DrumVoice', () => {
     })
     expect(cymbalCtx._oscillators.filter((o) => o.type === 'square')).toHaveLength(6)
     expect(cymbalCtx._bufferSources).toHaveLength(1)
+    expect(cymbalCtx._bufferSources[0].loop).toBe(true)
     expect(cymbalCtx._filters.length).toBeGreaterThanOrEqual(2)
 
     // Verify custom data-driven drum kit with a custom lane (pitch 9 when inherited)
@@ -313,9 +315,10 @@ describe('AudioEngine', () => {
     ctx.currentTime = 0.5
     expect(Math.round(engine.getCurrentTick())).toBe(PPQN)
 
-    // Pause freezes playhead
+    // Pause freezes playhead and fades down the active playback bus
     engine.pause()
     expect(engine.getIsPlaying()).toBe(false)
+    expect(ctx._gains[1].gain.linearRampToValueAtTime).toHaveBeenCalledWith(0, expect.any(Number))
     ctx.currentTime = 2.0
     expect(Math.round(engine.getCurrentTick())).toBe(PPQN)
 
@@ -444,5 +447,27 @@ describe('WavExporter.export', () => {
     missingProject.tracks[1].muted = true
     await exporter.export(missingProject, INSTRUMENTS)
     expect(silentCtx._oscillators).toHaveLength(0)
+
+    // Long cymbal hit near bar end extends render frame count beyond fixed +0.8s tail
+    const cymbalCtx = createFakeAudioContext()
+    const cymbalOfflineMock = vi.fn(() => ({
+      ...cymbalCtx,
+      startRendering: vi.fn(async () => renderedBuffer)
+    }))
+    vi.stubGlobal('OfflineAudioContext', cymbalOfflineMock)
+
+    const cymbalProject = createSampleProject(false)
+    cymbalProject.tracks[0].muted = true
+    cymbalProject.tracks[1].notes = [
+      { id: 'c1', pitch: 8, startTick: TICKS_PER_BAR - PPQN, durationTick: 120, velocity: 0.9 }
+    ]
+    await exporter.export(cymbalProject, INSTRUMENTS)
+    // 1 bar at 120 BPM = 2.0s; cymbal at beat 4 (1.5s) + 1.85s decay + 0.06s = 3.41s > 2.8s
+    const [, renderedFrames, sampleRate] = cymbalOfflineMock.mock.calls[0] as unknown as [
+      number,
+      number,
+      number
+    ]
+    expect(renderedFrames / sampleRate).toBeGreaterThan(3.3)
   })
 })
