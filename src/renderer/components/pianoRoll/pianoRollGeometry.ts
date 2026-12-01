@@ -1,6 +1,14 @@
 import { clamp } from '@core/musicMath'
 import { TRACK_TYPE_SPECS } from '@core/trackTypes'
 import { PPQN, TICKS_PER_BAR, type Note } from '@core/types'
+import {
+  clampPxPerBeat,
+  DEFAULT_PX_PER_BEAT,
+  MAX_PX_PER_BEAT,
+  MIN_PX_PER_BEAT
+} from '../../store/helpers'
+
+export { clampPxPerBeat, DEFAULT_PX_PER_BEAT, MAX_PX_PER_BEAT, MIN_PX_PER_BEAT }
 
 export const KEY_COL_WIDTH = 72
 export const RULER_HEIGHT = 26
@@ -10,19 +18,12 @@ export const SYNTH_ROW_HEIGHT = 22
 export const DRUM_ROW_HEIGHT = 38
 export const CREATE_DRAG_THRESHOLD_PX = 8
 
-export const DEFAULT_PX_PER_BEAT = 84
-export const MIN_PX_PER_BEAT = 32
-export const MAX_PX_PER_BEAT = 240
 export const ZOOM_BUTTON_STEP = 16
 export const PINCH_ZOOM_SENSITIVITY = 0.008
 
 export const AUTO_SCROLL_EDGE_PX = 36
 export const AUTO_SCROLL_MAX_SPEED_PX = 18
 export const PLAYHEAD_ANCHOR_RATIO = 0.28
-
-export function clampPxPerBeat(pxPerBeat: number): number {
-  return Math.round(clamp(pxPerBeat, MIN_PX_PER_BEAT, MAX_PX_PER_BEAT) * 100) / 100
-}
 
 export function computePinchZoomPxPerBeat(currentPxPerBeat: number, deltaY: number): number {
   const factor = Math.exp(-deltaY * PINCH_ZOOM_SENSITIVITY)
@@ -59,36 +60,32 @@ export function computeScrollLeftForTick(params: {
   return clamp(Math.round(target), 0, maxScrollLeft)
 }
 
+function computeAxisEdgeDelta(pos: number, lowEdge: number, highEdge: number): number {
+  if (pos < lowEdge) {
+    const ratio = clamp((lowEdge - pos) / AUTO_SCROLL_EDGE_PX, 0, 1)
+    return -Math.ceil(ratio * AUTO_SCROLL_MAX_SPEED_PX)
+  }
+  if (pos > highEdge) {
+    const ratio = clamp((pos - highEdge) / AUTO_SCROLL_EDGE_PX, 0, 1)
+    return Math.ceil(ratio * AUTO_SCROLL_MAX_SPEED_PX)
+  }
+  return 0
+}
+
 export function computeEdgeAutoScrollDelta(
   viewX: number,
   viewY: number,
   viewW: number,
   viewH: number
 ): { dx: number; dy: number } {
-  let dx = 0
-  let dy = 0
-
-  const leftEdge = KEY_COL_WIDTH + AUTO_SCROLL_EDGE_PX
-  const rightEdge = viewW - AUTO_SCROLL_EDGE_PX
-  if (viewX < leftEdge) {
-    const ratio = clamp((leftEdge - viewX) / AUTO_SCROLL_EDGE_PX, 0, 1.5)
-    dx = -Math.ceil(Math.min(1, ratio) * AUTO_SCROLL_MAX_SPEED_PX)
-  } else if (viewX > rightEdge) {
-    const ratio = clamp((viewX - rightEdge) / AUTO_SCROLL_EDGE_PX, 0, 1.5)
-    dx = Math.ceil(Math.min(1, ratio) * AUTO_SCROLL_MAX_SPEED_PX)
+  return {
+    dx: computeAxisEdgeDelta(
+      viewX,
+      KEY_COL_WIDTH + AUTO_SCROLL_EDGE_PX,
+      viewW - AUTO_SCROLL_EDGE_PX
+    ),
+    dy: computeAxisEdgeDelta(viewY, RULER_HEIGHT + AUTO_SCROLL_EDGE_PX, viewH - AUTO_SCROLL_EDGE_PX)
   }
-
-  const topEdge = RULER_HEIGHT + AUTO_SCROLL_EDGE_PX
-  const bottomEdge = viewH - AUTO_SCROLL_EDGE_PX
-  if (viewY < topEdge) {
-    const ratio = clamp((topEdge - viewY) / AUTO_SCROLL_EDGE_PX, 0, 1.5)
-    dy = -Math.ceil(Math.min(1, ratio) * AUTO_SCROLL_MAX_SPEED_PX)
-  } else if (viewY > bottomEdge) {
-    const ratio = clamp((viewY - bottomEdge) / AUTO_SCROLL_EDGE_PX, 0, 1.5)
-    dy = Math.ceil(Math.min(1, ratio) * AUTO_SCROLL_MAX_SPEED_PX)
-  }
-
-  return { dx, dy }
 }
 
 export interface PianoRollMetrics {
@@ -154,6 +151,10 @@ export function contentYToPitch(contentY: number, metrics: PianoRollMetrics): nu
   return Math.max(metrics.minPitch, Math.min(metrics.maxPitch, metrics.maxPitch - row))
 }
 
+export function tickToContentX(tick: number, metrics: PianoRollMetrics): number {
+  return KEY_COL_WIDTH + tick * metrics.pxPerTick
+}
+
 export function contentXToTick(contentX: number, metrics: PianoRollMetrics): number {
   return Math.max(0, Math.min(metrics.totalTicks, (contentX - KEY_COL_WIDTH) / metrics.pxPerTick))
 }
@@ -189,7 +190,7 @@ export function hitTestNote(
 ): NoteHitResult | null {
   for (let i = notes.length - 1; i >= 0; i--) {
     const note = notes[i]
-    const nx = KEY_COL_WIDTH + note.startTick * metrics.pxPerTick
+    const nx = tickToContentX(note.startTick, metrics)
     const nw = Math.max(10, note.durationTick * metrics.pxPerTick)
     const ny = pitchToContentY(note.pitch, metrics) + 2
     const nh = metrics.rowHeight - 4

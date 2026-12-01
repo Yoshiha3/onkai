@@ -31,10 +31,8 @@ export function PianoRoll() {
   const setToolMode = useProjectStore((s) => s.setPianoRollToolMode)
   const pxPerBeat = useProjectStore((s) => s.pxPerBeat)
   const setPxPerBeat = useProjectStore((s) => s.setPxPerBeat)
-  const noteLengthMode = useProjectStore((s) => s.settings.noteLengthMode)
   const noteInputMode = useProjectStore((s) => s.settings.noteInputMode)
   const noteDrawKey = useProjectStore((s) => s.settings.noteDrawKey)
-  const lastNoteDurationTick = useProjectStore((s) => s.lastNoteDurationTick)
   const activeThemePackIds = useProjectStore((s) => s.mergedTheme.activeThemePackIds)
   const instruments = useProjectStore((s) => s.mergedSounds.instruments)
   const undo = useProjectStore((s) => s.undo)
@@ -74,14 +72,7 @@ export function PianoRoll() {
     scrollRef,
     canvasRef,
     track,
-    metrics,
-    gridDivision,
-    toolMode,
-    selectedNoteIds,
-    noteLengthMode,
-    noteInputMode,
-    noteDrawKey,
-    lastNoteDurationTick
+    metrics
   })
 
   // Apply anchored horizontal scroll immediately after zoom layout updates

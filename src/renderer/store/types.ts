@@ -21,7 +21,7 @@ import type { LeaveDecision, SaveContext } from '@persistence/types'
 import type { PlatformAdapter, SamplePackKind } from '@platform/types'
 import type { CheckForUpdatesOptions, UpdateState } from '@platform/updater'
 
-import type { PianoRollToolMode } from '../components/pianoRoll/pianoRollInteraction'
+export type PianoRollToolMode = 'draw' | 'select'
 
 export type ViewMode = 'home' | 'edit' | 'stage'
 

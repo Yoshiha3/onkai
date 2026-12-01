@@ -32,6 +32,16 @@ export function isImeComposing(event: ComposingKeyEventLike): boolean {
   )
 }
 
+export function isTextInputTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false
+  return (
+    target.tagName === 'INPUT' ||
+    target.tagName === 'TEXTAREA' ||
+    target.tagName === 'SELECT' ||
+    target.isContentEditable
+  )
+}
+
 export interface ShortcutActions {
   togglePlayPause: () => void
   requestNewProject: () => Promise<boolean>

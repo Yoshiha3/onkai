@@ -14,6 +14,7 @@ import {
   type NoteLengthMode,
   type Track
 } from '@core/types'
+import type { PianoRollToolMode } from '../../store/types'
 import {
   contentXToTick,
   contentYToPitch,
@@ -25,12 +26,16 @@ import {
 } from './pianoRollGeometry'
 import type { MarqueeRect } from './pianoRollRenderer'
 
+export type { PianoRollToolMode }
+
 export const PIANO_ROLL_TOOLS = [
   { id: 'draw', label: '入力', testId: 'tool-draw-btn' },
   { id: 'select', label: '範囲選択', testId: 'tool-select-btn' }
-] as const
-
-export type PianoRollToolMode = (typeof PIANO_ROLL_TOOLS)[number]['id']
+] as const satisfies readonly {
+  readonly id: PianoRollToolMode
+  readonly label: string
+  readonly testId: string
+}[]
 
 export type DragState =
   | { kind: 'none' }

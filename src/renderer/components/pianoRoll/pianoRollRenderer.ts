@@ -16,7 +16,9 @@ import {
   KEY_COL_WIDTH,
   pitchToContentY,
   RULER_HEIGHT,
-  type PianoRollMetrics
+  tickToContentX,
+  type PianoRollMetrics,
+  type VisibleBounds
 } from './pianoRollGeometry'
 
 export interface MarqueeRect {
@@ -45,45 +47,18 @@ export interface PianoRollRenderParams {
   drumLanes?: readonly { readonly pitch: number; readonly label: string }[]
 }
 
-/**
- * Virtualized 2D Canvas renderer for the Piano Roll.
- * Draws only the visible viewport slice (grid, ghost notes, active notes,
- * marquee selection, playhead, sticky keyboard/drum column, and sticky ruler).
- */
-export function renderPianoRollFrame(params: PianoRollRenderParams): void {
-  const {
-    ctx,
-    viewW,
-    viewH,
-    scrollLeft,
-    scrollTop,
-    metrics,
-    project,
-    track,
-    notesToDraw,
-    selectedNoteIds,
-    gridDivision,
-    playheadTick,
-    isPlaying,
-    marquee,
-    theme,
-    drumLanes
-  } = params
+function isNoteVisible(note: Note, visible: VisibleBounds): boolean {
+  return (
+    note.pitch >= visible.minPitch &&
+    note.pitch <= visible.maxPitch &&
+    note.startTick + note.durationTick >= visible.startTick &&
+    note.startTick <= visible.endTick
+  )
+}
 
-  const trackColor = theme.trackPalette[track.colorIndex % TRACK_PALETTE_SIZE] ?? '#3b6ea5'
-  const visible = computeVisibleBounds(metrics, scrollLeft, scrollTop, viewW, viewH)
+function drawGridLines(params: PianoRollRenderParams, visible: VisibleBounds): void {
+  const { ctx, viewW, viewH, scrollLeft, scrollTop, metrics, gridDivision, theme } = params
 
-  // 1. Background
-  ctx.fillStyle = theme.bgGrid
-  ctx.fillRect(0, 0, viewW, viewH)
-
-  // 2. Clipped grid & notes region
-  ctx.save()
-  ctx.beginPath()
-  ctx.rect(KEY_COL_WIDTH, RULER_HEIGHT, viewW - KEY_COL_WIDTH, viewH - RULER_HEIGHT)
-  ctx.clip()
-
-  // Visible pitch rows
   for (let pitch = visible.maxPitch; pitch >= visible.minPitch; pitch--) {
     const viewY = pitchToContentY(pitch, metrics) - scrollTop
     const alt = metrics.isDrum ? pitch % 2 === 1 : isBlackKey(pitch)
@@ -99,12 +74,11 @@ export function renderPianoRollFrame(params: PianoRollRenderParams): void {
     ctx.stroke()
   }
 
-  // Visible vertical grid lines (standard & triplet divisions)
   const step = getGridTickStep(gridDivision)
   const firstTick = Math.max(0, Math.floor(visible.startTick / step) * step)
   const lastTick = Math.min(metrics.totalTicks, Math.ceil(visible.endTick / step) * step)
   for (let tick = firstTick; tick <= lastTick; tick += step) {
-    const viewX = Math.round(KEY_COL_WIDTH + tick * metrics.pxPerTick - scrollLeft) + 0.5
+    const viewX = Math.round(tickToContentX(tick, metrics) - scrollLeft) + 0.5
     const isBar = tick % TICKS_PER_BAR === 0
     const isBeat = tick % PPQN === 0
     ctx.strokeStyle = isBar ? theme.lineBar : isBeat ? theme.lineBeat : theme.lineSub
@@ -114,46 +88,49 @@ export function renderPianoRollFrame(params: PianoRollRenderParams): void {
     ctx.lineTo(viewX, viewH)
     ctx.stroke()
   }
+}
 
-  // Subtle ghost notes from other synth tracks
-  if (!metrics.isDrum) {
-    for (const other of project.tracks) {
-      if (other.id === track.id || other.type !== 'synth') continue
-      const ghostColor = theme.trackPalette[other.colorIndex % TRACK_PALETTE_SIZE] ?? '#888'
-      ctx.save()
-      ctx.fillStyle = ghostColor
-      ctx.globalAlpha = 0.14
-      for (const n of other.notes) {
-        if (
-          n.pitch < visible.minPitch ||
-          n.pitch > visible.maxPitch ||
-          n.startTick + n.durationTick < visible.startTick ||
-          n.startTick > visible.endTick
-        ) {
-          continue
-        }
-        const nx = KEY_COL_WIDTH + n.startTick * metrics.pxPerTick - scrollLeft + 1
-        const ny = pitchToContentY(n.pitch, metrics) - scrollTop + 3
-        const nw = Math.max(6, n.durationTick * metrics.pxPerTick - 2)
-        drawRoundedRect(ctx, nx, ny, nw, metrics.rowHeight - 6, 3)
-        ctx.fill()
-      }
-      ctx.restore()
+function drawGhostNotes(params: PianoRollRenderParams, visible: VisibleBounds): void {
+  const { ctx, scrollLeft, scrollTop, metrics, project, track, theme } = params
+  if (metrics.isDrum) return
+
+  for (const other of project.tracks) {
+    if (other.id === track.id || other.type !== 'synth') continue
+    const ghostColor = theme.trackPalette[other.colorIndex % TRACK_PALETTE_SIZE] ?? '#888'
+    ctx.save()
+    ctx.fillStyle = ghostColor
+    ctx.globalAlpha = 0.14
+    for (const n of other.notes) {
+      if (!isNoteVisible(n, visible)) continue
+      const nx = tickToContentX(n.startTick, metrics) - scrollLeft + 1
+      const ny = pitchToContentY(n.pitch, metrics) - scrollTop + 3
+      const nw = Math.max(6, n.durationTick * metrics.pxPerTick - 2)
+      drawRoundedRect(ctx, nx, ny, nw, metrics.rowHeight - 6, 3)
+      ctx.fill()
     }
+    ctx.restore()
   }
+}
 
-  // Active track notes
+function drawActiveNotes(params: PianoRollRenderParams, visible: VisibleBounds): void {
+  const {
+    ctx,
+    scrollLeft,
+    scrollTop,
+    metrics,
+    track,
+    notesToDraw,
+    selectedNoteIds,
+    playheadTick,
+    isPlaying,
+    theme
+  } = params
+  const trackColor = theme.trackPalette[track.colorIndex % TRACK_PALETTE_SIZE] ?? '#3b6ea5'
   const selectedSet = new Set(selectedNoteIds)
+
   for (const n of notesToDraw) {
-    if (
-      n.pitch < visible.minPitch ||
-      n.pitch > visible.maxPitch ||
-      n.startTick + n.durationTick < visible.startTick ||
-      n.startTick > visible.endTick
-    ) {
-      continue
-    }
-    const nx = KEY_COL_WIDTH + n.startTick * metrics.pxPerTick - scrollLeft + 1
+    if (!isNoteVisible(n, visible)) continue
+    const nx = tickToContentX(n.startTick, metrics) - scrollLeft + 1
     const ny = pitchToContentY(n.pitch, metrics) - scrollTop + 2
     const nw = Math.max(10, n.durationTick * metrics.pxPerTick - 2)
     const nh = metrics.rowHeight - 4
@@ -179,34 +156,11 @@ export function renderPianoRollFrame(params: PianoRollRenderParams): void {
     }
     ctx.restore()
   }
+}
 
-  // Marquee selection box
-  if (marquee) {
-    const rx = Math.min(marquee.x1, marquee.x2) - scrollLeft
-    const ry = Math.min(marquee.y1, marquee.y2) - scrollTop
-    const rw = Math.abs(marquee.x2 - marquee.x1)
-    const rh = Math.abs(marquee.y2 - marquee.y1)
-    ctx.fillStyle = theme.selectionFill
-    ctx.fillRect(rx, ry, rw, rh)
-    ctx.strokeStyle = theme.selectionBorder
-    ctx.lineWidth = 1
-    ctx.strokeRect(rx + 0.5, ry + 0.5, rw, rh)
-  }
+function drawKeyColumn(params: PianoRollRenderParams, visible: VisibleBounds): void {
+  const { ctx, viewH, scrollTop, metrics, theme, drumLanes } = params
 
-  // Playhead line
-  const phViewX = KEY_COL_WIDTH + playheadTick * metrics.pxPerTick - scrollLeft
-  if (phViewX >= KEY_COL_WIDTH && phViewX <= viewW) {
-    ctx.strokeStyle = theme.playheadColor
-    ctx.lineWidth = 1.5
-    ctx.beginPath()
-    ctx.moveTo(phViewX, RULER_HEIGHT)
-    ctx.lineTo(phViewX, viewH)
-    ctx.stroke()
-  }
-
-  ctx.restore() // end grid clip
-
-  // 3. Sticky left keyboard / drum pad column
   ctx.save()
   ctx.beginPath()
   ctx.rect(0, RULER_HEIGHT, KEY_COL_WIDTH, viewH - RULER_HEIGHT)
@@ -252,8 +206,11 @@ export function renderPianoRollFrame(params: PianoRollRenderParams): void {
   ctx.moveTo(KEY_COL_WIDTH - 0.5, 0)
   ctx.lineTo(KEY_COL_WIDTH - 0.5, viewH)
   ctx.stroke()
+}
 
-  // 4. Sticky top bar ruler
+function drawRuler(params: PianoRollRenderParams, visible: VisibleBounds, phViewX: number): void {
+  const { ctx, viewW, scrollLeft, metrics, project, theme } = params
+
   ctx.fillStyle = theme.surface
   ctx.fillRect(0, 0, viewW, RULER_HEIGHT)
   ctx.strokeStyle = theme.borderSubtle
@@ -274,7 +231,7 @@ export function renderPianoRollFrame(params: PianoRollRenderParams): void {
   const firstBar = Math.max(0, Math.floor(visible.startTick / TICKS_PER_BAR))
   const lastBar = Math.min(project.bars - 1, Math.ceil(visible.endTick / TICKS_PER_BAR))
   for (let bar = firstBar; bar <= lastBar; bar++) {
-    const viewX = KEY_COL_WIDTH + bar * TICKS_PER_BAR * metrics.pxPerTick - scrollLeft
+    const viewX = tickToContentX(bar * TICKS_PER_BAR, metrics) - scrollLeft
     ctx.fillText(`${bar + 1}`, viewX + 6, RULER_HEIGHT / 2)
   }
 
@@ -294,4 +251,53 @@ export function renderPianoRollFrame(params: PianoRollRenderParams): void {
   ctx.moveTo(KEY_COL_WIDTH - 0.5, 0)
   ctx.lineTo(KEY_COL_WIDTH - 0.5, RULER_HEIGHT)
   ctx.stroke()
+}
+
+/**
+ * Virtualized 2D Canvas renderer for the Piano Roll.
+ * Draws only the visible viewport slice (grid, ghost notes, active notes,
+ * marquee selection, playhead, sticky keyboard/drum column, and sticky ruler).
+ */
+export function renderPianoRollFrame(params: PianoRollRenderParams): void {
+  const { ctx, viewW, viewH, scrollLeft, scrollTop, metrics, playheadTick, marquee, theme } = params
+  const visible = computeVisibleBounds(metrics, scrollLeft, scrollTop, viewW, viewH)
+  const phViewX = tickToContentX(playheadTick, metrics) - scrollLeft
+
+  ctx.fillStyle = theme.bgGrid
+  ctx.fillRect(0, 0, viewW, viewH)
+
+  ctx.save()
+  ctx.beginPath()
+  ctx.rect(KEY_COL_WIDTH, RULER_HEIGHT, viewW - KEY_COL_WIDTH, viewH - RULER_HEIGHT)
+  ctx.clip()
+
+  drawGridLines(params, visible)
+  drawGhostNotes(params, visible)
+  drawActiveNotes(params, visible)
+
+  if (marquee) {
+    const rx = Math.min(marquee.x1, marquee.x2) - scrollLeft
+    const ry = Math.min(marquee.y1, marquee.y2) - scrollTop
+    const rw = Math.abs(marquee.x2 - marquee.x1)
+    const rh = Math.abs(marquee.y2 - marquee.y1)
+    ctx.fillStyle = theme.selectionFill
+    ctx.fillRect(rx, ry, rw, rh)
+    ctx.strokeStyle = theme.selectionBorder
+    ctx.lineWidth = 1
+    ctx.strokeRect(rx + 0.5, ry + 0.5, rw, rh)
+  }
+
+  if (phViewX >= KEY_COL_WIDTH && phViewX <= viewW) {
+    ctx.strokeStyle = theme.playheadColor
+    ctx.lineWidth = 1.5
+    ctx.beginPath()
+    ctx.moveTo(phViewX, RULER_HEIGHT)
+    ctx.lineTo(phViewX, viewH)
+    ctx.stroke()
+  }
+
+  ctx.restore()
+
+  drawKeyColumn(params, visible)
+  drawRuler(params, visible, phViewX)
 }

@@ -1,4 +1,5 @@
 import { createHistory, pushHistory } from '@core/history'
+import { clamp } from '@core/musicMath'
 import {
   DEFAULT_SOUND_PACK_ID,
   DEFAULT_THEME_PACK_ID,
@@ -11,6 +12,14 @@ import { FALLBACK_VISUALIZER_PRESET, resolveProjectSounds } from '@packs/packMer
 import type { SaveStrategyRegistry } from '@persistence/SaveStrategyRegistry'
 import type { LeaveDecision, SaveContext } from '@persistence/types'
 import type { ProjectStoreDeps, ProjectStoreState, SliceRuntime, StoreGet, StoreSet } from './types'
+
+export const DEFAULT_PX_PER_BEAT = 84
+export const MIN_PX_PER_BEAT = 32
+export const MAX_PX_PER_BEAT = 240
+
+export function clampPxPerBeat(pxPerBeat: number): number {
+  return Math.round(clamp(pxPerBeat, MIN_PX_PER_BEAT, MAX_PX_PER_BEAT) * 100) / 100
+}
 
 let idCounter = 1
 

@@ -26,11 +26,14 @@ export interface ThemeTokens {
   trackPalette: string[]
 }
 
-export function readTrackPalette(doc: Document = document): string[] {
-  const style = getComputedStyle(doc.documentElement)
+function readTrackPaletteFromStyle(style: CSSStyleDeclaration): string[] {
   return DEFAULT_TRACK_PALETTE.map(
     (fallback, idx) => style.getPropertyValue(`--track-color-${idx}`).trim() || fallback
   )
+}
+
+export function readTrackPalette(doc: Document = document): string[] {
+  return readTrackPaletteFromStyle(getComputedStyle(doc.documentElement))
 }
 
 export function readThemeTokens(doc: Document = document): ThemeTokens {
@@ -52,7 +55,7 @@ export function readThemeTokens(doc: Document = document): ThemeTokens {
     playheadColor: v('--playhead', '#3b6ea5'),
     selectionFill: v('--selection-fill', 'rgba(59,110,165,0.14)'),
     selectionBorder: v('--selection-border', '#3b6ea5'),
-    trackPalette: readTrackPalette(doc)
+    trackPalette: readTrackPaletteFromStyle(style)
   }
 }
 

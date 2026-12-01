@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, type MouseEvent, type RefObject } from 'react'
-import type { GridDivision, NoteInputMode, NoteLengthMode, Track } from '@core/types'
+import type { Track } from '@core/types'
 import { audioEngine } from '../../audioContext'
-import { projectStore, useProjectStore } from '../../store/useProjectStore'
+import { isTextInputTarget } from '../../shortcuts'
+import { projectStore } from '../../store/useProjectStore'
 import { computeEdgeAutoScrollDelta, type PianoRollMetrics } from './pianoRollGeometry'
 import {
   createInteractionSession,
@@ -11,7 +12,6 @@ import {
   handlePianoRollPointerMove,
   type InteractionEnv,
   type InteractionSession,
-  type PianoRollToolMode,
   type PointerCoords
 } from './pianoRollInteraction'
 
@@ -20,13 +20,6 @@ interface UsePianoRollInteractionParams {
   canvasRef: RefObject<HTMLCanvasElement | null>
   track: Track | undefined
   metrics: PianoRollMetrics
-  gridDivision: GridDivision
-  toolMode: PianoRollToolMode
-  selectedNoteIds: readonly string[]
-  noteLengthMode: NoteLengthMode
-  noteInputMode: NoteInputMode
-  noteDrawKey: string
-  lastNoteDurationTick: number
 }
 
 type DragEndTrigger = { kind: 'pointer' } | { kind: 'key'; code: string }
@@ -35,21 +28,8 @@ export function usePianoRollInteraction({
   scrollRef,
   canvasRef,
   track,
-  metrics,
-  gridDivision,
-  toolMode,
-  selectedNoteIds,
-  noteLengthMode,
-  noteInputMode,
-  noteDrawKey,
-  lastNoteDurationTick
+  metrics
 }: UsePianoRollInteractionParams) {
-  const setLastNoteDurationTick = useProjectStore((s) => s.setLastNoteDurationTick)
-  const setSelectedNoteIds = useProjectStore((s) => s.setSelectedNoteIds)
-  const addNote = useProjectStore((s) => s.addNote)
-  const updateNote = useProjectStore((s) => s.updateNote)
-  const deleteNote = useProjectStore((s) => s.deleteNote)
-
   const sessionRef = useRef<InteractionSession>(createInteractionSession())
   const isDraggingRef = useRef(false)
   const dragTrackIdRef = useRef<string | null>(null)
@@ -58,38 +38,8 @@ export function usePianoRollInteraction({
   const autoScrollRafRef = useRef<number | null>(null)
   const cleanupDragListenersRef = useRef<(() => void) | null>(null)
 
-  const latestRef = useRef({
-    track,
-    metrics,
-    gridDivision,
-    toolMode,
-    selectedNoteIds,
-    noteLengthMode,
-    noteInputMode,
-    noteDrawKey,
-    lastNoteDurationTick,
-    addNote,
-    updateNote,
-    deleteNote,
-    setSelectedNoteIds,
-    setLastNoteDurationTick
-  })
-  latestRef.current = {
-    track,
-    metrics,
-    gridDivision,
-    toolMode,
-    selectedNoteIds,
-    noteLengthMode,
-    noteInputMode,
-    noteDrawKey,
-    lastNoteDurationTick,
-    addNote,
-    updateNote,
-    deleteNote,
-    setSelectedNoteIds,
-    setLastNoteDurationTick
-  }
+  const latestRef = useRef({ track, metrics })
+  latestRef.current = { track, metrics }
 
   const getCoordsFromClient = useCallback(
     (clientX: number, clientY: number): PointerCoords | null => {
@@ -111,26 +61,26 @@ export function usePianoRollInteraction({
   )
 
   const buildEnv = useCallback((activeTrack: Track): InteractionEnv => {
-    const cur = latestRef.current
+    const state = projectStore.getState()
     return {
       track: activeTrack,
-      metrics: cur.metrics,
-      gridDivision: cur.gridDivision,
-      toolMode: cur.toolMode,
-      selectedNoteIds: cur.selectedNoteIds,
-      noteLengthMode: cur.noteLengthMode,
-      noteInputMode: cur.noteInputMode,
-      lastNoteDurationTick: cur.lastNoteDurationTick,
-      addNote: cur.addNote,
-      updateNote: cur.updateNote,
-      deleteNote: cur.deleteNote,
-      setSelectedNoteIds: cur.setSelectedNoteIds,
-      setLastNoteDurationTick: cur.setLastNoteDurationTick,
+      metrics: latestRef.current.metrics,
+      gridDivision: state.gridDivision,
+      toolMode: state.pianoRollToolMode,
+      selectedNoteIds: state.selectedNoteIds,
+      noteLengthMode: state.settings.noteLengthMode,
+      noteInputMode: state.settings.noteInputMode,
+      lastNoteDurationTick: state.lastNoteDurationTick,
+      addNote: state.addNote,
+      updateNote: state.updateNote,
+      deleteNote: state.deleteNote,
+      setSelectedNoteIds: state.setSelectedNoteIds,
+      setLastNoteDurationTick: state.setLastNoteDurationTick,
       commitTrackNotes: (trackId, notes) => {
-        const state = projectStore.getState()
-        state.commitProjectSnapshot({
-          ...state.project,
-          tracks: state.project.tracks.map((t) => (t.id === trackId ? { ...t, notes } : t))
+        const latest = projectStore.getState()
+        latest.commitProjectSnapshot({
+          ...latest.project,
+          tracks: latest.project.tracks.map((t) => (t.id === trackId ? { ...t, notes } : t))
         })
       },
       getLatestTrackNotes: (trackId) =>
@@ -174,7 +124,7 @@ export function usePianoRollInteraction({
 
       const syncPointerAtClient = (clientX: number, clientY: number): void => {
         const activeTrack = latestRef.current.track
-        if (!activeTrack) return
+        if (!activeTrack || activeTrack.id !== dragTrackIdRef.current) return
         const coords = getCoordsFromClient(clientX, clientY)
         if (!coords) return
         handlePianoRollPointerMove(sessionRef.current, coords, buildEnv(activeTrack))
@@ -259,23 +209,14 @@ export function usePianoRollInteraction({
   // Key-driven note placement and duration adjustment for trackpad ergonomics
   useEffect(() => {
     const onWindowKeyDown = (e: KeyboardEvent): void => {
-      const cur = latestRef.current
-      if (cur.noteInputMode !== 'key' || e.code !== cur.noteDrawKey) return
-      if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return
-
       const state = projectStore.getState()
+      const { noteInputMode, noteDrawKey } = state.settings
+      if (noteInputMode !== 'key' || e.code !== noteDrawKey) return
+      if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return
       if (state.viewMode !== 'edit' || state.settingsOpen || state.unsavedPrompt) return
+      if (isTextInputTarget(e.target)) return
 
-      const target = e.target as HTMLElement | null
-      if (
-        target?.tagName === 'INPUT' ||
-        target?.tagName === 'TEXTAREA' ||
-        target?.tagName === 'SELECT'
-      ) {
-        return
-      }
-
-      const activeTrack = cur.track
+      const activeTrack = latestRef.current.track
       const hover = hoverClientRef.current
       const canvas = canvasRef.current
       if (!activeTrack || !hover || !canvas) return
@@ -290,7 +231,7 @@ export function usePianoRollInteraction({
       e.preventDefault()
       if (sessionRef.current.drag.kind !== 'none') {
         pointerClientRef.current = { x: hover.x, y: hover.y }
-        startActiveDragTracking(activeTrack.id, { kind: 'key', code: cur.noteDrawKey })
+        startActiveDragTracking(activeTrack.id, { kind: 'key', code: noteDrawKey })
       }
     }
 

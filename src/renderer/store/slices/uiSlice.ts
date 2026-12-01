@@ -1,6 +1,6 @@
 import { MIN_NOTE_DURATION_TICK, PPQN } from '@core/types'
 import type { LeaveDecision } from '@persistence/types'
-import { clampPxPerBeat, DEFAULT_PX_PER_BEAT } from '../../components/pianoRoll/pianoRollGeometry'
+import { clampPxPerBeat, DEFAULT_PX_PER_BEAT } from '../helpers'
 import type { StoreGet, StoreSet, UiSlice } from '../types'
 
 export function createUiSlice(
