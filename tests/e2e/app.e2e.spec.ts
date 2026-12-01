@@ -330,7 +330,7 @@ export default {
       await expect(win.getByTestId('stage-canvas')).toHaveAttribute('data-visualizer-ready', 'true')
       await expect(win.getByTestId('stage-visualizer-error')).toHaveCount(0)
 
-      // Switch back to Studio Monitor in Stage Mode via Stage settings button and verify ready
+      // Switch to Studio Monitor in Stage Mode via Stage settings button and verify ready
       await win.getByTestId('stage-settings-btn').click()
       await win.waitForSelector('[data-testid="settings-modal"]')
       await win.getByTestId('tab-visualizer').click()
@@ -342,6 +342,23 @@ export default {
       )
       await expect(win.getByTestId('stage-canvas')).toHaveAttribute('data-visualizer-ready', 'true')
       await expect(win.getByTestId('stage-visualizer-error')).toHaveCount(0)
+      await win.waitForTimeout(200)
+      await win.screenshot({ path: join(ARTIFACT_DIR, 'stage-studio-monitor.png') })
+
+      // Switch to seeded Sample Falling Piano Roll visualizer and verify ready
+      await win.getByTestId('stage-settings-btn').click()
+      await win.waitForSelector('[data-testid="settings-modal"]')
+      await win.getByTestId('tab-visualizer').click()
+      await win.getByTestId('visualizer-option-sample-visualizer').click()
+      await win.getByTestId('settings-close-btn').click()
+      await expect(win.getByTestId('stage-canvas')).toHaveAttribute(
+        'data-visualizer-id',
+        'sample-visualizer'
+      )
+      await expect(win.getByTestId('stage-canvas')).toHaveAttribute('data-visualizer-ready', 'true')
+      await expect(win.getByTestId('stage-visualizer-error')).toHaveCount(0)
+      await win.waitForTimeout(200)
+      await win.screenshot({ path: join(ARTIFACT_DIR, 'stage-sample-falling-piano-roll.png') })
 
       await win.getByTestId('exit-stage-btn').click()
       await win.waitForSelector('[data-testid="piano-roll"]')
