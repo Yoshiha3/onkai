@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
+  canDownloadUpdate,
   compareSemver,
   createInitialUpdateState,
   findSha256SumsAsset,
+  getApplyUpdateLabel,
+  hasActiveUpdate,
   isAllowedReleasePageUrl,
   isAllowedUpdateUrl,
   isNewerVersion,
@@ -252,6 +255,19 @@ describe('updater pure utilities', () => {
       expect(parsed.get('Onkai-0.3.0-mac-arm64.dmg')).toBe(hashA)
       expect(parsed.get('Onkai-0.3.0-win-x64-portable.exe')).toBe('b'.repeat(64))
       expect(parsed.size).toBe(2)
+    })
+
+    it('derives shared UI update flags, labels, uppercase V semver, and rejects explicit URL ports', () => {
+      expect(compareSemver('V0.3.0', '0.2.9')).toBe(1)
+      expect(isAllowedUpdateUrl('https://github.com:8443/Yoshiha3/onkai/releases')).toBe(false)
+      expect(hasActiveUpdate({ status: 'downloading' })).toBe(true)
+      expect(hasActiveUpdate({ status: 'up-to-date' })).toBe(false)
+      expect(canDownloadUpdate({ mode: 'assisted', assetName: 'Onkai.dmg' })).toBe(true)
+      expect(canDownloadUpdate({ mode: 'assisted' })).toBe(false)
+      expect(getApplyUpdateLabel({ mode: 'assisted', platform: 'win32' }, { compact: true })).toBe(
+        'フォルダを開く'
+      )
+      expect(getApplyUpdateLabel({ mode: 'assisted', platform: 'darwin' })).toContain('.dmg')
     })
   })
 })

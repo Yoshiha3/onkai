@@ -4,14 +4,13 @@ import { getDisplayOrderedPacks, reorderActivePacksByDisplayIndex } from '@packs
 import { useProjectStore } from '../../store/useProjectStore'
 import type { SettingsTabProps } from '../SettingsModal'
 import styles from '../SettingsModal.module.css'
+import { PackFolderActions, ToggleSwitch } from './SettingsControls'
 
 export function ThemeSettingsTab({ onRequestRestoreSamples }: SettingsTabProps) {
   const availableThemePacks = useProjectStore((s) => s.availableThemePacks)
   const activeThemePackIds = useProjectStore((s) => s.settings.activeThemePackIds)
   const updateSettings = useProjectStore((s) => s.updateSettings)
   const reloadThemePacks = useProjectStore((s) => s.reloadThemePacks)
-  const restoreSamplePacks = useProjectStore((s) => s.restoreSamplePacks)
-  const openFolder = useProjectStore((s) => s.openFolder)
 
   const [draggingIndex, setDraggingIndex] = useState<number | null>(null)
   const [dropTargetIndex, setDropTargetIndex] = useState<number | null>(null)
@@ -114,18 +113,13 @@ export function ThemeSettingsTab({ onRequestRestoreSamples }: SettingsTabProps) 
                     <span className={styles.packDesc}>{pack.meta.description}</span>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={true}
-                  aria-label={`${pack.meta.name} を無効にする`}
+                <ToggleSwitch
+                  checked={true}
                   disabled={isPinnedBase}
-                  className={`${styles.switch} ${styles.switchOn}`}
+                  ariaLabel={`${pack.meta.name} を無効にする`}
                   onClick={() => togglePack(pack.meta.id)}
-                  data-testid={`theme-toggle-${pack.meta.id}`}
-                >
-                  <span className={styles.switchThumb} />
-                </button>
+                  testId={`theme-toggle-${pack.meta.id}`}
+                />
               </div>
             )
           })}
@@ -148,42 +142,25 @@ export function ThemeSettingsTab({ onRequestRestoreSamples }: SettingsTabProps) 
                     <span className={styles.packDesc}>{pack.meta.description}</span>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={false}
-                  aria-label={`${pack.meta.name} を有効にする`}
-                  className={styles.switch}
+                <ToggleSwitch
+                  checked={false}
+                  ariaLabel={`${pack.meta.name} を有効にする`}
                   onClick={() => togglePack(pack.meta.id)}
-                  data-testid={`theme-toggle-${pack.meta.id}`}
-                >
-                  <span className={styles.switchThumb} />
-                </button>
+                  testId={`theme-toggle-${pack.meta.id}`}
+                />
               </div>
             ))}
           </div>
         </div>
       )}
 
-      <div className={styles.rowActions}>
-        <button type="button" onClick={() => void openFolder('themes')}>
-          テーマフォルダを開く
-        </button>
-        <button type="button" onClick={() => void reloadThemePacks()}>
-          再読み込み
-        </button>
-        <button
-          type="button"
-          onClick={() =>
-            onRequestRestoreSamples
-              ? onRequestRestoreSamples('themes')
-              : void restoreSamplePacks('themes')
-          }
-          data-testid="theme-restore-samples-btn"
-        >
-          サンプルを再生成
-        </button>
-      </div>
+      <PackFolderActions
+        kind="themes"
+        folderLabel="テーマフォルダを開く"
+        onReload={reloadThemePacks}
+        onRequestRestoreSamples={onRequestRestoreSamples}
+        restoreTestId="theme-restore-samples-btn"
+      />
     </div>
   )
 }

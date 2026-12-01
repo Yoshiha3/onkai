@@ -7,6 +7,7 @@ import {
 } from '@core/types'
 import { defaultSaveStrategyRegistry, useProjectStore } from '../../store/useProjectStore'
 import styles from '../SettingsModal.module.css'
+import { ChoiceCard } from './SettingsControls'
 
 const NOTE_INPUT_MODE_OPTIONS: readonly {
   id: NoteInputMode
@@ -76,34 +77,19 @@ export function EditorSettingsTab() {
       <div>
         <div className={styles.sectionLabel}>ノーツの入力方法</div>
         <div className={styles.packList} role="radiogroup" aria-label="ノーツの入力方法">
-          {NOTE_INPUT_MODE_OPTIONS.map((opt) => {
-            const selected = noteInputMode === opt.id
-            return (
-              <button
-                key={opt.id}
-                type="button"
-                role="radio"
-                aria-checked={selected}
-                className={`${styles.choiceCard} ${selected ? styles.choiceCardSelected : ''}`}
-                onClick={() => {
-                  setCapturingKey(false)
-                  void updateSettings({ noteInputMode: opt.id })
-                }}
-                data-testid={`note-input-mode-${opt.id}-btn`}
-              >
-                <span
-                  className={`${styles.checkCircle} ${selected ? styles.checkCircleSelected : ''}`}
-                  aria-hidden="true"
-                >
-                  ✓
-                </span>
-                <div className={styles.packInfo}>
-                  <span className={styles.packName}>{opt.label}</span>
-                  <span className={styles.packDesc}>{opt.description}</span>
-                </div>
-              </button>
-            )
-          })}
+          {NOTE_INPUT_MODE_OPTIONS.map((opt) => (
+            <ChoiceCard
+              key={opt.id}
+              selected={noteInputMode === opt.id}
+              title={opt.label}
+              description={opt.description}
+              onClick={() => {
+                setCapturingKey(false)
+                void updateSettings({ noteInputMode: opt.id })
+              }}
+              testId={`note-input-mode-${opt.id}-btn`}
+            />
+          ))}
           {noteInputMode === 'key' && (
             <div className={styles.packRow}>
               <div className={styles.packInfo}>
@@ -130,62 +116,32 @@ export function EditorSettingsTab() {
       <div>
         <div className={styles.sectionLabel}>新規ノーツの初期長さ</div>
         <div className={styles.packList} role="radiogroup" aria-label="新規ノーツの長さ">
-          {NOTE_LENGTH_OPTIONS.map((opt) => {
-            const selected = noteLengthMode === opt.id
-            return (
-              <button
-                key={opt.id}
-                type="button"
-                role="radio"
-                aria-checked={selected}
-                className={`${styles.choiceCard} ${selected ? styles.choiceCardSelected : ''}`}
-                onClick={() => void updateSettings({ noteLengthMode: opt.id })}
-                data-testid={`note-len-${opt.id}-btn`}
-              >
-                <span
-                  className={`${styles.checkCircle} ${selected ? styles.checkCircleSelected : ''}`}
-                  aria-hidden="true"
-                >
-                  ✓
-                </span>
-                <div className={styles.packInfo}>
-                  <span className={styles.packName}>{opt.label}</span>
-                  <span className={styles.packDesc}>{opt.description}</span>
-                </div>
-              </button>
-            )
-          })}
+          {NOTE_LENGTH_OPTIONS.map((opt) => (
+            <ChoiceCard
+              key={opt.id}
+              selected={noteLengthMode === opt.id}
+              title={opt.label}
+              description={opt.description}
+              onClick={() => void updateSettings({ noteLengthMode: opt.id })}
+              testId={`note-len-${opt.id}-btn`}
+            />
+          ))}
         </div>
       </div>
 
       <div>
         <div className={styles.sectionLabel}>プロジェクトの保存方式</div>
         <div className={styles.packList} role="radiogroup" aria-label="プロジェクトの保存方式">
-          {saveStrategies.map((strategy) => {
-            const selected = saveMode === strategy.id
-            return (
-              <button
-                key={strategy.id}
-                type="button"
-                role="radio"
-                aria-checked={selected}
-                className={`${styles.choiceCard} ${selected ? styles.choiceCardSelected : ''}`}
-                onClick={() => void updateSettings({ saveMode: strategy.id })}
-                data-testid={`save-mode-${strategy.id}-btn`}
-              >
-                <span
-                  className={`${styles.checkCircle} ${selected ? styles.checkCircleSelected : ''}`}
-                  aria-hidden="true"
-                >
-                  ✓
-                </span>
-                <div className={styles.packInfo}>
-                  <span className={styles.packName}>{strategy.label}</span>
-                  <span className={styles.packDesc}>{strategy.description}</span>
-                </div>
-              </button>
-            )
-          })}
+          {saveStrategies.map((strategy) => (
+            <ChoiceCard
+              key={strategy.id}
+              selected={saveMode === strategy.id}
+              title={strategy.label}
+              description={strategy.description}
+              onClick={() => void updateSettings({ saveMode: strategy.id })}
+              testId={`save-mode-${strategy.id}-btn`}
+            />
+          ))}
         </div>
       </div>
     </div>

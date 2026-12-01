@@ -174,7 +174,7 @@ export function StageVisualizer() {
           <button type="button" onClick={() => void reloadVisualizerPacks()}>
             再読み込み
           </button>
-          <button type="button" onClick={() => setSettingsOpen(true)}>
+          <button type="button" onClick={() => setSettingsOpen(true, 'visualizer')}>
             設定を開く
           </button>
         </div>
@@ -190,7 +190,7 @@ export function StageVisualizer() {
               {themeIssues.map((i) => i.packName ?? i.packId).join('、')}
               ）が有効でないため、意図した通りに描画されない場合があります。
             </span>
-            <button type="button" onClick={() => setSettingsOpen(true)}>
+            <button type="button" onClick={() => setSettingsOpen(true, 'visualizer')}>
               設定を開く
             </button>
           </div>

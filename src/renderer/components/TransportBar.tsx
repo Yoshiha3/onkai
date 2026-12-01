@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { GRID_DIVISIONS, MAX_BARS, MAX_BPM, MIN_BPM, type GridDivision } from '@core/types'
+import { hasActiveUpdate } from '@platform/updater'
 import {
   exportCurrentProject,
   requestNewProject,
@@ -35,7 +36,7 @@ export function TransportBar() {
   const saveProjectAs = useProjectStore((s) => s.saveProjectAs)
 
   const [exporting, setExporting] = useState(false)
-  const hasUpdateBadge = updateStatus === 'available' || updateStatus === 'downloaded'
+  const hasUpdateBadge = hasActiveUpdate({ status: updateStatus })
 
   const handleExportWav = async (): Promise<void> => {
     if (exporting) return

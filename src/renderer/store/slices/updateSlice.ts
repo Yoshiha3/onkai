@@ -1,4 +1,8 @@
-import type { CheckForUpdatesOptions, UpdateState } from '@platform/updater'
+import {
+  getAssistedApplyStatusMessage,
+  type CheckForUpdatesOptions,
+  type UpdateState
+} from '@platform/updater'
 import { formatError } from '../helpers'
 import type { SliceRuntime, StoreGet, StoreSet, UpdateSlice } from '../types'
 
@@ -102,10 +106,7 @@ export function createUpdateSlice(
         await deps.platform.applyUpdate()
         if (updateState.mode === 'assisted') {
           set({
-            statusMessage:
-              updateState.platform === 'win32'
-                ? 'ダウンロード先フォルダを開きました'
-                : 'インストーラー (.dmg) を開きました'
+            statusMessage: getAssistedApplyStatusMessage(updateState.platform)
           })
         }
         return true

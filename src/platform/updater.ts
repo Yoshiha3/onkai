@@ -79,7 +79,7 @@ interface ParsedSemver {
 }
 
 const SEMVER_RE =
-  /^v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z.-]+)?$/
+  /^v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?(?:\+[0-9A-Za-z.-]+)?$/i
 
 const SAFE_ASSET_NAME_RE = /^Onkai-[0-9A-Za-z._-]+\.(dmg|exe|AppImage)$/
 const SHA256_LINE_RE = /^([0-9a-fA-F]{64})\s+\*?(.+?)\s*$/
@@ -119,15 +119,7 @@ function comparePrereleaseIdentifier(a: string, b: string): number {
   return a === b ? 0 : a > b ? 1 : -1
 }
 
-/**
- * Compares two SemVer strings according to SemVer 2.0.0 precedence.
- * Returns -1 if a < b, 0 if a === b, 1 if a > b.
- */
-export function compareSemver(a: string, b: string): number {
-  const pa = parseSemver(a)
-  const pb = parseSemver(b)
-  if (!pa || !pb) return 0
-
+function compareParsedSemver(pa: ParsedSemver, pb: ParsedSemver): number {
   for (const [va, vb] of [
     [pa.major, pb.major],
     [pa.minor, pb.minor],
@@ -151,11 +143,24 @@ export function compareSemver(a: string, b: string): number {
   return aPre.length > bPre.length ? 1 : -1
 }
 
+/**
+ * Compares two SemVer strings according to SemVer 2.0.0 precedence.
+ * Returns -1 if a < b, 0 if a === b, 1 if a > b.
+ */
+export function compareSemver(a: string, b: string): number {
+  const pa = parseSemver(a)
+  const pb = parseSemver(b)
+  if (!pa || !pb) return 0
+  return compareParsedSemver(pa, pb)
+}
+
 export function isNewerVersion(currentVersion: string, candidateVersion: string): boolean {
-  if (!parseSemver(currentVersion) || !parseSemver(candidateVersion)) {
+  const current = parseSemver(currentVersion)
+  const candidate = parseSemver(candidateVersion)
+  if (!current || !candidate) {
     return false
   }
-  return compareSemver(candidateVersion, currentVersion) > 0
+  return compareParsedSemver(candidate, current) > 0
 }
 
 /**
@@ -197,16 +202,22 @@ export function isSafeAssetFileName(name: string): boolean {
   return SAFE_ASSET_NAME_RE.test(name)
 }
 
-export function isAllowedUpdateUrl(rawUrl: string): boolean {
+function parseSecureHttpsUrl(rawUrl: string): URL | null {
   let parsed: URL
   try {
     parsed = new URL(rawUrl)
   } catch {
-    return false
+    return null
   }
-  if (parsed.protocol !== 'https:' || parsed.username || parsed.password) {
-    return false
+  if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.port !== '') {
+    return null
   }
+  return parsed
+}
+
+export function isAllowedUpdateUrl(rawUrl: string): boolean {
+  const parsed = parseSecureHttpsUrl(rawUrl)
+  if (!parsed) return false
   const host = parsed.hostname.toLowerCase()
   const repoPrefix = `/${UPDATE_GITHUB_OWNER}/${UPDATE_GITHUB_REPO}/`.toLowerCase()
   const pathLower = parsed.pathname.toLowerCase()
@@ -221,21 +232,43 @@ export function isAllowedUpdateUrl(rawUrl: string): boolean {
 }
 
 export function isAllowedReleasePageUrl(rawUrl: string): boolean {
-  let parsed: URL
-  try {
-    parsed = new URL(rawUrl)
-  } catch {
-    return false
-  }
-  if (parsed.protocol !== 'https:' || parsed.username || parsed.password) {
-    return false
-  }
+  const parsed = parseSecureHttpsUrl(rawUrl)
+  if (!parsed) return false
   if (parsed.hostname.toLowerCase() !== 'github.com') {
     return false
   }
   const releasesRoot = `/${UPDATE_GITHUB_OWNER}/${UPDATE_GITHUB_REPO}/releases`.toLowerCase()
   const pathLower = parsed.pathname.toLowerCase()
   return pathLower === releasesRoot || pathLower.startsWith(`${releasesRoot}/`)
+}
+
+export function hasActiveUpdate(state: Pick<UpdateState, 'status'>): boolean {
+  return (
+    state.status === 'available' || state.status === 'downloading' || state.status === 'downloaded'
+  )
+}
+
+export function canDownloadUpdate(state: Pick<UpdateState, 'mode' | 'assetName'>): boolean {
+  return state.mode === 'auto' || (state.mode === 'assisted' && Boolean(state.assetName))
+}
+
+export function getApplyUpdateLabel(
+  state: Pick<UpdateState, 'mode' | 'platform'>,
+  options?: { compact?: boolean }
+): string {
+  if (state.mode === 'auto') {
+    return '再起動してアップデート'
+  }
+  if (state.platform === 'win32') {
+    return options?.compact ? 'フォルダを開く' : 'ダウンロード先フォルダを開く'
+  }
+  return options?.compact ? 'インストーラーを開く' : 'インストーラー (.dmg) を開く'
+}
+
+export function getAssistedApplyStatusMessage(platform: string): string {
+  return platform === 'win32'
+    ? 'ダウンロード先フォルダを開きました'
+    : 'インストーラー (.dmg) を開きました'
 }
 
 export function selectReleaseAsset(

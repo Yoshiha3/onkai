@@ -2,6 +2,7 @@ import { resolveVisualizerPack, resolveVisualizerThemeIssues } from '@packs/pack
 import { useProjectStore } from '../../store/useProjectStore'
 import type { SettingsTabProps } from '../SettingsModal'
 import styles from '../SettingsModal.module.css'
+import { ChoiceCard, PackFolderActions } from './SettingsControls'
 
 export function VisualizerSettingsTab({ onRequestRestoreSamples }: SettingsTabProps) {
   const visualizerRendererId = useProjectStore((s) => s.settings.visualizerRendererId)
@@ -10,8 +11,6 @@ export function VisualizerSettingsTab({ onRequestRestoreSamples }: SettingsTabPr
   const availableVisualizerPacks = useProjectStore((s) => s.availableVisualizerPacks)
   const updateSettings = useProjectStore((s) => s.updateSettings)
   const reloadVisualizerPacks = useProjectStore((s) => s.reloadVisualizerPacks)
-  const restoreSamplePacks = useProjectStore((s) => s.restoreSamplePacks)
-  const openFolder = useProjectStore((s) => s.openFolder)
 
   const activePack = resolveVisualizerPack(availableVisualizerPacks, visualizerRendererId)
   const themeIssues = resolveVisualizerThemeIssues(
@@ -34,36 +33,32 @@ export function VisualizerSettingsTab({ onRequestRestoreSamples }: SettingsTabPr
           {availableVisualizerPacks.map((pack) => {
             const selected = activePack?.meta.id === pack.meta.id
             const requiredIds = pack.requiredThemePackIds
+            const hasBadges =
+              pack.source === 'user' || pack.context === 'canvas' || requiredIds.length > 0
             return (
-              <button
+              <ChoiceCard
                 key={pack.meta.id}
-                type="button"
-                role="radio"
-                aria-checked={selected}
-                className={`${styles.choiceCard} ${selected ? styles.choiceCardSelected : ''}`}
+                selected={selected}
+                title={pack.meta.name}
+                description={pack.meta.description}
+                badges={
+                  hasBadges ? (
+                    <>
+                      {pack.source === 'user' && <span className={styles.baseBadge}>カスタム</span>}
+                      {pack.context === 'canvas' && (
+                        <span className={styles.baseBadge}>WebGL / Canvas</span>
+                      )}
+                      {requiredIds.length > 0 && (
+                        <span className={styles.baseBadge}>
+                          対応テーマ: {requiredIds.join(', ')}
+                        </span>
+                      )}
+                    </>
+                  ) : undefined
+                }
                 onClick={() => void updateSettings({ visualizerRendererId: pack.meta.id })}
-                data-testid={`visualizer-option-${pack.meta.id}`}
-              >
-                <span
-                  className={`${styles.checkCircle} ${selected ? styles.checkCircleSelected : ''}`}
-                  aria-hidden="true"
-                >
-                  ✓
-                </span>
-                <div className={styles.packInfo}>
-                  <div className={styles.packTitleRow}>
-                    <span className={styles.packName}>{pack.meta.name}</span>
-                    {pack.source === 'user' && <span className={styles.baseBadge}>カスタム</span>}
-                    {pack.context === 'canvas' && (
-                      <span className={styles.baseBadge}>WebGL / Canvas</span>
-                    )}
-                    {requiredIds.length > 0 && (
-                      <span className={styles.baseBadge}>対応テーマ: {requiredIds.join(', ')}</span>
-                    )}
-                  </div>
-                  <span className={styles.packDesc}>{pack.meta.description}</span>
-                </div>
-              </button>
+                testId={`visualizer-option-${pack.meta.id}`}
+              />
             )
           })}
         </div>
@@ -97,33 +92,15 @@ export function VisualizerSettingsTab({ onRequestRestoreSamples }: SettingsTabPr
         </div>
       )}
 
-      <div className={styles.rowActions}>
-        <button
-          type="button"
-          onClick={() => void openFolder('visualizers')}
-          data-testid="visualizer-open-folder-btn"
-        >
-          ビジュアライザフォルダを開く
-        </button>
-        <button
-          type="button"
-          onClick={() => void reloadVisualizerPacks()}
-          data-testid="visualizer-reload-btn"
-        >
-          再読み込み
-        </button>
-        <button
-          type="button"
-          onClick={() =>
-            onRequestRestoreSamples
-              ? onRequestRestoreSamples('visualizers')
-              : void restoreSamplePacks('visualizers')
-          }
-          data-testid="visualizer-restore-samples-btn"
-        >
-          サンプルを再生成
-        </button>
-      </div>
+      <PackFolderActions
+        kind="visualizers"
+        folderLabel="ビジュアライザフォルダを開く"
+        onReload={reloadVisualizerPacks}
+        onRequestRestoreSamples={onRequestRestoreSamples}
+        openFolderTestId="visualizer-open-folder-btn"
+        reloadTestId="visualizer-reload-btn"
+        restoreTestId="visualizer-restore-samples-btn"
+      />
     </div>
   )
 }

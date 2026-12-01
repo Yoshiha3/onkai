@@ -1,7 +1,8 @@
-import type { UpdateMode } from '@platform/updater'
+import { canDownloadUpdate, getApplyUpdateLabel, type UpdateMode } from '@platform/updater'
 import { requestApplyUpdate } from '../../actions'
 import { useProjectStore } from '../../store/useProjectStore'
 import styles from '../SettingsModal.module.css'
+import { ToggleSwitch } from './SettingsControls'
 
 const UPDATE_MODE_META: Record<UpdateMode, { readonly label: string; readonly desc: string }> = {
   auto: {
@@ -60,19 +61,23 @@ export function UpdateSettingsTab() {
 
   const modeMeta = UPDATE_MODE_META[updateState.mode]
   const canCheck = updateState.mode !== 'unsupported'
-  const canDownload =
-    updateState.mode === 'auto' ||
-    (updateState.mode === 'assisted' && Boolean(updateState.assetName))
-  const applyLabel =
-    updateState.mode === 'auto'
-      ? '再起動してアップデート'
-      : updateState.platform === 'win32'
-        ? 'ダウンロード先フォルダを開く'
-        : 'インストーラー (.dmg) を開く'
+  const canDownload = canDownloadUpdate(updateState)
+  const applyLabel = getApplyUpdateLabel(updateState)
 
   const handleToggleAutoCheck = (): void => {
     void updateSettings({ autoCheckUpdates: !autoCheckUpdates })
   }
+
+  const renderOpenReleasesButton = (label = 'GitHub Releases を開く', primary = false) => (
+    <button
+      type="button"
+      className={primary ? styles.primaryBtn : undefined}
+      onClick={() => void openReleasePage()}
+      data-testid="update-open-releases-btn"
+    >
+      {label}
+    </button>
+  )
 
   return (
     <div className={styles.body} data-testid="update-settings-tab">
@@ -115,13 +120,7 @@ export function UpdateSettingsTab() {
                 >
                   アップデートを確認
                 </button>
-                <button
-                  type="button"
-                  onClick={() => void openReleasePage()}
-                  data-testid="update-open-releases-btn"
-                >
-                  GitHub Releases を開く
-                </button>
+                {renderOpenReleasesButton()}
               </div>
             </>
           )}
@@ -159,13 +158,7 @@ export function UpdateSettingsTab() {
                 >
                   もう一度確認
                 </button>
-                <button
-                  type="button"
-                  onClick={() => void openReleasePage()}
-                  data-testid="update-open-releases-btn"
-                >
-                  GitHub Releases を開く
-                </button>
+                {renderOpenReleasesButton()}
               </div>
             </>
           )}
@@ -187,32 +180,19 @@ export function UpdateSettingsTab() {
               )}
               <div className={styles.rowActions}>
                 {canDownload ? (
-                  <button
-                    type="button"
-                    className={styles.primaryBtn}
-                    onClick={() => void downloadUpdate()}
-                    data-testid="update-download-btn"
-                  >
-                    アップデートをダウンロード
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      className={styles.primaryBtn}
+                      onClick={() => void downloadUpdate()}
+                      data-testid="update-download-btn"
+                    >
+                      アップデートをダウンロード
+                    </button>
+                    {renderOpenReleasesButton('リリースノートを見る')}
+                  </>
                 ) : (
-                  <button
-                    type="button"
-                    className={styles.primaryBtn}
-                    onClick={() => void openReleasePage()}
-                    data-testid="update-open-releases-btn"
-                  >
-                    GitHub リリースページを開く
-                  </button>
-                )}
-                {canDownload && (
-                  <button
-                    type="button"
-                    onClick={() => void openReleasePage()}
-                    data-testid="update-open-releases-btn"
-                  >
-                    リリースノートを見る
-                  </button>
+                  renderOpenReleasesButton('GitHub リリースページを開く', true)
                 )}
               </div>
             </>
@@ -281,13 +261,7 @@ export function UpdateSettingsTab() {
                 >
                   {applyLabel}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => void openReleasePage()}
-                  data-testid="update-open-releases-btn"
-                >
-                  GitHub Releases を開く
-                </button>
+                {renderOpenReleasesButton()}
               </div>
             </>
           )}
@@ -309,13 +283,7 @@ export function UpdateSettingsTab() {
                 >
                   再試行
                 </button>
-                <button
-                  type="button"
-                  onClick={() => void openReleasePage()}
-                  data-testid="update-open-releases-btn"
-                >
-                  GitHub リリースページを開く
-                </button>
+                {renderOpenReleasesButton('GitHub リリースページを開く')}
               </div>
             </div>
           )}
@@ -331,17 +299,12 @@ export function UpdateSettingsTab() {
               新しいリリースが公開されている場合にホーム画面へ通知します（自動ダウンロードは行いません）。
             </span>
           </div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={autoCheckUpdates}
-            aria-label="起動時にアップデートを自動確認"
-            className={`${styles.switch} ${autoCheckUpdates ? styles.switchOn : ''}`}
+          <ToggleSwitch
+            checked={autoCheckUpdates}
+            ariaLabel="起動時にアップデートを自動確認"
             onClick={handleToggleAutoCheck}
-            data-testid="update-auto-check-switch"
-          >
-            <span className={styles.switchThumb} />
-          </button>
+            testId="update-auto-check-switch"
+          />
         </div>
       </div>
     </div>

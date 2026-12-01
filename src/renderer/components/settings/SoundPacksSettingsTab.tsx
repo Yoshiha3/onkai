@@ -3,6 +3,7 @@ import { getSoundPackCategory, type SoundPackCategory } from '@packs/packMerger'
 import { useProjectStore } from '../../store/useProjectStore'
 import type { SettingsTabProps } from '../SettingsModal'
 import styles from '../SettingsModal.module.css'
+import { PackFolderActions, ToggleSwitch } from './SettingsControls'
 
 const SOUND_CATEGORY_SECTIONS: readonly {
   readonly id: SoundPackCategory
@@ -21,8 +22,6 @@ export function SoundPacksSettingsTab({ onRequestRestoreSamples }: SettingsTabPr
   const missingSoundPacks = useProjectStore((s) => s.mergedSounds.missingSoundPacks)
   const toggleProjectSoundPack = useProjectStore((s) => s.toggleProjectSoundPack)
   const reloadSoundPacks = useProjectStore((s) => s.reloadSoundPacks)
-  const restoreSamplePacks = useProjectStore((s) => s.restoreSamplePacks)
-  const openFolder = useProjectStore((s) => s.openFolder)
 
   const isProjectOpen = viewMode !== 'home'
   const activeSet = new Set(activeSoundPackIds)
@@ -58,18 +57,13 @@ export function SoundPacksSettingsTab({ onRequestRestoreSamples }: SettingsTabPr
           </div>
         </div>
         {isProjectOpen && (
-          <button
-            type="button"
-            role="switch"
-            aria-checked={isActive}
-            aria-label={`${pack.meta.name} を${isActive ? '無効' : '有効'}にする`}
+          <ToggleSwitch
+            checked={isActive}
             disabled={isPinnedBase}
-            className={`${styles.switch} ${isActive ? styles.switchOn : ''}`}
+            ariaLabel={`${pack.meta.name} を${isActive ? '無効' : '有効'}にする`}
             onClick={() => toggleProjectSoundPack(pack.meta.id)}
-            data-testid={`sound-toggle-${pack.meta.id}`}
-          >
-            <span className={styles.switchThumb} />
-          </button>
+            testId={`sound-toggle-${pack.meta.id}`}
+          />
         )}
       </div>
     )
@@ -114,25 +108,13 @@ export function SoundPacksSettingsTab({ onRequestRestoreSamples }: SettingsTabPr
         </div>
       ))}
 
-      <div className={styles.rowActions}>
-        <button type="button" onClick={() => void openFolder('sounds')}>
-          音源フォルダを開く
-        </button>
-        <button type="button" onClick={() => void reloadSoundPacks()}>
-          再読み込み
-        </button>
-        <button
-          type="button"
-          onClick={() =>
-            onRequestRestoreSamples
-              ? onRequestRestoreSamples('sounds')
-              : void restoreSamplePacks('sounds')
-          }
-          data-testid="sound-restore-samples-btn"
-        >
-          サンプルを再生成
-        </button>
-      </div>
+      <PackFolderActions
+        kind="sounds"
+        folderLabel="音源フォルダを開く"
+        onReload={reloadSoundPacks}
+        onRequestRestoreSamples={onRequestRestoreSamples}
+        restoreTestId="sound-restore-samples-btn"
+      />
     </div>
   )
 }

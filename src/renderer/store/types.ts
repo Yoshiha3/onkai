@@ -25,6 +25,8 @@ import type { PianoRollToolMode } from '../components/pianoRoll/pianoRollInterac
 
 export type ViewMode = 'home' | 'edit' | 'stage'
 
+export type SettingsTabId = 'themes' | 'visualizer' | 'sounds' | 'editor' | 'storage' | 'update'
+
 export interface PianoRollScrollState {
   left: number
   /** null means not yet positioned for the current track (auto-center C4 on synth tracks) */
@@ -51,7 +53,7 @@ export interface UiSlice {
   lastNoteDurationTick: number
   viewMode: ViewMode
   settingsOpen: boolean
-  settingsInitialTab: string | null
+  settingsInitialTab: SettingsTabId | null
   isPlaying: boolean
   statusMessage: string | null
   selectedHomeProjectPath: string | null
@@ -61,7 +63,7 @@ export interface UiSlice {
   requestLeaveDecision(prompt: Omit<UnsavedChangesPrompt, 'resolve'>): Promise<LeaveDecision>
   resolveLeaveDecision(decision: LeaveDecision): void
   setViewMode(mode: ViewMode): void
-  setSettingsOpen(open: boolean, initialTabId?: string): void
+  setSettingsOpen(open: boolean, initialTabId?: SettingsTabId): void
   setGridDivision(division: GridDivision): void
   setPxPerBeat(pxPerBeat: number): void
   setPianoRollToolMode(mode: PianoRollToolMode): void

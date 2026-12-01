@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { canDownloadUpdate, getApplyUpdateLabel, hasActiveUpdate } from '@platform/updater'
 import { requestApplyUpdate, requestNewProject, requestOpenExternalProject } from '../actions'
 import { isImeComposing } from '../shortcuts'
 import { useProjectStore } from '../store/useProjectStore'
@@ -36,20 +37,10 @@ export function HomeView() {
   const [draftTitle, setDraftTitle] = useState('')
   const renameSettledRef = useRef(false)
 
-  const hasActiveUpdate =
-    updateState.status === 'available' ||
-    updateState.status === 'downloading' ||
-    updateState.status === 'downloaded'
-  const showUpdateBanner = hasActiveUpdate && !updateBannerDismissed
-  const canDownloadUpdate =
-    updateState.mode === 'auto' ||
-    (updateState.mode === 'assisted' && Boolean(updateState.assetName))
-  const applyUpdateLabel =
-    updateState.mode === 'auto'
-      ? '再起動してアップデート'
-      : updateState.platform === 'win32'
-        ? 'フォルダを開く'
-        : 'インストーラーを開く'
+  const activeUpdate = hasActiveUpdate(updateState)
+  const showUpdateBanner = activeUpdate && !updateBannerDismissed
+  const canDownload = canDownloadUpdate(updateState)
+  const applyUpdateLabel = getApplyUpdateLabel(updateState, { compact: true })
 
   const startRename = (filePath: string, currentTitle: string): void => {
     renameSettledRef.current = false
@@ -111,12 +102,12 @@ export function HomeView() {
           <button
             type="button"
             className={styles.settingsBtn}
-            onClick={() => setSettingsOpen(true, hasActiveUpdate ? 'update' : undefined)}
-            title={hasActiveUpdate ? '設定（新しいアップデートがあります）' : '設定'}
+            onClick={() => setSettingsOpen(true, activeUpdate ? 'update' : undefined)}
+            title={activeUpdate ? '設定（新しいアップデートがあります）' : '設定'}
             data-testid="settings-btn"
           >
             <span>設定</span>
-            {hasActiveUpdate && (
+            {activeUpdate && (
               <span className={styles.updateDot} aria-label="新しいアップデートあり" />
             )}
           </button>
@@ -134,7 +125,7 @@ export function HomeView() {
           </span>
           <div className={styles.updateBannerActions}>
             {updateState.status === 'available' &&
-              (canDownloadUpdate ? (
+              (canDownload ? (
                 <button
                   type="button"
                   className={styles.primaryBtn}

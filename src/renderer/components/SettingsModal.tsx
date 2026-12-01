@@ -1,5 +1,6 @@
 import { useEffect, useState, type ComponentType } from 'react'
 import type { SamplePackKind } from '@platform/types'
+import type { SettingsTabId } from '../store/types'
 import { useProjectStore } from '../store/useProjectStore'
 import { EditorSettingsTab } from './settings/EditorSettingsTab'
 import { SoundPacksSettingsTab } from './settings/SoundPacksSettingsTab'
@@ -15,7 +16,7 @@ export interface SettingsTabProps {
 }
 
 interface SettingsTabDef {
-  readonly id: string
+  readonly id: SettingsTabId
   readonly label: string
   readonly testId: string
   readonly component: ComponentType<SettingsTabProps>
@@ -60,7 +61,7 @@ export const SETTINGS_TABS = [
   { id: 'update', label: 'アップデート', testId: 'tab-update', component: UpdateSettingsTab }
 ] as const satisfies readonly SettingsTabDef[]
 
-export type SettingsTabId = (typeof SETTINGS_TABS)[number]['id']
+export type { SettingsTabId }
 
 export function SettingsModal() {
   const open = useProjectStore((s) => s.settingsOpen)
@@ -76,7 +77,7 @@ export function SettingsModal() {
       return
     }
     if (initialTab && SETTINGS_TABS.some((t) => t.id === initialTab)) {
-      setActiveTabId(initialTab as SettingsTabId)
+      setActiveTabId(initialTab)
     }
   }, [open, initialTab])
 
