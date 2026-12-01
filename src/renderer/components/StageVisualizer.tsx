@@ -3,33 +3,41 @@ import { resolveDrumLanes } from '@core/drumKits'
 import { getTrackTypeSpec } from '@core/trackTypes'
 import { pitchToVisualYRatio } from '@visualizers/canvasUtils'
 import { createDefaultVisualizerRegistry } from '@visualizers/VisualizerRegistry'
-import type { ActiveRipple } from '@visualizers/types'
+import type { ActiveRipple, VisualizerThemeColors } from '@visualizers/types'
 import { stopPlayback, togglePlayPause } from '../actions'
 import { audioEngine } from '../audioContext'
 import { useProjectStore } from '../store/useProjectStore'
-import { readTrackPalette } from '../themeTokens'
+import { readTrackPalette, readVisualizerThemeColors } from '../themeTokens'
 import styles from './StageVisualizer.module.css'
 
 const visualizerRegistry = createDefaultVisualizerRegistry()
+const availableRenderers = visualizerRegistry.list()
 
 export function StageVisualizer() {
   const project = useProjectStore((s) => s.project)
   const isPlaying = useProjectStore((s) => s.isPlaying)
   const setViewMode = useProjectStore((s) => s.setViewMode)
+  const stageRendererId = useProjectStore((s) => s.stageRendererId)
+  const setStageRendererId = useProjectStore((s) => s.setStageRendererId)
   const preset = useProjectStore((s) => s.mergedTheme.visualizer)
   const activeThemePackIds = useProjectStore((s) => s.mergedTheme.activeThemePackIds)
   const instruments = useProjectStore((s) => s.mergedSounds.instruments)
 
+  const activeRenderer = visualizerRegistry.get(stageRendererId ?? preset.rendererId)
+
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const ripplesRef = useRef<ActiveRipple[]>([])
   const waveformRef = useRef<Uint8Array<ArrayBuffer>>(new Uint8Array(new ArrayBuffer(512)))
+  const frequencyRef = useRef<Uint8Array<ArrayBuffer>>(new Uint8Array(new ArrayBuffer(512)))
   const paletteRef = useRef<string[]>(readTrackPalette())
+  const themeColorsRef = useRef<VisualizerThemeColors>(readVisualizerThemeColors())
 
-  // Cache track colors whenever active theme packs change
+  // Cache track colors and theme tokens whenever active theme packs change
   // biome-ignore lint/correctness/useExhaustiveDependencies: activeThemePackIds triggers reading updated CSS custom properties
   useEffect(() => {
     const raf = requestAnimationFrame(() => {
       paletteRef.current = readTrackPalette()
+      themeColorsRef.current = readVisualizerThemeColors()
     })
     return () => cancelAnimationFrame(raf)
   }, [activeThemePackIds])
@@ -62,7 +70,7 @@ export function StageVisualizer() {
 
   useEffect(() => {
     let rafId = 0
-    const renderer = visualizerRegistry.get(preset.rendererId)
+    const renderer = activeRenderer
 
     const draw = (nowMs: number): void => {
       const canvas = canvasRef.current
@@ -83,6 +91,9 @@ export function StageVisualizer() {
           if (!audioEngine.getWaveformData(waveformRef.current)) {
             waveformRef.current.fill(128)
           }
+          if (!audioEngine.getFrequencyData(frequencyRef.current)) {
+            frequencyRef.current.fill(0)
+          }
           ripplesRef.current = ripplesRef.current.filter((r) => nowMs - r.createdAtMs < 750)
 
           renderer.render(
@@ -96,7 +107,9 @@ export function StageVisualizer() {
               project,
               trackColors: paletteRef.current,
               waveform: waveformRef.current,
-              ripples: ripplesRef.current
+              frequency: frequencyRef.current,
+              ripples: ripplesRef.current,
+              theme: themeColorsRef.current
             },
             preset
           )
@@ -108,7 +121,7 @@ export function StageVisualizer() {
 
     rafId = requestAnimationFrame(draw)
     return () => cancelAnimationFrame(rafId)
-  }, [project, preset])
+  }, [project, preset, activeRenderer])
 
   return (
     <div className={styles.stage} data-testid="stage-visualizer">
@@ -119,6 +132,31 @@ export function StageVisualizer() {
           <span className={styles.meta}>{project.bpm} BPM</span>
         </div>
         <div className={styles.hudRight}>
+          {availableRenderers.length > 1 && (
+            <div
+              className={styles.rendererSwitch}
+              role="group"
+              aria-label="ビジュアライザ切り替え"
+              data-testid="stage-renderer-switch"
+            >
+              {availableRenderers.map((r) => (
+                <button
+                  key={r.id}
+                  type="button"
+                  className={
+                    r.id === activeRenderer.id
+                      ? `${styles.rendererBtn} ${styles.rendererBtnActive}`
+                      : styles.rendererBtn
+                  }
+                  onClick={() => setStageRendererId(r.id)}
+                  aria-pressed={r.id === activeRenderer.id}
+                  data-testid={`stage-renderer-${r.id}`}
+                >
+                  {r.name}
+                </button>
+              ))}
+            </div>
+          )}
           <button
             type="button"
             className={styles.playBtn}

@@ -1,3 +1,5 @@
+import type { VisualizerThemeColors } from '@visualizers/types'
+
 const DEFAULT_TRACK_PALETTE = [
   '#3b6ea5',
   '#3c8d7a',
@@ -51,5 +53,23 @@ export function readThemeTokens(doc: Document = document): ThemeTokens {
     selectionFill: v('--selection-fill', 'rgba(59,110,165,0.14)'),
     selectionBorder: v('--selection-border', '#3b6ea5'),
     trackPalette: readTrackPalette(doc)
+  }
+}
+
+export function readVisualizerThemeColors(doc: Document = document): VisualizerThemeColors {
+  const style = getComputedStyle(doc.documentElement)
+  const v = (name: string, fallback: string): string =>
+    style.getPropertyValue(name).trim() || fallback
+
+  return {
+    surface: v('--bg-surface', '#ffffff'),
+    surfaceAlt: v('--bg-surface-alt', '#f1f3f7'),
+    border: v('--border-subtle', '#e2e6ed'),
+    textPrimary: v('--text-primary', '#1e2430'),
+    textSecondary: v('--text-secondary', '#5c6678'),
+    textMuted: v('--text-muted', '#8c96a8'),
+    accent: v('--accent-primary', '#3b6ea5'),
+    fontUi: v('--font-ui', 'system-ui, -apple-system, sans-serif'),
+    fontMono: v('--font-mono', 'ui-monospace, SFMono-Regular, Menlo, monospace')
   }
 }

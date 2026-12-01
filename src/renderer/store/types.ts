@@ -48,6 +48,7 @@ export interface UiSlice {
   pendingScrollToPlayhead: boolean
   lastNoteDurationTick: number
   viewMode: ViewMode
+  stageRendererId: string | null
   settingsOpen: boolean
   isPlaying: boolean
   statusMessage: string | null
@@ -58,6 +59,7 @@ export interface UiSlice {
   requestLeaveDecision(prompt: Omit<UnsavedChangesPrompt, 'resolve'>): Promise<LeaveDecision>
   resolveLeaveDecision(decision: LeaveDecision): void
   setViewMode(mode: ViewMode): void
+  setStageRendererId(rendererId: string | null): void
   setSettingsOpen(open: boolean): void
   setGridDivision(division: GridDivision): void
   setPxPerBeat(pxPerBeat: number): void

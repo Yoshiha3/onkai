@@ -44,11 +44,13 @@ describe('Store Slices: uiSlice', () => {
     })
 
     store.getState().setViewMode('stage')
+    store.getState().setStageRendererId('studio-monitor')
     store.getState().setSettingsOpen(true)
     store.getState().setGridDivision('1/24')
     store.getState().setIsPlaying(true)
     store.getState().setLastNoteDurationTick(5.4)
     expect(store.getState().viewMode).toBe('stage')
+    expect(store.getState().stageRendererId).toBe('studio-monitor')
     expect(store.getState().settingsOpen).toBe(true)
     expect(store.getState().gridDivision).toBe('1/24')
     expect(store.getState().isPlaying).toBe(true)
