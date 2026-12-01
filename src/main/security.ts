@@ -2,11 +2,12 @@ import type { BrowserWindow, Session } from 'electron'
 import { resolve } from 'path'
 import { fileURLToPath } from 'url'
 import type { IpcMainLike } from '@platform/ipcContract'
+import { VISUALIZER_PROTOCOL_SCHEME, VISUALIZER_SANDBOX_HOST } from '../visualizers/sandboxProtocol'
 
 /**
  * Strict Content Security Policy injected into the production renderer HTML.
- * Keeps theme pack `<style>` injection, Canvas, and Web Audio working while
- * blocking external scripts, network connections, and plugin objects.
+ * Keeps theme pack `<style>` injection, Canvas, Web Audio, and isolated visualizer
+ * sandbox iframes working while blocking external scripts, network connections, and plugins.
  */
 export const PRODUCTION_CSP = [
   "default-src 'self'",
@@ -15,6 +16,7 @@ export const PRODUCTION_CSP = [
   "img-src 'self' data:",
   "font-src 'self' data:",
   "media-src 'self' blob:",
+  `frame-src ${VISUALIZER_PROTOCOL_SCHEME}:`,
   "connect-src 'none'",
   "object-src 'none'",
   "base-uri 'self'",
@@ -70,6 +72,20 @@ export function isAllowedRendererUrl(
   }
 }
 
+export function isAllowedSubframeUrl(targetUrl: string): boolean {
+  if (!targetUrl) return false
+  try {
+    const parsed = new URL(targetUrl)
+    return (
+      parsed.protocol === `${VISUALIZER_PROTOCOL_SCHEME}:` &&
+      parsed.hostname === VISUALIZER_SANDBOX_HOST &&
+      parsed.pathname === '/host.html'
+    )
+  } catch {
+    return false
+  }
+}
+
 export function assertTrustedIpcEvent(
   event: unknown,
   rendererHtmlPath: string,
@@ -107,6 +123,17 @@ export function applyWindowSecurity(window: BrowserWindow, options: RendererSecu
   window.webContents.on('will-navigate', (event, targetUrl) => {
     if (!isAllowedRendererUrl(targetUrl, options.rendererHtmlPath, options.devServerUrl)) {
       event.preventDefault()
+    }
+  })
+  window.webContents.on('will-frame-navigate', (details) => {
+    if (details.isMainFrame) {
+      if (!isAllowedRendererUrl(details.url, options.rendererHtmlPath, options.devServerUrl)) {
+        details.preventDefault()
+      }
+      return
+    }
+    if (!isAllowedSubframeUrl(details.url)) {
+      details.preventDefault()
     }
   })
 }

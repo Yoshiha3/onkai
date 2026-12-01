@@ -1,14 +1,22 @@
-import { app, BrowserWindow, dialog, ipcMain, session, shell } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, protocol, session, shell } from 'electron'
 import { existsSync } from 'fs'
 import { join } from 'path'
 import { registerAllIpcHandlers, type BuiltinResourceSubdir } from './ipc'
+import { loadAllVisualizerPacks } from './packRepository'
 import {
   applySessionSecurity,
   applyWindowSecurity,
   assertTrustedIpcEvent,
   createGuardedIpcMain
 } from './security'
-import { SettingsRepository } from './settingsRepository'
+import { ensureWorkspaceDirectories, SettingsRepository } from './settingsRepository'
+import {
+  createVisualizerPackDirectoryMap,
+  registerVisualizerProtocolHandler,
+  registerVisualizerProtocolScheme
+} from './visualizerProtocol'
+
+registerVisualizerProtocolScheme(protocol)
 
 function getBuiltinResourcesSubdir(subdir: BuiltinResourceSubdir): string {
   if (app.isPackaged) {
@@ -69,8 +77,19 @@ void app.whenReady().then(() => {
 
   const defaultWorkspace = join(app.getPath('documents'), 'Onkai')
   const settingsRepo = new SettingsRepository(app.getPath('userData'), defaultWorkspace)
-  settingsRepo.load()
+  const initialSettings = settingsRepo.load()
   settingsRepo.seedSamplePacksIfNeeded(getBuiltinResourcesSubdir('samples'))
+
+  const visualizerPackDirs = createVisualizerPackDirectoryMap()
+  const initialPaths = ensureWorkspaceDirectories(initialSettings.workspaceDir)
+  visualizerPackDirs.update(
+    loadAllVisualizerPacks(getBuiltinResourcesSubdir('visualizers'), initialPaths.visualizers)
+  )
+
+  registerVisualizerProtocolHandler(protocol, {
+    hostScriptPath: join(__dirname, '../visualizers/sandbox/host.js'),
+    getPackDirectory: (packId) => visualizerPackDirs.get(packId)
+  })
 
   const guardedIpcMain = createGuardedIpcMain(ipcMain, (event) =>
     assertTrustedIpcEvent(event, rendererHtmlPath, devServerUrl)
@@ -81,7 +100,8 @@ void app.whenReady().then(() => {
     dialog,
     shell,
     settingsRepo,
-    getBuiltinResourcesSubdir
+    getBuiltinResourcesSubdir,
+    onVisualizerPacksLoaded: (packs) => visualizerPackDirs.update(packs)
   })
   createWindow()
 
