@@ -94,6 +94,7 @@ function createWindow(): void {
     minWidth: 960,
     minHeight: 640,
     title: 'Onkai',
+    autoHideMenuBar: true,
     backgroundColor: currentWindowAppearance.backgroundColor,
     show: false,
     ...(windowIcon ? { icon: windowIcon } : {}),
