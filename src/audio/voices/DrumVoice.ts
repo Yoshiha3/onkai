@@ -3,13 +3,17 @@ import type {
   DrumMetallicParams,
   DrumNoiseFilterType,
   DrumNoiseParams,
-  DrumToneParams,
-  SynthWaveform
+  DrumToneParams
 } from '@core/types'
 import type { AudioVoice, VoiceTriggerParams } from '../types'
+import {
+  configureOscillatorWaveform,
+  createQuantizeShaper,
+  getLfsrNoiseBuffer,
+  normalizeQuantizeSteps
+} from './chipWaveforms'
 
 const NOISE_BUFFER_DURATION_SEC = 2.4
-const VALID_WAVEFORMS = new Set<SynthWaveform>(['sine', 'square', 'sawtooth', 'triangle'])
 const VALID_NOISE_FILTERS = new Set<DrumNoiseFilterType>(['highpass', 'bandpass', 'lowpass'])
 
 function safeNumber(value: unknown, fallback: number): number {
@@ -74,7 +78,7 @@ export class DrumVoice implements AudioVoice {
     const startFreq = Math.max(20, safeNumber(cfg.startFreq, 120))
     const gainLevel = Math.max(0.001, baseGain * safeNumber(cfg.gain, 1.0))
 
-    osc.type = VALID_WAVEFORMS.has(cfg.waveform) ? cfg.waveform : 'sine'
+    configureOscillatorWaveform(context, osc, cfg.waveform, cfg.duty, 'sine')
     osc.frequency.setValueAtTime(startFreq, time)
     if (
       typeof cfg.endFreq === 'number' &&
@@ -89,7 +93,15 @@ export class DrumVoice implements AudioVoice {
     env.gain.setValueAtTime(gainLevel, time)
     env.gain.exponentialRampToValueAtTime(0.001, time + decay)
 
-    osc.connect(env)
+    const quantizeSteps = normalizeQuantizeSteps(cfg.quantizeSteps)
+    if (quantizeSteps !== null && typeof context.createWaveShaper === 'function') {
+      const shaper = createQuantizeShaper(context, quantizeSteps)
+      osc.connect(shaper)
+      shaper.connect(env)
+    } else {
+      osc.connect(env)
+    }
+
     env.connect(destination)
     osc.start(time)
     osc.stop(time + decay + 0.02)
@@ -104,36 +116,54 @@ export class DrumVoice implements AudioVoice {
   ): void {
     const offsets = cfg.burstOffsets && cfg.burstOffsets.length > 0 ? cfg.burstOffsets : [0]
     const decay = Math.max(0.015, safeNumber(cfg.decay, 0.12))
-    const startFreq = Math.max(40, safeNumber(cfg.filterFreq, 1200))
     const gainLevel = Math.max(0.001, baseGain * safeNumber(cfg.gain, 0.6))
-    const filterType = VALID_NOISE_FILTERS.has(cfg.filterType) ? cfg.filterType : 'highpass'
+    const isLfsr = cfg.source === 'lfsr-normal' || cfg.source === 'lfsr-metallic'
+    const hasFilter =
+      cfg.filterType !== undefined ||
+      (typeof cfg.filterFreq === 'number' && Number.isFinite(cfg.filterFreq))
 
     for (const offset of offsets) {
       const t = time + Math.max(0, safeNumber(offset, 0))
       const noise = context.createBufferSource()
-      noise.buffer = this.getNoiseBuffer(context)
+      if (isLfsr) {
+        const mode = cfg.source === 'lfsr-metallic' ? 'metallic' : 'normal'
+        const buffer = getLfsrNoiseBuffer(context, mode)
+        noise.buffer = buffer
+        const defaultClock = mode === 'metallic' ? 6600 : 8800
+        const clockFreq = Math.max(120, Math.min(96000, safeNumber(cfg.clockFreq, defaultClock)))
+        noise.playbackRate.setValueAtTime(clockFreq / Math.max(1, buffer.sampleRate), t)
+      } else {
+        noise.buffer = this.getNoiseBuffer(context)
+      }
       noise.loop = true
-
-      const filter = context.createBiquadFilter()
-      filter.type = filterType
-      filter.frequency.setValueAtTime(startFreq, t)
-      if (
-        typeof cfg.filterEndFreq === 'number' &&
-        Number.isFinite(cfg.filterEndFreq) &&
-        cfg.filterEndFreq > 0
-      ) {
-        filter.frequency.exponentialRampToValueAtTime(Math.max(40, cfg.filterEndFreq), t + decay)
-      }
-      if (typeof cfg.filterQ === 'number' && Number.isFinite(cfg.filterQ) && cfg.filterQ > 0) {
-        filter.Q.setValueAtTime(cfg.filterQ, t)
-      }
 
       const env = context.createGain()
       env.gain.setValueAtTime(gainLevel, t)
       env.gain.exponentialRampToValueAtTime(0.0008, t + decay)
 
-      noise.connect(filter)
-      filter.connect(env)
+      if (!isLfsr || hasFilter) {
+        const startFreq = Math.max(40, safeNumber(cfg.filterFreq, 1200))
+        const filterType =
+          cfg.filterType && VALID_NOISE_FILTERS.has(cfg.filterType) ? cfg.filterType : 'highpass'
+        const filter = context.createBiquadFilter()
+        filter.type = filterType
+        filter.frequency.setValueAtTime(startFreq, t)
+        if (
+          typeof cfg.filterEndFreq === 'number' &&
+          Number.isFinite(cfg.filterEndFreq) &&
+          cfg.filterEndFreq > 0
+        ) {
+          filter.frequency.exponentialRampToValueAtTime(Math.max(40, cfg.filterEndFreq), t + decay)
+        }
+        if (typeof cfg.filterQ === 'number' && Number.isFinite(cfg.filterQ) && cfg.filterQ > 0) {
+          filter.Q.setValueAtTime(cfg.filterQ, t)
+        }
+        noise.connect(filter)
+        filter.connect(env)
+      } else {
+        noise.connect(env)
+      }
+
       env.connect(destination)
       noise.start(t)
       noise.stop(t + decay + 0.02)

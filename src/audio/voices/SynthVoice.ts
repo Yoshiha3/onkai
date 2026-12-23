@@ -1,8 +1,13 @@
 import { midiToFrequency } from '@core/musicMath'
-import type { SynthParams, SynthWaveform } from '@core/types'
+import type { LfsrNoiseMode, SynthParams } from '@core/types'
 import type { AudioVoice, VoiceTriggerParams } from '../types'
-
-const VALID_WAVEFORMS = new Set<SynthWaveform>(['sine', 'square', 'sawtooth', 'triangle'])
+import {
+  configureOscillatorWaveform,
+  createQuantizeShaper,
+  getLfsrNoiseBuffer,
+  lfsrClockFreqForMidiPitch,
+  normalizeQuantizeSteps
+} from './chipWaveforms'
 
 const DEFAULT_SYNTH: SynthParams = {
   waveform: 'sine',
@@ -24,15 +29,31 @@ export class SynthVoice implements AudioVoice {
     const { context, destination, pitch, startTime, durationSeconds, velocity, instrument } = params
     const cfg = instrument?.synth ?? DEFAULT_SYNTH
 
-    const osc = context.createOscillator()
-    osc.type = VALID_WAVEFORMS.has(cfg.waveform) ? cfg.waveform : DEFAULT_SYNTH.waveform
-    osc.frequency.setValueAtTime(midiToFrequency(pitch), startTime)
-    if (
-      typeof cfg.detuneCents === 'number' &&
-      Number.isFinite(cfg.detuneCents) &&
-      cfg.detuneCents !== 0
-    ) {
-      osc.detune.setValueAtTime(cfg.detuneCents, startTime)
+    let sourceNode: AudioScheduledSourceNode
+    if (cfg.waveform === 'lfsr-noise') {
+      const mode: LfsrNoiseMode = cfg.noiseMode === 'metallic' ? 'metallic' : 'normal'
+      const buffer = getLfsrNoiseBuffer(context, mode)
+      const noise = context.createBufferSource()
+      noise.buffer = buffer
+      noise.loop = true
+      const clockFreq = lfsrClockFreqForMidiPitch(pitch, mode)
+      noise.playbackRate.setValueAtTime(
+        Math.max(0.005, clockFreq / Math.max(1, buffer.sampleRate)),
+        startTime
+      )
+      sourceNode = noise
+    } else {
+      const osc = context.createOscillator()
+      configureOscillatorWaveform(context, osc, cfg.waveform, cfg.duty, 'sine')
+      osc.frequency.setValueAtTime(midiToFrequency(pitch), startTime)
+      if (
+        typeof cfg.detuneCents === 'number' &&
+        Number.isFinite(cfg.detuneCents) &&
+        cfg.detuneCents !== 0
+      ) {
+        osc.detune.setValueAtTime(cfg.detuneCents, startTime)
+      }
+      sourceNode = osc
     }
 
     const env = context.createGain()
@@ -57,6 +78,15 @@ export class SynthVoice implements AudioVoice {
     }
     env.gain.exponentialRampToValueAtTime(0.0001, releaseEnd)
 
+    let chainTail: AudioNode = sourceNode
+
+    const quantizeSteps = normalizeQuantizeSteps(cfg.quantizeSteps)
+    if (quantizeSteps !== null && typeof context.createWaveShaper === 'function') {
+      const shaper = createQuantizeShaper(context, quantizeSteps)
+      chainTail.connect(shaper)
+      chainTail = shaper
+    }
+
     if (
       typeof cfg.filterCutoff === 'number' &&
       Number.isFinite(cfg.filterCutoff) &&
@@ -65,14 +95,13 @@ export class SynthVoice implements AudioVoice {
       const filter = context.createBiquadFilter()
       filter.type = 'lowpass'
       filter.frequency.setValueAtTime(cfg.filterCutoff, startTime)
-      osc.connect(filter)
-      filter.connect(env)
-    } else {
-      osc.connect(env)
+      chainTail.connect(filter)
+      chainTail = filter
     }
 
+    chainTail.connect(env)
     env.connect(destination)
-    osc.start(startTime)
-    osc.stop(releaseEnd + 0.02)
+    sourceNode.start(startTime)
+    sourceNode.stop(releaseEnd + 0.02)
   }
 }

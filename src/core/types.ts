@@ -89,7 +89,11 @@ export const DRUM_LANES = [
 
 export type DrumLaneId = (typeof DRUM_LANES)[number]['id']
 
-export type SynthWaveform = 'sine' | 'square' | 'sawtooth' | 'triangle'
+export type SynthWaveform = 'sine' | 'square' | 'sawtooth' | 'triangle' | 'pulse' | 'lfsr-noise'
+
+export type LfsrNoiseMode = 'normal' | 'metallic'
+
+export type DrumNoiseSource = 'white' | 'lfsr-normal' | 'lfsr-metallic'
 
 export interface SynthParams {
   waveform: SynthWaveform
@@ -97,6 +101,12 @@ export interface SynthParams {
   decay: number
   sustain: number
   release: number
+  /** Pulse wave duty cycle (0.05 - 0.95, e.g. 0.125, 0.25, 0.5) when waveform is 'pulse' */
+  duty?: number
+  /** 15-bit LFSR feedback mode ('normal' | 'metallic') when waveform is 'lfsr-noise' */
+  noiseMode?: LfsrNoiseMode
+  /** Amplitude quantization step count (e.g. 16 for 4-bit stepped waveforms) */
+  quantizeSteps?: number
   filterCutoff?: number
   detuneCents?: number
   gainScale?: number
@@ -106,6 +116,8 @@ export type DrumNoiseFilterType = 'highpass' | 'bandpass' | 'lowpass'
 
 export interface DrumToneParams {
   waveform: SynthWaveform
+  duty?: number
+  quantizeSteps?: number
   startFreq: number
   endFreq?: number
   pitchDecay?: number
@@ -114,8 +126,11 @@ export interface DrumToneParams {
 }
 
 export interface DrumNoiseParams {
-  filterType: DrumNoiseFilterType
-  filterFreq: number
+  source?: DrumNoiseSource
+  /** Clock frequency in Hz when source is 'lfsr-normal' or 'lfsr-metallic' */
+  clockFreq?: number
+  filterType?: DrumNoiseFilterType
+  filterFreq?: number
   filterEndFreq?: number
   filterQ?: number
   decay: number
