@@ -84,7 +84,12 @@ export interface InteractionEnv {
   noteInputMode: NoteInputMode
   lastNoteDurationTick: number
   addNote: (trackId: string, note: Omit<Note, 'id'>) => Note
-  updateNote: (trackId: string, noteId: string, patch: Partial<Omit<Note, 'id'>>) => void
+  updateNote: (
+    trackId: string,
+    noteId: string,
+    patch: Partial<Omit<Note, 'id'>>,
+    options?: { recordHistory?: boolean }
+  ) => void
   deleteNote: (trackId: string, noteId: string) => void
   setSelectedNoteIds: (noteIds: string[]) => void
   setLastNoteDurationTick: (ticks: number) => void
@@ -314,7 +319,18 @@ export function finishPianoRollDrag(session: InteractionSession, env: Interactio
     session.previewNotes
   ) {
     const target = session.previewNotes.find((n) => n.id === drag.noteId)
-    if (target) env.updateNote(track.id, drag.noteId, { durationTick: target.durationTick })
+    if (target) {
+      if (drag.kind === 'create') {
+        env.updateNote(
+          track.id,
+          drag.noteId,
+          { durationTick: target.durationTick },
+          { recordHistory: false }
+        )
+      } else {
+        env.updateNote(track.id, drag.noteId, { durationTick: target.durationTick })
+      }
+    }
   } else if (
     drag.kind === 'move' &&
     session.previewNotes &&

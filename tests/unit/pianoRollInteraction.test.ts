@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
+import { createDefaultCodecRegistry } from '@codecs/CodecRegistry'
 import { PPQN, type Note, type Track } from '@core/types'
+import { MemoryPlatformAdapter } from '@platform/MemoryPlatformAdapter'
+import { createProjectStore } from '@renderer/store/useProjectStore'
 import {
   createPianoRollMetrics,
   KEY_COL_WIDTH,
@@ -118,7 +121,12 @@ describe('pianoRollInteraction', () => {
     expect(session.previewNotes?.[0].durationTick).toBe(PPQN)
 
     finishPianoRollDrag(session, env)
-    expect(env.updateNote).toHaveBeenCalledWith('t-synth', 'n-1', { durationTick: PPQN })
+    expect(env.updateNote).toHaveBeenCalledWith(
+      't-synth',
+      'n-1',
+      { durationTick: PPQN },
+      { recordHistory: false }
+    )
     expect(session.drag.kind).toBe('none')
     expect(session.previewNotes).toBeNull()
   })
@@ -387,7 +395,12 @@ describe('pianoRollInteraction', () => {
     expect(session.previewNotes?.[0].durationTick).toBe(PPQN)
 
     finishPianoRollDrag(session, env)
-    expect(env.updateNote).toHaveBeenCalledWith('t-synth', 'n-1', { durationTick: PPQN })
+    expect(env.updateNote).toHaveBeenCalledWith(
+      't-synth',
+      'n-1',
+      { durationTick: PPQN },
+      { recordHistory: false }
+    )
     expect(session.drag.kind).toBe('none')
 
     // Key draw over an existing note is ignored so it does not stack duplicates
@@ -444,5 +457,78 @@ describe('pianoRollInteraction', () => {
     ).toBe(true)
     expect(drumHarness.env.addNote).toHaveBeenCalledTimes(1)
     expect(session.drag.kind).toBe('none')
+  })
+
+  it('records drag note creation as a single undo step in the project store', () => {
+    const store = createProjectStore({
+      platform: new MemoryPlatformAdapter(),
+      codecs: createDefaultCodecRegistry()
+    })
+    store.getState().newProject()
+    const synthTrack = store.getState().project.tracks.find((t) => t.type === 'synth')!
+    const metrics = createPianoRollMetrics(false, store.getState().project.bars, 96)
+    const session = createInteractionSession()
+
+    const buildStoreEnv = (): InteractionEnv => {
+      const state = store.getState()
+      const currentTrack = state.project.tracks.find((t) => t.id === synthTrack.id)!
+      return {
+        track: currentTrack,
+        metrics,
+        gridDivision: '1/16',
+        toolMode: 'draw',
+        selectedNoteIds: state.selectedNoteIds,
+        noteLengthMode: 'last-used',
+        noteInputMode: 'click',
+        lastNoteDurationTick: PPQN / 2,
+        addNote: state.addNote,
+        updateNote: state.updateNote,
+        deleteNote: state.deleteNote,
+        setSelectedNoteIds: state.setSelectedNoteIds,
+        setLastNoteDurationTick: state.setLastNoteDurationTick,
+        commitTrackNotes: (trackId, notes) => {
+          const latest = store.getState()
+          latest.commitProjectSnapshot({
+            ...latest.project,
+            tracks: latest.project.tracks.map((t) => (t.id === trackId ? { ...t, notes } : t))
+          })
+        },
+        getLatestTrackNotes: (trackId) =>
+          store.getState().project.tracks.find((t) => t.id === trackId)?.notes ?? null,
+        seek: vi.fn(),
+        previewNote: vi.fn()
+      }
+    }
+
+    const startX = KEY_COL_WIDTH + 4
+    const c4Y = pitchToContentY(60, metrics) + 5
+    const beat1X = KEY_COL_WIDTH + PPQN * metrics.pxPerTick
+
+    handlePianoRollPointerDown(
+      session,
+      { viewX: startX, viewY: c4Y, contentX: startX, contentY: c4Y },
+      { button: 0, shiftKey: false },
+      buildStoreEnv()
+    )
+    handlePianoRollPointerMove(session, { contentX: beat1X, contentY: c4Y }, buildStoreEnv())
+    finishPianoRollDrag(session, buildStoreEnv())
+
+    const createdNotes = store.getState().project.tracks.find((t) => t.id === synthTrack.id)!.notes
+    expect(createdNotes).toHaveLength(1)
+    expect(createdNotes[0].durationTick).toBe(PPQN)
+    expect(store.getState().lastNoteDurationTick).toBe(PPQN)
+    expect(store.getState().history.past).toHaveLength(1)
+
+    // Single undo removes the drag-created note completely
+    store.getState().undo()
+    expect(store.getState().project.tracks.find((t) => t.id === synthTrack.id)!.notes).toHaveLength(
+      0
+    )
+
+    // Single redo restores the full dragged duration
+    store.getState().redo()
+    const restoredNotes = store.getState().project.tracks.find((t) => t.id === synthTrack.id)!.notes
+    expect(restoredNotes).toHaveLength(1)
+    expect(restoredNotes[0].durationTick).toBe(PPQN)
   })
 })

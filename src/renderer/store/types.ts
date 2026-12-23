@@ -116,7 +116,12 @@ export interface ProjectSlice {
   toggleSolo(trackId: string): void
 
   addNote(trackId: string, note: Omit<Note, 'id'>): Note
-  updateNote(trackId: string, noteId: string, patch: Partial<Omit<Note, 'id'>>): void
+  updateNote(
+    trackId: string,
+    noteId: string,
+    patch: Partial<Omit<Note, 'id'>>,
+    options?: { recordHistory?: boolean }
+  ): void
   deleteSelectedNotes(): void
   deleteNote(trackId: string, noteId: string): void
   moveSelectedNotes(deltaTick: number, deltaPitch: number): Note | null

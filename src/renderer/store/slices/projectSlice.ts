@@ -185,15 +185,27 @@ export function createProjectSlice(
       return note
     },
 
-    updateNote: (trackId, noteId, patch) => {
+    updateNote: (trackId, noteId, patch, options) => {
       const track = get().project.tracks.find((t) => t.id === trackId)
-      commit((p) => ({
+      const applyPatch = (p: Project): Project => ({
         ...p,
         tracks: mapTrack(p.tracks, trackId, (t) => ({
           ...t,
           notes: t.notes.map((n) => (n.id === noteId ? { ...n, ...patch } : n))
         }))
-      }))
+      })
+      if (options?.recordHistory === false) {
+        const state = get()
+        const nextProject = applyPatch(state.project)
+        set({
+          history: { ...state.history, present: nextProject },
+          project: nextProject,
+          isDirty: true
+        })
+        runtime.notifyProjectChanged()
+      } else {
+        commit(applyPatch)
+      }
       if (
         track &&
         getTrackTypeSpec(track.type).remembersLastNoteDuration &&
