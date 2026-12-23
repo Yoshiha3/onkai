@@ -184,7 +184,7 @@ sounds/my-sound-pack/
 
 #### ドラムキット（`type: "drum"`）
 
-`drum.lanes` にレーン定義の配列を記述します。各レーンは `tone`（オシレータ：`pulse` / `duty` / `quantizeSteps` も対応）・`noise`（ホワイトノイズまたはクロック駆動の 15bit LFSR ノイズ：`source: "white" | "lfsr-normal" | "lfsr-metallic"`, `clockFreq`）・`metallic`（金属倍音）を自由に組み合わせて作成でき、新しい `id` を書けばピアノロールに新規レーンを追加できます。
+`drum.lanes` にレーン定義の配列を記述します。各レーンは `tone`（オシレータ：`pulse` / `duty` / `quantizeSteps` も対応）・`noise`（ホワイトノイズまたはクロック駆動の 15bit LFSR ノイズ：`source: "white" | "lfsr-normal" | "lfsr-metallic"`, `clockFreq`, `followNoteDuration`）・`metallic`（金属倍音）を自由に組み合わせて作成でき、新しい `id` を書けばピアノロールに新規レーンを追加できます。
 
 ```jsonc
 {

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import {
   advanceLfsr15,
   clampDuty,
+  createPercussiveDecayCurve,
   createPulseFourierCoeffs,
   createQuantizeCurve,
   generateLfsrSamples,
@@ -111,7 +112,8 @@ function createMockAudioContext() {
       gain: {
         setValueAtTime: vi.fn(),
         linearRampToValueAtTime: vi.fn(),
-        exponentialRampToValueAtTime: vi.fn()
+        exponentialRampToValueAtTime: vi.fn(),
+        setValueCurveAtTime: vi.fn()
       },
       connect: vi.fn()
     }))
@@ -176,6 +178,12 @@ describe('chipWaveforms pure DSP helpers', () => {
     // A4 = 440 Hz -> 440 * 93 = 40920 Hz
     expect(lfsrClockFreqForMidiPitch(69, 'metallic')).toBeCloseTo(440 * 93, 1)
     expect(lfsrClockFreqForMidiPitch(69, 'normal')).toBeCloseTo(440 * 16, 1)
+
+    const decayCurve = createPercussiveDecayCurve(0.8, 1.6, 32)
+    expect(decayCurve[0]).toBeCloseTo(0.0001, 4)
+    expect(decayCurve[1]).toBeCloseTo(0.8, 4)
+    expect(decayCurve[16]).toBeLessThan(0.4)
+    expect(decayCurve[31]).toBeCloseTo(0.0001, 4)
   })
 })
 
@@ -289,6 +297,7 @@ describe('SynthVoice & DrumVoice 8-bit synthesis', () => {
             noise: {
               source: 'lfsr-metallic',
               clockFreq: 8800,
+              followNoteDuration: true,
               decay: 0.08,
               gain: 0.5
             }
@@ -302,19 +311,22 @@ describe('SynthVoice & DrumVoice 8-bit synthesis', () => {
       destination: mock.destination,
       pitch: 0,
       startTime: 0.2,
-      durationSeconds: 0.1,
+      durationSeconds: 0.35,
       velocity: 0.9,
       instrument: kit
     })
 
     expect(mock.createdOscs).toHaveLength(1)
     expect(mock.createdOscs[0].setPeriodicWave).toHaveBeenCalledTimes(1)
-    expect(mock.createdShapers).toHaveLength(1)
+    // 1 shaper for quantized drum tone + 1 zero-order-hold 2-level shaper for LFSR noise
+    expect(mock.createdShapers).toHaveLength(2)
     expect(mock.createdBuffers).toHaveLength(1)
     expect(mock.createdBuffers[0].playbackRate.setValueAtTime).toHaveBeenCalledWith(
       8800 / 44100,
       0.2
     )
+    // followNoteDuration uses durationSeconds (0.35) rather than fixed decay (0.08)
+    expect(mock.createdBuffers[0].stop).toHaveBeenCalledWith(0.2 + 0.35 + 0.02)
     // Raw clocked LFSR drum noise skips BiquadFilter when filterType/filterFreq are omitted
     expect(mock.createdFilters).toHaveLength(0)
   })

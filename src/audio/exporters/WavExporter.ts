@@ -103,7 +103,9 @@ export class WavExporter implements AudioExporter {
       const durationSeconds = computeNoteDurationSeconds(item.note.durationTick, project.bpm)
       const tailSec = estimateVoiceTailSeconds(item.track.type, item.note.pitch, instrument)
       const noteEndSec =
-        item.track.type === 'drum' ? startTime + tailSec : startTime + durationSeconds + tailSec
+        item.track.type === 'drum'
+          ? startTime + Math.max(durationSeconds, tailSec)
+          : startTime + durationSeconds + tailSec
       if (noteEndSec > renderDurationSec) {
         renderDurationSec = noteEndSec
       }

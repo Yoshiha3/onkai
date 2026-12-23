@@ -88,57 +88,41 @@
     "name": "8-Bit Noise Kit",
     "type": "drum",
     "drum": {
-      "gainScale": 1.0,
+      "gainScale": 0.9,
       "lanes": [
         {
           "id": "kick",
-          "label": "Chip Kick",
+          "label": "Kick",
           "gainScale": 1.05,
-          "tone": {
-            "waveform": "triangle",
-            "quantizeSteps": 16,
-            "startFreq": 185,
-            "endFreq": 44,
-            "pitchDecay": 0.08,
-            "decay": 0.17,
-            "gain": 1.0
-          },
           "noise": {
             "source": "lfsr-normal",
-            "clockFreq": 1300,
-            "decay": 0.045,
-            "gain": 0.28
+            "clockFreq": 760,
+            "followNoteDuration": true,
+            "decay": 0.14,
+            "gain": 0.85
           }
         },
         {
           "id": "snare",
-          "label": "Chip Snare",
+          "label": "Snare",
           "gainScale": 1.0,
-          "tone": {
-            "waveform": "triangle",
-            "quantizeSteps": 16,
-            "startFreq": 240,
-            "endFreq": 120,
-            "pitchDecay": 0.045,
-            "decay": 0.08,
-            "gain": 0.45
-          },
           "noise": {
             "source": "lfsr-normal",
-            "clockFreq": 6600,
-            "decay": 0.14,
-            "gain": 0.72
+            "clockFreq": 5000,
+            "followNoteDuration": true,
+            "decay": 0.16,
+            "gain": 0.78
           }
         },
         {
           "id": "hihat-closed",
           "label": "Closed HH",
-          "gainScale": 0.75,
+          "gainScale": 0.72,
           "noise": {
             "source": "lfsr-normal",
-            "clockFreq": 22000,
-            "decay": 0.045,
-            "gain": 0.55
+            "clockFreq": 11500,
+            "decay": 0.055,
+            "gain": 0.62
           }
         },
         {
@@ -148,72 +132,184 @@
           "noise": {
             "source": "lfsr-normal",
             "clockFreq": 19500,
-            "decay": 0.22,
-            "gain": 0.55
+            "followNoteDuration": true,
+            "decay": 0.24,
+            "gain": 0.62
           }
         },
         {
-          "id": "metallic-perc",
-          "label": "Metal Perc",
+          "id": "clap",
+          "label": "Clap",
           "gainScale": 0.85,
+          "noise": {
+            "source": "lfsr-normal",
+            "clockFreq": 3800,
+            "decay": 0.11,
+            "gain": 0.68,
+            "burstOffsets": [0, 0.014, 0.028]
+          }
+        },
+        {
+          "id": "rim",
+          "label": "Rim",
+          "gainScale": 0.8,
           "noise": {
             "source": "lfsr-metallic",
             "clockFreq": 8800,
-            "decay": 0.14,
-            "gain": 0.6
+            "decay": 0.045,
+            "gain": 0.7
           }
         },
         {
           "id": "tom-low",
           "label": "Low Tom",
           "gainScale": 0.9,
-          "tone": {
-            "waveform": "triangle",
-            "quantizeSteps": 16,
-            "startFreq": 130,
-            "endFreq": 55,
-            "pitchDecay": 0.13,
+          "noise": {
+            "source": "lfsr-normal",
+            "clockFreq": 1700,
+            "followNoteDuration": true,
             "decay": 0.18,
-            "gain": 0.85
+            "gain": 0.75
           }
         },
         {
           "id": "tom-high",
           "label": "High Tom",
           "gainScale": 0.9,
-          "tone": {
-            "waveform": "triangle",
-            "quantizeSteps": 16,
-            "startFreq": 230,
-            "endFreq": 95,
-            "pitchDecay": 0.11,
-            "decay": 0.15,
-            "gain": 0.85
-          }
-        },
-        {
-          "id": "blip",
-          "label": "Pulse Blip",
-          "gainScale": 0.7,
-          "tone": {
-            "waveform": "pulse",
-            "duty": 0.25,
-            "startFreq": 960,
-            "endFreq": 320,
-            "pitchDecay": 0.06,
-            "decay": 0.09,
-            "gain": 0.65
-          }
-        },
-        {
-          "id": "noise-crash",
-          "label": "Noise Crash",
-          "gainScale": 0.85,
           "noise": {
             "source": "lfsr-normal",
             "clockFreq": 2900,
-            "decay": 0.45,
+            "followNoteDuration": true,
+            "decay": 0.15,
+            "gain": 0.75
+          }
+        },
+        {
+          "id": "cymbal",
+          "label": "Cymbal",
+          "gainScale": 0.78,
+          "noise": {
+            "source": "lfsr-metallic",
+            "clockFreq": 15000,
+            "followNoteDuration": true,
+            "decay": 0.55,
+            "gain": 0.65
+          }
+        }
+      ]
+    }
+  },
+  {
+    "id": "chip-drum-kit-metallic",
+    "name": "8-Bit Noise Kit (Metallic)",
+    "type": "drum",
+    "drum": {
+      "gainScale": 0.85,
+      "lanes": [
+        {
+          "id": "kick",
+          "label": "Kick",
+          "gainScale": 1.0,
+          "noise": {
+            "source": "lfsr-metallic",
+            "clockFreq": 760,
+            "followNoteDuration": true,
+            "decay": 0.14,
+            "gain": 0.82
+          }
+        },
+        {
+          "id": "snare",
+          "label": "Snare",
+          "gainScale": 1.0,
+          "noise": {
+            "source": "lfsr-metallic",
+            "clockFreq": 5000,
+            "followNoteDuration": true,
+            "decay": 0.16,
+            "gain": 0.75
+          }
+        },
+        {
+          "id": "hihat-closed",
+          "label": "Closed HH",
+          "gainScale": 0.72,
+          "noise": {
+            "source": "lfsr-metallic",
+            "clockFreq": 11500,
+            "decay": 0.055,
             "gain": 0.62
+          }
+        },
+        {
+          "id": "hihat-open",
+          "label": "Open HH",
+          "gainScale": 0.75,
+          "noise": {
+            "source": "lfsr-metallic",
+            "clockFreq": 19500,
+            "followNoteDuration": true,
+            "decay": 0.24,
+            "gain": 0.62
+          }
+        },
+        {
+          "id": "clap",
+          "label": "Clap",
+          "gainScale": 0.85,
+          "noise": {
+            "source": "lfsr-metallic",
+            "clockFreq": 3800,
+            "decay": 0.11,
+            "gain": 0.68,
+            "burstOffsets": [0, 0.014, 0.028]
+          }
+        },
+        {
+          "id": "rim",
+          "label": "Rim",
+          "gainScale": 0.8,
+          "noise": {
+            "source": "lfsr-metallic",
+            "clockFreq": 8800,
+            "decay": 0.045,
+            "gain": 0.7
+          }
+        },
+        {
+          "id": "tom-low",
+          "label": "Low Tom",
+          "gainScale": 0.9,
+          "noise": {
+            "source": "lfsr-metallic",
+            "clockFreq": 1700,
+            "followNoteDuration": true,
+            "decay": 0.18,
+            "gain": 0.75
+          }
+        },
+        {
+          "id": "tom-high",
+          "label": "High Tom",
+          "gainScale": 0.9,
+          "noise": {
+            "source": "lfsr-metallic",
+            "clockFreq": 2900,
+            "followNoteDuration": true,
+            "decay": 0.15,
+            "gain": 0.75
+          }
+        },
+        {
+          "id": "cymbal",
+          "label": "Cymbal",
+          "gainScale": 0.78,
+          "noise": {
+            "source": "lfsr-metallic",
+            "clockFreq": 15000,
+            "followNoteDuration": true,
+            "decay": 0.55,
+            "gain": 0.65
           }
         }
       ]

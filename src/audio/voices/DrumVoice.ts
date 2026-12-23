@@ -8,6 +8,7 @@ import type {
 import type { AudioVoice, VoiceTriggerParams } from '../types'
 import {
   configureOscillatorWaveform,
+  createPercussiveDecayCurve,
   createQuantizeShaper,
   getLfsrNoiseBuffer,
   normalizeQuantizeSteps
@@ -44,7 +45,7 @@ export class DrumVoice implements AudioVoice {
   }
 
   trigger(params: VoiceTriggerParams): void {
-    const { context, destination, pitch, startTime, velocity, instrument } = params
+    const { context, destination, pitch, startTime, durationSeconds, velocity, instrument } = params
     const lanes = resolveDrumLanes(instrument)
     const lane = lanes[pitch]
     if (!lane) return
@@ -58,7 +59,7 @@ export class DrumVoice implements AudioVoice {
       this.triggerTone(context, destination, startTime, baseGain, lane.tone)
     }
     if (lane.noise) {
-      this.triggerNoise(context, destination, startTime, baseGain, lane.noise)
+      this.triggerNoise(context, destination, startTime, durationSeconds, baseGain, lane.noise)
     }
     if (lane.metallic) {
       this.triggerMetallic(context, destination, startTime, baseGain, lane.metallic)
@@ -111,11 +112,16 @@ export class DrumVoice implements AudioVoice {
     context: BaseAudioContext,
     destination: AudioNode,
     time: number,
+    durationSeconds: number,
     baseGain: number,
     cfg: DrumNoiseParams
   ): void {
     const offsets = cfg.burstOffsets && cfg.burstOffsets.length > 0 ? cfg.burstOffsets : [0]
-    const decay = Math.max(0.015, safeNumber(cfg.decay, 0.12))
+    const baseDecay = Math.max(0.015, safeNumber(cfg.decay, 0.12))
+    const decay =
+      cfg.followNoteDuration && Number.isFinite(durationSeconds) && durationSeconds > 0
+        ? Math.max(0.03, Math.min(2.4, durationSeconds))
+        : baseDecay
     const gainLevel = Math.max(0.001, baseGain * safeNumber(cfg.gain, 0.6))
     const isLfsr = cfg.source === 'lfsr-normal' || cfg.source === 'lfsr-metallic'
     const hasFilter =
@@ -138,8 +144,20 @@ export class DrumVoice implements AudioVoice {
       noise.loop = true
 
       const env = context.createGain()
-      env.gain.setValueAtTime(gainLevel, t)
-      env.gain.exponentialRampToValueAtTime(0.0008, t + decay)
+      if (isLfsr && typeof env.gain.setValueCurveAtTime === 'function') {
+        env.gain.setValueCurveAtTime(createPercussiveDecayCurve(gainLevel, 1.6), t, decay)
+      } else {
+        env.gain.setValueAtTime(gainLevel, t)
+        env.gain.exponentialRampToValueAtTime(0.0008, t + decay)
+      }
+
+      let chainTail: AudioNode = noise
+      if (isLfsr && typeof context.createWaveShaper === 'function') {
+        // Snap interpolated buffer samples back to crisp zero-order-hold +1/-1 steps
+        const holdShaper = createQuantizeShaper(context, 2)
+        chainTail.connect(holdShaper)
+        chainTail = holdShaper
+      }
 
       if (!isLfsr || hasFilter) {
         const startFreq = Math.max(40, safeNumber(cfg.filterFreq, 1200))
@@ -158,12 +176,11 @@ export class DrumVoice implements AudioVoice {
         if (typeof cfg.filterQ === 'number' && Number.isFinite(cfg.filterQ) && cfg.filterQ > 0) {
           filter.Q.setValueAtTime(cfg.filterQ, t)
         }
-        noise.connect(filter)
-        filter.connect(env)
-      } else {
-        noise.connect(env)
+        chainTail.connect(filter)
+        chainTail = filter
       }
 
+      chainTail.connect(env)
       env.connect(destination)
       noise.start(t)
       noise.stop(t + decay + 0.02)

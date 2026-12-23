@@ -129,6 +129,8 @@ export interface DrumNoiseParams {
   source?: DrumNoiseSource
   /** Clock frequency in Hz when source is 'lfsr-normal' or 'lfsr-metallic' */
   clockFreq?: number
+  /** When true, decays over the placed note duration instead of a fixed decay time */
+  followNoteDuration?: boolean
   filterType?: DrumNoiseFilterType
   filterFreq?: number
   filterEndFreq?: number

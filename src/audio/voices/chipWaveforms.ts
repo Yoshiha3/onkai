@@ -150,6 +150,27 @@ export function createQuantizeShaper(context: BaseAudioContext, steps: number): 
 }
 
 /**
+ * Generates a percussive power-law decay curve `(1 - t)^exponent` with a
+ * click-free 1-step ramp-in, matching classic 8-bit noise percussion envelopes.
+ */
+export function createPercussiveDecayCurve(
+  peakGain: number,
+  exponent = 1.6,
+  points = 64
+): Float32Array<ArrayBuffer> {
+  const count = Math.max(4, Math.round(points))
+  const safePeak = Math.max(0.001, peakGain)
+  const curve = new Float32Array(new ArrayBuffer(count * 4))
+  curve[0] = 0.0001
+  for (let i = 1; i < count; i++) {
+    const progress = (i - 1) / (count - 1)
+    curve[i] = Math.max(0.0001, safePeak * (1 - progress) ** exponent)
+  }
+  curve[count - 1] = 0.0001
+  return curve
+}
+
+/**
  * Applies either a standard Web Audio oscillator type or a custom band-limited
  * pulse `PeriodicWave` with the requested duty cycle.
  */

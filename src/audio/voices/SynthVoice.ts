@@ -80,8 +80,19 @@ export class SynthVoice implements AudioVoice {
 
     let chainTail: AudioNode = sourceNode
 
+    if (cfg.waveform === 'lfsr-noise' && typeof context.createWaveShaper === 'function') {
+      // Snap Web Audio's linear interpolation back to crisp hardware +1/-1 LFSR steps
+      const holdShaper = createQuantizeShaper(context, 2)
+      chainTail.connect(holdShaper)
+      chainTail = holdShaper
+    }
+
     const quantizeSteps = normalizeQuantizeSteps(cfg.quantizeSteps)
-    if (quantizeSteps !== null && typeof context.createWaveShaper === 'function') {
+    if (
+      quantizeSteps !== null &&
+      cfg.waveform !== 'lfsr-noise' &&
+      typeof context.createWaveShaper === 'function'
+    ) {
       const shaper = createQuantizeShaper(context, quantizeSteps)
       chainTail.connect(shaper)
       chainTail = shaper
