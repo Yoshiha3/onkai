@@ -572,7 +572,16 @@ export class PixelStageRenderer implements VisualizerRenderer {
     const innerW = Math.max(24, snap2(screen.w) - 16)
     const innerH = Math.max(16, snap2(screen.h) - 16)
 
-    const maxVisible = Math.max(1, Math.min(project.tracks.length, Math.floor(innerH / 18)))
+    if (project.tracks.length === 0) {
+      ctx.font = `10px ${pal.fontMono}`
+      ctx.fillStyle = pal.textMuted
+      ctx.textBaseline = 'middle'
+      ctx.textAlign = 'center'
+      ctx.fillText('NO TRACKS', innerX + innerW / 2, innerY + innerH / 2)
+      return
+    }
+
+    const maxVisible = Math.min(project.tracks.length, Math.max(1, Math.floor(innerH / 18)))
     const rowH = Math.floor(innerH / maxVisible)
     const ledW = 6
     const ledGap = 2

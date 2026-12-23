@@ -414,6 +414,34 @@ describe('PixelStageRenderer', () => {
     expect(renderedLabels).toContain('SPECTRUM LED')
     expect(renderedLabels).toContain('CHANNELS')
   })
+
+  it('renders cleanly without throwing when project has zero tracks', () => {
+    const renderer = new PixelStageRenderer()
+    const ctx = createMockCanvas2DContext()
+    const project = { ...createEmptyProject(), tracks: [] }
+
+    expect(() =>
+      renderer.render(
+        ctx,
+        {
+          width: 1280,
+          height: 800,
+          nowMs: 1000,
+          currentTick: 0,
+          isPlaying: false,
+          project,
+          trackColors: ['#38e8ff'],
+          waveform: new Uint8Array(new ArrayBuffer(64)).fill(128),
+          frequency: new Uint8Array(new ArrayBuffer(64)),
+          ripples: []
+        },
+        FALLBACK_VISUALIZER_PRESET
+      )
+    ).not.toThrow()
+
+    const renderedLabels = ctx.fillText.mock.calls.map((args) => String(args[0]))
+    expect(renderedLabels).toContain('NO TRACKS')
+  })
 })
 
 describe('Visualizer sandbox protocol helpers', () => {
