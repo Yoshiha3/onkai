@@ -26,14 +26,16 @@ Onkai は、直感的なピアノロール打ち込みと静かで美しい再�
   - クリック入力に加えて、トラックパッド向けの **キー入力モード**（指定した英字キーを押して配置・カーソル移動で長さ調節、日本語入力オンでも反応）を「設定 → エディタ」から選択可能。
   - 新規ノーツは直前に扱ったノーツの長さを自動引き継ぎ（Synth トラック対象・「設定 → エディタ」でグリッド幅合わせに切替可能）。
   - 範囲選択・まとめ移動・移調（半音 / オクターブ）・長さ伸縮・コピー＆ペースト・トラックパッドピンチズーム・ドラッグ端オートスクロール・Undo / Redo 対応。
-- **複数トラック＆電子音・リズム音源**
+- **複数トラック＆電子音・8bit・リズム音源**
   - Web Audio API（`BaseAudioContext` 共通設計）による電子音シンセ＆データ駆動の合成ドラムキット（カスタムレーン定義・標準レーン継承に対応）。
+  - 任意 Duty 比の帯域制限パルス波・4bit 階段状波形（振幅量子化）・15bit LFSR ノイズ（通常／金属音モード）に対応し、標準で `Default Electronic Kit` と **`8-Bit Chip Kit`** を同梱。
   - トラックごとの音色選択、Mute (`M`) / Solo (`S`)、音量バランス、ドラッグ＆ドロップによるトラック並べ替え、ダブルクリックでのインライン名前変更。
 - **Stage Mode（見て楽しめる鑑賞・再生モード）**
   - ワンクリックでウィンドウ全体を使った再生モードに切替（再生 / 一時停止 / 停止 / 設定切替に対応）。
-  - 隔離サンドボックス（`onkai-vis://` ＋ `<iframe sandbox="allow-scripts">`）内で実行される **ビジュアライザパック方式** を採用し、標準で 2 種類のビジュアライザを同梱：
+  - 隔離サンドボックス（`onkai-vis://` ＋ `<iframe sandbox="allow-scripts">`）内で実行される **ビジュアライザパック方式** を採用し、標準で 3 種類のビジュアライザを同梱：
     - **Minimal Flow**：横スクロールの流れるノーツ、発音に連動した波紋、リアルタイム波形によるミニマルな演出。
     - **Studio Monitor**：落下ノーツ＆ライブ鍵盤・タイムライン・リズム・五度圏クロマポリゴン・スペクトラム・オシロスコープ・トラックメーターを備えたスタジオモニター風ダッシュボード（専用テーマ `Studio Monitor Theme` を切替時に自動適用）。
+    - **8-Bit Pixel Stage**：2px ドットグリッドで描くレトロコンソール風のノートフロー＆ピクセルスパーク・量子化オシロスコープ・20 バンド LED スペクトラム・トラック別 LED メーター（専用テーマ `8-Bit Pixel` を切替時に自動適用）。
   - ユーザー自作ビジュアライザ（2D Canvas / WebGL 等）も `visualizers/` フォルダへの配置だけで追加可能。
 - **ホーム画面（プロジェクト管理）＆自動保存**
   - ワークスペース内（`projects/`）の曲を一覧表示し、ダブルクリック（または `Enter`）で編集画面へ移動、編集画面の「← ホーム」からいつでも戻れます。
@@ -42,8 +44,8 @@ Onkai は、直感的なピアノロール打ち込みと静かで美しい再�
   - 1曲1ファイルのシンプルな `.json` 形式で保存し、`OfflineAudioContext` による **16-bit PCM `.wav` 書き出し** に対応。
   - デフォルトで `~/Documents/Onkai/`（`projects/`, `exports/`, `themes/`, `sounds/`, `visualizers/`）を使用。設定画面から任意の場所に変更可能。
 - **リソースパック（テーマ・音源・ビジュアライザの分離拡張）**
-  - **テーマパック**（`themes/`：`Minimal Light` / `Minimal Dark` / `Studio Monitor Theme` 標準同梱）：標準ベーステーマ（`Minimal Light`）を最下層に固定し、ダークテーマや追加テーマをトグル ON/OFF・ドラッグ＆ドロップで重ねて優先順位を変更可能（ビルド不要・即時反映）。
-  - **音源パック**（`sounds/`：`Default Electronic Kit` 標準同梱）：**曲ごとに有効化・保存**する方式。テーマを切り替えても曲の音色に影響せず、未導入パックを参照する曲を開いた場合は無音フォールバック＋警告バナーを表示し、パック配置後に元の音色を復元できます。
+  - **テーマパック**（`themes/`：`Minimal Light` / `Minimal Dark` / `8-Bit Pixel` / `Studio Monitor Theme` 標準同梱）：標準ベーステーマ（`Minimal Light`）を最下層に固定し、ダークテーマや追加テーマをトグル ON/OFF・ドラッグ＆ドロップで重ねて優先順位を変更可能（ビルド不要・即時反映）。CSS トークン・`override.css` に加え、`textures/` に PNG/WebP を置くだけの 9-slice / タイル差し替えや同梱フォント（`onkai-theme://`）にも対応。
+  - **音源パック**（`sounds/`：`Default Electronic Kit` / `8-Bit Chip Kit` 標準同梱）：**曲ごとに有効化・保存**する方式。テーマを切り替えても曲の音色に影響せず、未導入パックを参照する曲を開いた場合は無音フォールバック＋警告バナーを表示し、パック配置後に元の音色を復元できます。
   - **JSONC＆サンプル自動生成**：コメント・末尾カンマ対応の `.jsonc` 形式で記述可能。初回起動時に解説コメント付きサンプルパック（テーマ / 音源 / ビジュアライザ）を自動配置し、設定画面からいつでも再生成できます。
 - **アプリ内アップデート（ハイブリッド型）**
   - 起動時の自動確認・ホーム画面通知バナー・設定画面「アップデート」タブに対応。
@@ -54,13 +56,21 @@ Onkai は、直感的なピアノロール打ち込みと静かで美しい再�
 
 ## スクリーンショット
 
-標準同梱のテーマパック（`Minimal Light` / `Minimal Dark`）やビジュアライザパックを切り替えることで、同じ曲でも異なる見た目と演出を楽しめます。
+標準同梱のテーマパック（`Minimal Light` / `Minimal Dark` / `8-Bit Pixel`）やビジュアライザパックを切り替えることで、同じ曲でも異なる見た目と演出を楽しめます。
 
 ### 編集画面（ピアノロール）
 
 |                     Minimal Light                      |                     Minimal Dark                     |
 | :----------------------------------------------------: | :--------------------------------------------------: |
 | ![Onkai 編集画面（Light）](docs/images/edit-light.png) | ![Onkai 編集画面（Dark）](docs/images/edit-dark.png) |
+
+### 8-Bit Pixel テーマ＆8-Bit Pixel Stage（標準同梱）
+
+PNG テクスチャ（9-slice・タイル）とドットフォントで UI 全体の質感を切り替えられる `8-Bit Pixel` テーマ、および連動する 2px ドットグリッド演出 `8-Bit Pixel Stage` です。
+
+|                         編集画面（8-Bit Pixel）                         |                         Stage Mode（8-Bit Pixel Stage）                         |
+| :---------------------------------------------------------------------: | :-----------------------------------------------------------------------------: |
+| ![Onkai 編集画面（8-Bit Pixel）](docs/images/edit-pixel-8bit.png) | ![8-Bit Pixel Stage](docs/images/stage-pixel-8bit.png) |
 
 ### Stage Mode — Minimal Flow（標準同梱）
 
@@ -230,4 +240,10 @@ npm run icons:generate
 ## ドキュメント
 
 - [docs/architecture.md](docs/architecture.md) — システム設計・責務分離・各モジュールの拡張方法（保存形式・音源・ビジュアライザ・アプリ内アップデート）
-- [docs/resource-packs.md](docs/resource-packs.md) — リソースパック自作ガイド（テーマ / 音源 / ビジュアライザ・JSONC 記法・CSS トークン・カスタムドラム定義）
+- [docs/resource-packs.md](docs/resource-packs.md) — リソースパック自作ガイド（テーマ / 音源 / ビジュアライザ・JSONC 記法・CSS トークン・PNG テクスチャ差し替え・カスタムドラム定義）
+
+---
+
+## サードパーティライセンス
+
+- **DotGothic16**（`resources/themes/pixel-8bit/fonts/DotGothic16-Regular.ttf`）— Copyright 2020 The DotGothic16 Project Authors (Fontworks Inc.), [SIL Open Font License 1.1](resources/themes/pixel-8bit/fonts/OFL.txt)

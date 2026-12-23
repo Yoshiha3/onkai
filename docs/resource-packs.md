@@ -74,6 +74,7 @@ themes/my-pastel-theme/
 | `--font-ui` / `--font-mono`                                         | UI フォント / 等幅フォント                     |
 | `--pr-note-radius`                                                  | ピアノロールのノーツ角丸サイズ（px、既定 `4`） |
 | `--pr-bar-shade`                                                    | 小節ごとの交互シェード色（既定 `transparent`） |
+| `--pr-key-label-light` / `--pr-key-label-dark` / `--pr-key-label-active` | テクスチャ鍵盤の文字色（黒鍵用 / 白鍵用 / 発音中） |
 
 例（アクセント色だけ差し替える最小テーマパック）：
 
@@ -111,6 +112,19 @@ themes/my-pastel-theme/
     "ui-panel": { "slice": 4 },
     "pr-note": { "slice": 3, "tint": true }
   }
+}
+```
+
+#### CSS とテクスチャの併用・同梱フォントの読み込み
+
+- `textures/` を置かなければ従来の CSS トークン＋フラット描画になり、**置いたファイル名のスロットだけ** が自動で画像描画へ切り替わります。適用順は `tokens.jsonc` → `textures/` の自動生成 CSS → `override.css` のため、`override.css` でさらに細かい余白や文字影を調整できます。
+- パック内に同梱したフォント（`.ttf` / `.woff2`）や画像は専用プロトコル `onkai-theme://assets/packs/<packId>/<相対パス>` で読み込めます（`override.css` で `@font-face` を定義し、`tokens.jsonc` の `--font-ui` / `--font-mono` で指定可能）：
+
+```css
+@font-face {
+  font-family: "MyPixelFont";
+  src: url("onkai-theme://assets/packs/my-pixel-theme/fonts/MyPixelFont.woff2") format("woff2");
+  font-display: swap;
 }
 ```
 

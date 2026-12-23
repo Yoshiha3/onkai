@@ -31,11 +31,11 @@ flowchart TD
 | `src/core/`                  | 音楽ドメイン型・トラック種別仕様・ドラムキット解決・時間計算・編集ロジック・Undo/Redo（React / Electron / Web Audio 非依存） | `types.ts`, `trackTypes.ts`, `drumKits.ts`, `musicMath.ts`, `history.ts`, `demoProject.ts`                             |
 | `src/codecs/`                | プロジェクトの保存・読込フォーマット抽象（差し替え可能）                                                                     | `types.ts`, `CodecRegistry.ts`, `SimpleJsonV1Codec.ts`                                                                 |
 | `src/persistence/`           | 保存方式（自動保存 / 手動保存）の差し替え可能な戦略モジュール                                                                | `types.ts`, `SaveStrategyRegistry.ts`, `DebouncedAutoSaveStrategy.ts`, `ManualSaveStrategy.ts`                         |
-| `src/packs/`                 | JSONC パース・テーマ優先順位マージ・曲ごとの音源パック解決＆不足検出・CSS 動的適用                                           | `jsonc.ts`, `packMerger.ts`, `packOrder.ts`, `themeApplier.ts`                                                         |
-| `src/audio/`                 | `BaseAudioContext` 共通設計の音源・レジストリ・単調増加スケジューラ・音声書き出し                                            | `scheduler.ts`, `AudioEngine.ts`, `VoiceRegistry.ts`, `AudioExporterRegistry.ts`, `voices/`, `exporters/`              |
-| `src/visualizers/`           | Stage Mode 描画プラグイン（隔離サンドボックスホスト・標準ビジュアライザ・プロトコル型）                                      | `types.ts`, `sandboxProtocol.ts`, `sandbox/host.ts`, `builtins/`, `MinimalFlowRenderer.ts`, `StudioMonitorRenderer.ts` |
+| `src/packs/`                 | JSONC パース・テーマ優先順位＆テクスチャマージ・曲ごとの音源パック解決＆不足検出・CSS/テクスチャ動的適用                     | `jsonc.ts`, `packMerger.ts`, `packOrder.ts`, `themeApplier.ts`, `themeProtocol.ts`, `themeTextures.ts`                 |
+| `src/audio/`                 | `BaseAudioContext` 共通設計の音源（標準・8bit DSP 波形）・レジストリ・単調増加スケジューラ・音声書き出し                       | `scheduler.ts`, `AudioEngine.ts`, `VoiceRegistry.ts`, `AudioExporterRegistry.ts`, `voices/`, `exporters/`              |
+| `src/visualizers/`           | Stage Mode 描画プラグイン（隔離サンドボックスホスト・標準ビジュアライザ・プロトコル型）                                      | `types.ts`, `sandboxProtocol.ts`, `sandbox/host.ts`, `builtins/`, `MinimalFlowRenderer.ts`, `StudioMonitorRenderer.ts`, `PixelStageRenderer.ts` |
 | `src/platform/`              | OS/ファイルI/O 抽象インターフェース・共有型安全 IPC 契約（Electron / インメモリ実装）                                        | `types.ts`, `ipcContract.ts`, `ElectronPlatformAdapter.ts`, `MemoryPlatformAdapter.ts`                                 |
-| `src/main/` & `src/preload/` | Electron Main プロセス・自動生成 IPC ブリッジ・機能別 IPC ハンドラ・永続化リポジトリ                                         | `main/index.ts`, `main/ipc/`, `projectRepository.ts`, `settingsRepository.ts`, `packRepository.ts`, `preload/index.ts` |
+| `src/main/` & `src/preload/` | Electron Main プロセス・自動生成 IPC ブリッジ・機能別 IPC ハンドラ・パックアセット配信プロトコル・永続化リポジトリ             | `main/index.ts`, `main/ipc/`, `packAssetProtocol.ts`, `themeProtocol.ts`, `visualizerProtocol.ts`, `projectRepository.ts`, `settingsRepository.ts`, `packRepository.ts`, `preload/index.ts` |
 | `src/renderer/`              | 薄い React UI・アプリ操作窓口・スライス分割された状態ストア                                                                  | `actions.ts`, `audioContext.ts`, `themeTokens.ts`, `store/useProjectStore.ts`, `store/slices/`, `components/`          |
 
 ---
@@ -52,13 +52,19 @@ flowchart TD
 - `src/audio/scheduler.ts` の `collectScheduledNotes()` と `AudioEngine` は、再生中の内部時間を折り返さず単調増加させます。
 - UI 表示用の再生ヘッド位置（`getCurrentTick()`）のみ `% totalTicks` で折り返すことで、ループ境界を跨ぐ先読み窓での重複発音や欠落を構造的に防いでいます。
 
-### 3. ピアノロールの4層分離とビューポート仮想化
+### 3. ピアノロールのモジュール分離・ビューポート仮想化・テクスチャ描画
 
 - `pianoRollGeometry.ts`：座標変換・可視範囲カリング・ノーツ当たり判定（純粋 TS・単体テスト対象）
 - `pianoRollInteraction.ts` / `usePianoRollInteraction.ts`：ポインタ状態機械（作成・伸縮・移動・範囲選択）とツール定義（純粋 TS・単体テスト対象）
-- `pianoRollRenderer.ts`：画面内に見えている範囲のみを描画する仮想化 Canvas レンダラー
-- `PianoRoll.tsx`：スクロールスペーサー＋画面サイズ固定の Sticky Canvas とフッター UI
+- `pianoRollTextures.ts`：テーマパック PNG テクスチャの 9-slice 事前ベイク・トラック色ティント・`ImageBitmap` GPU キャッシュ・極小タイル展開
+- `pianoRollRenderer.ts`：画面内に見えている範囲のみを描画する仮想化 Canvas レンダラー（グリッド線バッチ化・テクスチャ未指定時はフラット描画へ自動フォールバック）
+- `PianoRoll.tsx`：スクロールスペーサー＋画面サイズ固定の Sticky Canvas とフッター UI。停止中はスクロール・編集・ズーム・シーク時のみのオンデマンド再描画とし、再生中のみ連続 `requestAnimationFrame` を回すことで省負荷を維持しています。
 - この構成により、4小節でも 999小節でも Canvas のピクセル数と描画コストは一定です。
+
+### 4. パックアセット配信プロトコル（`onkai-theme://` / `onkai-vis://`）
+
+- テーマパックの画像・フォント（`onkai-theme://`）とビジュアライザパックのスクリプト・アセット（`onkai-vis://`）は、共通ヘルパー `src/main/packAssetProtocol.ts`（`servePackAsset` / `createPackDirectoryMap`）を経由して配信されます。
+- 読み込み済みパックディレクトリへの厳密な閉じ込め（`resolveSafePackAssetPath` によるパストラバーサル・シンボリックリンク防止）と拡張子ホワイトリスト検証を 1 箇所に集約しています。
 
 ---
 
