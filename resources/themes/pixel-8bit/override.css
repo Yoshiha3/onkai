@@ -28,7 +28,7 @@ button:not([data-ui-unstyled="true"]):active:not(:disabled) {
   transform: translate(1px, 1px);
 }
 
-button[data-ui-active="true"]:not(:disabled) {
+button:not([data-ui-unstyled="true"])[data-ui-active="true"]:not(:disabled) {
   color: #ffffff;
 }
 

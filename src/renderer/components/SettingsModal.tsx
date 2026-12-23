@@ -138,7 +138,6 @@ export function SettingsModal() {
               className={`${styles.tabBtn} ${activeTab.id === tab.id ? styles.tabActive : ''}`}
               onClick={() => setActiveTabId(tab.id)}
               data-ui-unstyled="true"
-              data-ui-active={activeTab.id === tab.id ? 'true' : undefined}
               data-testid={tab.testId}
             >
               {tab.label}

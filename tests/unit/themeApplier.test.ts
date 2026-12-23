@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'fs'
+import { join } from 'path'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { MergedThemeConfig, MergedThemeTextures } from '@core/types'
 import { EMPTY_MERGED_TEXTURES, FALLBACK_VISUALIZER_PRESET } from '@packs/packMerger'
@@ -133,5 +135,28 @@ describe('applyPackTheme', () => {
     applyPackTheme(makeConfig({ '--bg-app': '#ffffff' }, '', EMPTY_MERGED_TEXTURES))
     expect(document.documentElement.dataset.pixelated).toBeUndefined()
     expect(document.getElementById('onkai-pack-textures-css')?.textContent).toBe('')
+  })
+
+  it('does not let pixel-8bit override CSS force white text onto unstyled buttons', () => {
+    const overrideCss = readFileSync(
+      join(process.cwd(), 'resources/themes/pixel-8bit/override.css'),
+      'utf-8'
+    )
+    applyPackTheme(makeConfig({ '--bg-app': '#4a4e57', '--text-primary': '#f5f7fa' }, overrideCss))
+
+    const styledBtn = document.createElement('button')
+    styledBtn.dataset.uiActive = 'true'
+    const unstyledBtn = document.createElement('button')
+    unstyledBtn.dataset.uiUnstyled = 'true'
+    unstyledBtn.dataset.uiActive = 'true'
+    document.body.append(styledBtn, unstyledBtn)
+
+    try {
+      expect(getComputedStyle(styledBtn).color).toBe('rgb(255, 255, 255)')
+      expect(getComputedStyle(unstyledBtn).color).not.toBe('rgb(255, 255, 255)')
+    } finally {
+      styledBtn.remove()
+      unstyledBtn.remove()
+    }
   })
 })
