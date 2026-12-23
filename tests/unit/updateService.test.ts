@@ -291,6 +291,44 @@ describe('UpdateService', () => {
     expect(hashFailed.errorMessage).toContain('SHA-256')
     expect(readdirSync(downloadDir)).toEqual([])
     expect(existsSync(join(downloadDir, 'Onkai-0.3.0-mac-arm64.dmg'))).toBe(false)
+
+    // Case 3: Missing entry in SHA256SUMS.txt must also fail verification and delete temp file
+    const missingEntryFetch = vi.fn(async (input: string | URL | Request) => {
+      const url =
+        typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
+      if (url === UPDATE_LATEST_RELEASE_API_URL) {
+        return new Response(
+          JSON.stringify({
+            tag_name: 'v0.3.0',
+            html_url: 'https://github.com/Yoshiha3/onkai/releases/tag/v0.3.0',
+            assets: [
+              { name: 'Onkai-0.3.0-mac-arm64.dmg', browser_download_url: dmgUrl },
+              { name: SHA256_SUMS_ASSET_NAME, browser_download_url: sumsUrl }
+            ]
+          }),
+          { status: 200 }
+        )
+      }
+      if (url === dmgUrl) {
+        return createStreamResponse([new Uint8Array(Buffer.from('unverified-bytes'))], 200)
+      }
+      return new Response(`${'a'.repeat(64)}  Onkai-0.3.0-linux-x64.AppImage\n`, { status: 200 })
+    })
+
+    const service3 = new UpdateService({
+      currentVersion: '0.2.0',
+      env: { isPackaged: true, platform: 'darwin', arch: 'arm64' },
+      shell,
+      getDownloadDir: () => downloadDir,
+      fetchImpl: missingEntryFetch as unknown as typeof fetch
+    })
+
+    await service3.checkForUpdates()
+    const missingEntryResult = await service3.downloadUpdate()
+    expect(missingEntryResult.status).toBe('error')
+    expect(missingEntryResult.errorMessage).toContain('SHA-256')
+    expect(readdirSync(downloadDir)).toEqual([])
+    expect(existsSync(join(downloadDir, 'Onkai-0.3.0-mac-arm64.dmg'))).toBe(false)
   })
 
   it('reveals downloaded portable executable in folder on Windows portable builds', async () => {

@@ -168,8 +168,13 @@ export async function downloadAndVerifyAsset(
         asset.name,
         signal
       )
+      if (!expectedHash) {
+        throw new Error(
+          'SHA-256 チェックサム一覧に対象ファイルのハッシュが見つからないため、整合性検証に失敗しました。'
+        )
+      }
       const actualHash = hash.digest('hex').toLowerCase()
-      if (expectedHash && actualHash !== expectedHash) {
+      if (actualHash !== expectedHash) {
         throw new Error(
           'ダウンロードしたファイルの整合性検証 (SHA-256) に失敗しました。再度お試しください。'
         )
