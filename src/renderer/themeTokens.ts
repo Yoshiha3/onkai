@@ -28,6 +28,9 @@ export interface ThemeTokens {
   fontMono: string
   noteRadius: number
   barShade: string
+  keyLabelLight: string
+  keyLabelDark: string
+  keyLabelActive: string
 }
 
 function parseClampedNumber(raw: string, fallback: number, min: number, max: number): number {
@@ -70,7 +73,10 @@ export function readThemeTokens(doc: Document = document): ThemeTokens {
     fontUi: v('--font-ui', '-apple-system, BlinkMacSystemFont, sans-serif'),
     fontMono: v('--font-mono', 'ui-monospace, SFMono-Regular, Menlo, monospace'),
     noteRadius: parseClampedNumber(v('--pr-note-radius', ''), 4, 0, 12),
-    barShade: v('--pr-bar-shade', 'transparent')
+    barShade: v('--pr-bar-shade', 'transparent'),
+    keyLabelLight: v('--pr-key-label-light', '#d9e6ff'),
+    keyLabelDark: v('--pr-key-label-dark', '#242b42'),
+    keyLabelActive: v('--pr-key-label-active', v('--accent-contrast', '#0f121c'))
   }
 }
 

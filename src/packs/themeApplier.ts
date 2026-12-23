@@ -1,4 +1,9 @@
-import type { MergedThemeConfig, MergedThemeTextures, ResolvedThemeTextureSlot } from '@core/types'
+import type {
+  MergedThemeConfig,
+  MergedThemeTextures,
+  ResolvedThemeTextureSlot,
+  ThemeTextureSlotId
+} from '@core/types'
 import { formatCssSlice } from './themeTextures'
 
 export const DEFAULT_WINDOW_BG_COLOR = '#f6f7f9'
@@ -12,7 +17,40 @@ const TEXTURES_STYLE_ID = 'onkai-pack-textures-css'
 const OVERRIDE_STYLE_ID = 'onkai-pack-override-css'
 const appliedTokenKeysByDoc = new WeakMap<Document, Set<string>>()
 
-function buildNineSliceDeclarations(slot: ResolvedThemeTextureSlot, pixelated: boolean): string {
+interface DomNineSliceRule {
+  readonly slot: ThemeTextureSlotId
+  readonly selector: string
+  readonly beforeDeclarations?: readonly string[]
+  readonly afterDeclarations?: (pixelated: boolean) => readonly string[]
+}
+
+const DOM_NINE_SLICE_RULES: readonly DomNineSliceRule[] = [
+  { slot: 'ui-panel', selector: '[data-ui-part="panel"]' },
+  { slot: 'ui-card', selector: '[data-ui-part="card"]' },
+  { slot: 'ui-card-selected', selector: '[data-ui-part="card"][data-ui-selected="true"]' },
+  {
+    slot: 'ui-button',
+    selector: 'button:not([data-ui-unstyled="true"])',
+    afterDeclarations: (pixelated) => (pixelated ? ['transition: none;'] : [])
+  },
+  {
+    slot: 'ui-button-hover',
+    selector: 'button:not([data-ui-unstyled="true"]):hover:not(:disabled)'
+  },
+  {
+    slot: 'ui-button-active',
+    selector:
+      'button:not([data-ui-unstyled="true"]):active:not(:disabled),\nbutton:not([data-ui-unstyled="true"])[data-ui-active="true"]:not(:disabled)'
+  },
+  { slot: 'ui-input', selector: 'input[type="text"],\ninput[type="number"],\nselect' },
+  {
+    slot: 'ui-slider-track',
+    selector: 'input[type="range"]',
+    beforeDeclarations: ['-webkit-appearance: none;', 'appearance: none;', 'height: 8px;']
+  }
+]
+
+function buildNineSliceDeclarations(slot: ResolvedThemeTextureSlot, pixelated: boolean): string[] {
   const { sliceValue, widthValue } = formatCssSlice(slot.slice)
   const safeUrl = JSON.stringify(slot.url)
   return [
@@ -26,7 +64,7 @@ function buildNineSliceDeclarations(slot: ResolvedThemeTextureSlot, pixelated: b
     `border-image-width: ${widthValue};`,
     'border-image-repeat: stretch;',
     ...(pixelated ? ['image-rendering: pixelated;'] : [])
-  ].join('\n  ')
+  ]
 }
 
 /**
@@ -49,52 +87,15 @@ export function buildThemeTexturesCss(textures: MergedThemeTextures | undefined)
     )
   }
 
-  if (slots['ui-panel']) {
-    rules.push(
-      `[data-ui-part="panel"] {\n  ${buildNineSliceDeclarations(slots['ui-panel'], pixelated)}\n}`
-    )
-  }
-
-  if (slots['ui-card']) {
-    rules.push(
-      `[data-ui-part="card"] {\n  ${buildNineSliceDeclarations(slots['ui-card'], pixelated)}\n}`
-    )
-  }
-
-  if (slots['ui-card-selected']) {
-    rules.push(
-      `[data-ui-part="card"][data-ui-selected="true"] {\n  ${buildNineSliceDeclarations(slots['ui-card-selected'], pixelated)}\n}`
-    )
-  }
-
-  if (slots['ui-button']) {
-    rules.push(
-      `button:not([data-ui-unstyled="true"]) {\n  ${buildNineSliceDeclarations(slots['ui-button'], pixelated)}\n${pixelated ? '  transition: none;\n' : ''}}`
-    )
-  }
-
-  if (slots['ui-button-hover']) {
-    rules.push(
-      `button:not([data-ui-unstyled="true"]):hover:not(:disabled) {\n  ${buildNineSliceDeclarations(slots['ui-button-hover'], pixelated)}\n}`
-    )
-  }
-
-  if (slots['ui-button-active']) {
-    rules.push(
-      `button:not([data-ui-unstyled="true"]):active:not(:disabled),\nbutton:not([data-ui-unstyled="true"])[data-ui-active="true"]:not(:disabled) {\n  ${buildNineSliceDeclarations(slots['ui-button-active'], pixelated)}\n}`
-    )
-  }
-
-  if (slots['ui-input']) {
-    rules.push(
-      `input[type="text"],\ninput[type="number"],\nselect {\n  ${buildNineSliceDeclarations(slots['ui-input'], pixelated)}\n}`
-    )
-  }
-
-  if (slots['ui-slider-track']) {
-    rules.push(
-      `input[type="range"] {\n  -webkit-appearance: none;\n  appearance: none;\n  height: 8px;\n  ${buildNineSliceDeclarations(slots['ui-slider-track'], pixelated)}\n}`
-    )
+  for (const rule of DOM_NINE_SLICE_RULES) {
+    const slot = slots[rule.slot]
+    if (!slot) continue
+    const declarations = [
+      ...(rule.beforeDeclarations ?? []),
+      ...buildNineSliceDeclarations(slot, pixelated),
+      ...(rule.afterDeclarations?.(pixelated) ?? [])
+    ]
+    rules.push(`${rule.selector} {\n  ${declarations.join('\n  ')}\n}`)
   }
 
   if (slots['ui-slider-thumb']) {

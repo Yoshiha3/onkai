@@ -11,17 +11,26 @@ describe('readThemeTokens', () => {
     const tokens = readThemeTokens()
     expect(tokens.noteRadius).toBe(4)
     expect(tokens.barShade).toBe('transparent')
+    expect(tokens.keyLabelLight).toBe('#d9e6ff')
+    expect(tokens.keyLabelDark).toBe('#242b42')
+    expect(tokens.keyLabelActive).toBe('#0f121c')
   })
 
   it('parses custom piano roll tokens and clamps numeric values', () => {
     const style = document.documentElement.style
     style.setProperty('--pr-note-radius', '0')
     style.setProperty('--pr-bar-shade', 'rgba(8, 10, 20, 0.24)')
+    style.setProperty('--pr-key-label-light', '#ffffff')
+    style.setProperty('--pr-key-label-dark', '#111111')
+    style.setProperty('--pr-key-label-active', '#000000')
     style.setProperty('--font-mono', '"SF Mono", monospace')
 
     const tokens = readThemeTokens()
     expect(tokens.noteRadius).toBe(0)
     expect(tokens.barShade).toBe('rgba(8, 10, 20, 0.24)')
+    expect(tokens.keyLabelLight).toBe('#ffffff')
+    expect(tokens.keyLabelDark).toBe('#111111')
+    expect(tokens.keyLabelActive).toBe('#000000')
     expect(tokens.fontMono).toBe('"SF Mono", monospace')
 
     style.setProperty('--pr-note-radius', '99px')

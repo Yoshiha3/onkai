@@ -393,7 +393,7 @@ function drawKeyColumn(
           textures.pixelated,
           onSpritePromoted
         )
-        ctx.fillStyle = isActive ? '#0f121c' : theme.textPrimary
+        ctx.fillStyle = isActive ? theme.keyLabelActive : theme.textPrimary
         setFont(`700 10px ${labelFont}`)
       } else {
         hasUntexturedRow = true
@@ -418,7 +418,11 @@ function drawKeyColumn(
           textures.pixelated,
           onSpritePromoted
         )
-        ctx.fillStyle = isActive ? '#0f121c' : black ? '#d9e6ff' : '#242b42'
+        ctx.fillStyle = isActive
+          ? theme.keyLabelActive
+          : black
+            ? theme.keyLabelLight
+            : theme.keyLabelDark
         setFont(isC ? `700 10px ${labelFont}` : `600 9px ${labelFont}`)
         if (isC || !black || isActive) {
           ctx.fillText(midiToNoteName(pitch), 8, viewY + metrics.rowHeight / 2)
