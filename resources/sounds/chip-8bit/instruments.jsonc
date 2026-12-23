@@ -222,11 +222,17 @@
           "label": "Snare",
           "gainScale": 1.0,
           "noise": {
-            "source": "lfsr-metallic",
+            "source": "lfsr-normal",
             "clockFreq": 5000,
             "followNoteDuration": true,
             "decay": 0.16,
-            "gain": 0.75
+            "gain": 0.68
+          },
+          "metallic": {
+            "freqs": [380, 590, 860, 1220],
+            "filterFreq": 2800,
+            "decay": 0.12,
+            "gain": 0.16
           }
         },
         {
