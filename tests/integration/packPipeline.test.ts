@@ -91,8 +91,9 @@ describe('Theme & Sound Pack + Settings Pipeline (Integration)', () => {
       'onkai-theme://assets/packs/pixel-8bit/textures/ui-button.png'
     )
     expect(pixelTheme.textures.slots['pr-note']?.tint).toBe(true)
-    expect(pixelTheme.textures.slots['pr-key-white']?.slice).toEqual([3, 3, 3, 3])
-    expect(pixelTheme.overrideCss).toContain('8-Bit Pixel')
+    expect(pixelTheme.textures.slots['pr-key-white']?.slice).toEqual([4, 4, 4, 4])
+    expect(pixelTheme.textures.slots['ui-card']?.slice).toEqual([6, 6, 6, 6])
+    expect(pixelTheme.overrideCss).toContain('DotGothic16-Regular.ttf')
 
     // Layering studio-monitor-theme over minimal-dark adds monitor tokens without changing base app colors
     const monitorOnDark = mergeThemePacks(themes, ['minimal-dark', 'studio-monitor-theme'])

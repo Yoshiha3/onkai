@@ -189,6 +189,19 @@ export function PianoRoll() {
     })
   }, [scheduleDraw])
 
+  // Redraw canvas labels when custom theme @font-face finishes loading
+  useEffect(() => {
+    const fonts = document.fonts
+    if (!fonts || typeof fonts.addEventListener !== 'function') return
+    const onFontsLoaded = (): void => {
+      scheduleDraw()
+    }
+    fonts.addEventListener('loadingdone', onFontsLoaded)
+    return () => {
+      fonts.removeEventListener('loadingdone', onFontsLoaded)
+    }
+  }, [scheduleDraw])
+
   // Restore saved scroll position (aligning horizontally to playhead when returning from Stage),
   // or center synth scroll around C4 on first visit to a track
   // biome-ignore lint/correctness/useExhaustiveDependencies: restore or initialize scroll position when switching track or project

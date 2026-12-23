@@ -1,46 +1,46 @@
 {
-  // レトロ 8bit ダークパレット
-  "--bg-app": "#0f121c",
-  "--bg-surface": "#1a1c2b",
-  "--bg-surface-alt": "#24293d",
-  "--bg-hover": "#2e3550",
-  "--border-subtle": "#3d476b",
-  "--border-strong": "#6f82b8",
-  "--text-primary": "#f0f5ff",
-  "--text-secondary": "#b8c7e8",
-  "--text-muted": "#8f9ec7",
+  // レトロハードウェア風グレーパレット
+  "--bg-app": "#4a4e57",
+  "--bg-surface": "#565b66",
+  "--bg-surface-alt": "#616673",
+  "--bg-hover": "#737887",
+  "--border-subtle": "#2a2d36",
+  "--border-strong": "#969dad",
+  "--text-primary": "#f5f7fa",
+  "--text-secondary": "#d8dde8",
+  "--text-muted": "#b2b8c7",
   "--accent-primary": "#38e8ff",
   "--accent-primary-hover": "#6ef0ff",
-  "--accent-contrast": "#0f121c",
-  "--danger": "#ff4d6b",
+  "--accent-contrast": "#16181f",
+  "--danger": "#ff4265",
   "--solo-active": "#ffc73d",
-  "--mute-active": "#6d7ba3",
+  "--mute-active": "#848b9c",
 
-  // ピアノロール配色
-  "--grid-bg": "#1c1f30",
-  "--grid-row-alt": "#141724",
-  "--grid-line-bar": "#5c70a8",
-  "--grid-line-beat": "#384266",
-  "--grid-line-sub": "#242940",
-  "--playhead": "#ff4d6b",
-  "--selection-fill": "rgba(56, 232, 255, 0.18)",
+  // ピアノロール配色（ビビッドなノーツが映えるスレートグレー）
+  "--grid-bg": "#323640",
+  "--grid-row-alt": "#262932",
+  "--grid-line-bar": "#6c7385",
+  "--grid-line-beat": "#494e5c",
+  "--grid-line-sub": "#3b3f4a",
+  "--playhead": "#ff4265",
+  "--selection-fill": "rgba(56, 232, 255, 0.2)",
   "--selection-border": "#38e8ff",
 
   // ビビッドな 8bit チャンネルパレット
   "--track-color-0": "#38e8ff",
   "--track-color-1": "#ffc73d",
-  "--track-color-2": "#ff4d8c",
+  "--track-color-2": "#ff528e",
   "--track-color-3": "#4dff87",
   "--track-color-4": "#b380ff",
-  "--track-color-5": "#ff8547",
+  "--track-color-5": "#ff8c47",
 
-  // 角丸なし・等幅フォント
+  // 角丸なし・ドット絵フォント
   "--radius-sm": "0px",
   "--radius-md": "0px",
-  "--font-ui": "\"SF Mono\", ui-monospace, Menlo, Consolas, monospace",
-  "--font-mono": "\"SF Mono\", ui-monospace, Menlo, Consolas, monospace",
+  "--font-ui": "\"OnkaiDotGothic16\", \"SF Mono\", ui-monospace, monospace",
+  "--font-mono": "\"OnkaiDotGothic16\", \"SF Mono\", ui-monospace, monospace",
 
   // ピアノロール補助設定
   "--pr-note-radius": "0",
-  "--pr-bar-shade": "rgba(8, 10, 20, 0.24)"
+  "--pr-bar-shade": "rgba(18, 20, 26, 0.16)"
 }

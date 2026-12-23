@@ -1,13 +1,26 @@
 /*
  * 8-Bit Pixel テーマ用追加スタイル
- * 9-slice テクスチャは textures/ フォルダの PNG から自動適用されます。
- * ここでは文字の強調や押し込みオフセットなど最小限の微調整のみ記述します。
+ * 同梱の DotGothic16（SIL OFL 1.1）を読み込み、ドット絵 UI の視認性を整えます。
  */
+
+@font-face {
+  font-family: "OnkaiDotGothic16";
+  src: url("onkai-theme://assets/packs/pixel-8bit/fonts/DotGothic16-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+html,
+body {
+  font-synthesis: none;
+}
 
 button:not([data-ui-unstyled="true"]) {
   color: var(--text-primary);
-  font-weight: 700;
-  letter-spacing: 0.02em;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  text-shadow: 1px 1px 0 rgba(16, 18, 24, 0.78);
 }
 
 button:not([data-ui-unstyled="true"]):active:not(:disabled) {
@@ -15,9 +28,17 @@ button:not([data-ui-unstyled="true"]):active:not(:disabled) {
 }
 
 button[data-ui-active="true"]:not(:disabled) {
-  color: #f0f5ff;
+  color: #ffffff;
+}
+
+input[type="text"],
+input[type="number"],
+select {
+  color: #f5f7fa;
+  letter-spacing: 0.04em;
 }
 
 ::-webkit-scrollbar-thumb {
   border-radius: 0;
+  background-color: #7c8294;
 }

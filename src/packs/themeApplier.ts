@@ -100,7 +100,7 @@ export function buildThemeTexturesCss(textures: MergedThemeTextures | undefined)
   if (slots['ui-slider-thumb']) {
     const url = JSON.stringify(slots['ui-slider-thumb'].url)
     rules.push(
-      `input[type="range"]::-webkit-slider-thumb {\n  -webkit-appearance: none;\n  appearance: none;\n  width: 10px;\n  height: 14px;\n  border: none;\n  border-radius: 0;\n  background: transparent url(${url}) center / 100% 100% no-repeat;\n${pixelated ? '  image-rendering: pixelated;\n' : ''}}`
+      `input[type="range"]::-webkit-slider-thumb {\n  -webkit-appearance: none;\n  appearance: none;\n  width: 12px;\n  height: 16px;\n  border: none;\n  border-radius: 0;\n  background: transparent url(${url}) center / 100% 100% no-repeat;\n${pixelated ? '  image-rendering: pixelated;\n' : ''}}`
     )
   }
 

@@ -1,4 +1,19 @@
 {
-  // ドット絵補間 OFF（各スロットは textures/<スロット名>.png のファイル名で自動認識されます）
-  "pixelated": true
+  // ドット絵補間 OFF + 2px ブロック基調の 9-slice 余白設定
+  "pixelated": true,
+  "slots": {
+    "ui-panel": { "slice": 4 },
+    "ui-card": { "slice": 6 },
+    "ui-card-selected": { "slice": 6 },
+    "ui-button": { "slice": 4 },
+    "ui-button-hover": { "slice": 4 },
+    "ui-button-active": { "slice": 4 },
+    "ui-input": { "slice": 4 },
+    "ui-slider-track": { "slice": 2 },
+    "pr-note": { "slice": 4, "tint": true },
+    "pr-key-white": { "slice": 4 },
+    "pr-key-black": { "slice": 4 },
+    "pr-key-active": { "slice": 4, "tint": true },
+    "pr-key-drum": { "slice": 4 }
+  }
 }
