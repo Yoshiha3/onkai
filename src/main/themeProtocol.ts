@@ -1,9 +1,13 @@
 import type { Protocol } from 'electron'
-import { readFileSync } from 'fs'
-import { extname } from 'path'
 import type { ThemePack } from '@core/types'
 import { THEME_PROTOCOL_HOST, THEME_PROTOCOL_SCHEME } from '@packs/themeProtocol'
-import { resolveSafePackAssetPath } from './pathSecurity'
+import {
+  createPackDirectoryMap,
+  type PackAssetProtocolResponse,
+  type PackDirectoryMap,
+  servePackAsset,
+  toFetchResponse
+} from './packAssetProtocol'
 
 const THEME_ASSET_MIME_TYPES: Readonly<Record<string, string>> = {
   png: 'image/png',
@@ -13,17 +17,11 @@ const THEME_ASSET_MIME_TYPES: Readonly<Record<string, string>> = {
   ttf: 'font/ttf'
 }
 
-const ALLOWED_THEME_ASSET_EXTENSIONS = Object.keys(THEME_ASSET_MIME_TYPES)
-
 export interface ThemeProtocolDeps {
   getPackDirectory: (packId: string) => string | undefined
 }
 
-export interface ThemeProtocolResponse {
-  status: number
-  headers: Record<string, string>
-  body: string | Uint8Array
-}
+export type ThemeProtocolResponse = PackAssetProtocolResponse
 
 function buildHeaders(contentType: string): Record<string, string> {
   return {
@@ -61,66 +59,17 @@ export function handleThemeProtocolRequest(
     return errorResponse(403, 'Forbidden origin')
   }
 
-  if (!parsed.pathname.startsWith('/packs/')) {
-    return errorResponse(404, 'Not found')
-  }
-
-  const rawSegments = parsed.pathname.slice('/packs/'.length).split('/')
-  if (rawSegments.length < 2) {
-    return errorResponse(404, 'Not found')
-  }
-
-  let decodedSegments: string[]
-  try {
-    decodedSegments = rawSegments.map((seg) => decodeURIComponent(seg))
-  } catch {
-    return errorResponse(400, 'Malformed path encoding')
-  }
-
-  const [packId, ...assetSegments] = decodedSegments
-  if (!packId || assetSegments.some((s) => s.length === 0 || s === '..' || s.includes('\\'))) {
-    return errorResponse(403, 'Forbidden path')
-  }
-
-  const packDir = deps.getPackDirectory(packId)
-  if (!packDir) {
-    return errorResponse(404, 'Theme pack not found')
-  }
-
-  const safeFilePath = resolveSafePackAssetPath(
-    packDir,
-    assetSegments.join('/'),
-    ALLOWED_THEME_ASSET_EXTENSIONS
-  )
-  if (!safeFilePath) {
-    return errorResponse(403, 'Forbidden asset path')
-  }
-
-  const ext = extname(safeFilePath).replace(/^\./, '').toLowerCase()
-  const mime = THEME_ASSET_MIME_TYPES[ext] ?? 'application/octet-stream'
-  return {
-    status: 200,
-    headers: buildHeaders(mime),
-    body: readFileSync(safeFilePath)
-  }
+  return servePackAsset({
+    pathname: parsed.pathname,
+    getPackDirectory: deps.getPackDirectory,
+    mimeTypes: THEME_ASSET_MIME_TYPES,
+    buildHeaders,
+    notFoundMessage: 'Theme pack not found'
+  })
 }
 
-export function createThemePackDirectoryMap(): {
-  update: (packs: readonly ThemePack[]) => void
-  get: (packId: string) => string | undefined
-} {
-  const dirs = new Map<string, string>()
-  return {
-    update(packs) {
-      dirs.clear()
-      for (const pack of packs) {
-        dirs.set(pack.meta.id, pack.path)
-      }
-    },
-    get(packId) {
-      return dirs.get(packId)
-    }
-  }
+export function createThemePackDirectoryMap(): PackDirectoryMap<ThemePack> {
+  return createPackDirectoryMap<ThemePack>()
 }
 
 export function registerThemeProtocolScheme(
@@ -143,12 +92,7 @@ export function registerThemeProtocolHandler(
   electronProtocol: Pick<Protocol, 'handle'>,
   deps: ThemeProtocolDeps
 ): void {
-  electronProtocol.handle(THEME_PROTOCOL_SCHEME, (request) => {
-    const res = handleThemeProtocolRequest(request.url, deps)
-    const body = typeof res.body === 'string' ? res.body : new Uint8Array(res.body)
-    return new Response(body, {
-      status: res.status,
-      headers: res.headers
-    })
-  })
+  electronProtocol.handle(THEME_PROTOCOL_SCHEME, (request) =>
+    toFetchResponse(handleThemeProtocolRequest(request.url, deps))
+  )
 }
