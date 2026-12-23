@@ -1,0 +1,10 @@
+{
+  "id": "pixel-8bit-stage",
+  "name": "8-Bit Pixel Stage",
+  "version": "1.0.0",
+  "author": "Onkai",
+  "description": "2px ドットグリッドで描くレトロコンソール風のノートフロー・量子化オシロスコープ・LED スペクトラム演出です。",
+  "entry": "index.js",
+  "context": "2d",
+  "requiredThemePackIds": ["pixel-8bit"]
+}

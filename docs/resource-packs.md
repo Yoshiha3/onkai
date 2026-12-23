@@ -2,7 +2,7 @@
 
 Onkai は **見た目（テーマパック）**・**音色（音源パック）**・**Stage Mode 演出（ビジュアライザパック）** をそれぞれ独立したフォルダで管理し、**フォルダを追加するだけで差し替え・拡張** できるリソースパック方式を採用しています。
 
-- 標準同梱パック（`Minimal Light` / `Minimal Dark` / `8-Bit Pixel` / `Studio Monitor Theme` / `Default Electronic Kit` / `Minimal Flow` / `Studio Monitor`）はアプリ本体側に格納されており、ユーザー用フォルダ（`themes/`・`sounds/`・`visualizers/`）には初回起動時にコメント付きのサンプルパック（`themes/sample-theme/`・`sounds/sample-sound/`・`visualizers/sample-visualizer/`）が 1 つずつ自動配置されます（不要な場合は削除しても再起動で復活しません。設定画面の「サンプルを再生成」からいつでも復元できます）。
+- 標準同梱パック（`Minimal Light` / `Minimal Dark` / `8-Bit Pixel` / `Studio Monitor Theme` / `Default Electronic Kit` / `Minimal Flow` / `Studio Monitor` / `8-Bit Pixel Stage`）はアプリ本体側に格納されており、ユーザー用フォルダ（`themes/`・`sounds/`・`visualizers/`）には初回起動時にコメント付きのサンプルパック（`themes/sample-theme/`・`sounds/sample-sound/`・`visualizers/sample-visualizer/`）が 1 つずつ自動配置されます（不要な場合は削除しても再起動で復活しません。設定画面の「サンプルを再生成」からいつでも復元できます）。
 - パック内の設定ファイルは **`.jsonc`（コメント・末尾カンマ付き JSON）** を標準とし、シンプルな `.json` もそのまま読み込めます。サンプルを複製し、コメントを外しながら編集して試せます。
 - **テーマはアプリ全体**に適用され、**音源パックは曲ごと**に切り替えます（曲ファイル `<曲名>.json` に必要な音源パックが記録されます）。
 - 曲が必要とする音源パックが `sounds/` フォルダに見つからない場合は、元の音色設定を保持したまま該当トラックは無音となり、編集画面上部の警告バナーと音色メニューで案内されます。不足パックを配置して「再読み込み」すると元の音色が復元されます。
@@ -246,7 +246,7 @@ visualizers/my-visualizer/
 }
 ```
 
-- 標準パック（`minimal-flow`, `studio-monitor`）と同じ `id` を持つユーザーパックを配置すると、標準ビジュアライザを上書きできます。
+- 標準パック（`minimal-flow`, `studio-monitor`, `pixel-8bit-stage`）と同じ `id` を持つユーザーパックを配置すると、標準ビジュアライザを上書きできます。
 
 ### `index.js`（Canvas 2D / WebGL・Three.js 対応）
 

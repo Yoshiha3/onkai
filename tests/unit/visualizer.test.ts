@@ -5,6 +5,7 @@ import { DRUM_LANES } from '@core/types'
 import { FALLBACK_VISUALIZER_PRESET } from '@packs/packMerger'
 import { drawRoundedRect, pitchToVisualYRatio } from '@visualizers/canvasUtils'
 import { MinimalFlowRenderer } from '@visualizers/MinimalFlowRenderer'
+import { computePixelStageLayout, PixelStageRenderer } from '@visualizers/PixelStageRenderer'
 import { StudioMonitorRenderer } from '@visualizers/StudioMonitorRenderer'
 import {
   buildChromaPolygonIndices,
@@ -363,6 +364,55 @@ describe('StudioMonitorRenderer', () => {
 
     // Panel corners use the custom radius token (14)
     expect(ctx.arcTo.mock.calls.some((args) => args[4] === 14)).toBe(true)
+  })
+})
+
+describe('PixelStageRenderer', () => {
+  it('computes non-overlapping retro console panels below the HUD offset', () => {
+    const layout = computePixelStageLayout(1280, 800)
+    expect(layout.noteFlow.y).toBeGreaterThanOrEqual(60)
+    expect(layout.scope.y).toBeGreaterThan(layout.noteFlow.y + layout.noteFlow.h)
+    expect(layout.spectrum.x).toBeGreaterThan(layout.scope.x + layout.scope.w)
+    expect(layout.channels.x).toBeGreaterThan(layout.spectrum.x + layout.spectrum.w)
+  })
+
+  it('renders note flow, quantized scope, LED spectrum, and channel meters', () => {
+    const renderer = new PixelStageRenderer()
+    const ctx = createMockCanvas2DContext()
+    const project = createDemoProject()
+    const waveform = new Uint8Array(new ArrayBuffer(256))
+    const frequency = new Uint8Array(new ArrayBuffer(256))
+    for (let i = 0; i < 256; i++) {
+      waveform[i] = Math.round(128 + Math.sin(i * 0.15) * 90)
+      frequency[i] = Math.max(0, 220 - i)
+    }
+
+    renderer.render(
+      ctx,
+      {
+        width: 1280,
+        height: 800,
+        nowMs: 1000,
+        currentTick: 0,
+        isPlaying: true,
+        project,
+        trackColors: ['#38e8ff', '#ffc73d', '#ff528e'],
+        waveform,
+        frequency,
+        ripples: [
+          { xRatio: 0.26, yRatio: 0.5, color: '#38e8ff', createdAtMs: 850, strength: 1 },
+          { xRatio: 0.26, yRatio: 0.5, color: '#ff4265', createdAtMs: 100, strength: 1 }
+        ]
+      },
+      { ...FALLBACK_VISUALIZER_PRESET, background: '#2b2e36', waveColor: '#38e8ff' }
+    )
+
+    expect(ctx.fillRect).toHaveBeenCalledWith(0, 0, 1280, 800)
+    const renderedLabels = ctx.fillText.mock.calls.map((args) => String(args[0]))
+    expect(renderedLabels).toContain('NOTE FLOW')
+    expect(renderedLabels).toContain('OSCILLOSCOPE')
+    expect(renderedLabels).toContain('SPECTRUM LED')
+    expect(renderedLabels).toContain('CHANNELS')
   })
 })
 
