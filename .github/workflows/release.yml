@@ -127,7 +127,7 @@ jobs:
           NOTES=$(cat <<'EOF'
           ## ダウンロード
 
-          - **macOS (Apple Silicon / M1–M4)**: `Onkai-*-mac-arm64.dmg`
+          - **macOS (Apple Silicon)**: `Onkai-*-mac-arm64.dmg`
           - **macOS (Intel)**: `Onkai-*-mac-x64.dmg`
           - **Windows (64-bit インストーラー)**: `Onkai-*-win-x64-setup.exe`
           - **Windows (64-bit ポータブル版)**: `Onkai-*-win-x64-portable.exe`
