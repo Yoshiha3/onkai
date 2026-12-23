@@ -1,4 +1,4 @@
-import type { Protocol } from 'electron'
+import type { CustomScheme, Protocol } from 'electron'
 import { existsSync, readFileSync } from 'fs'
 import type { VisualizerPack } from '@core/types'
 import {
@@ -158,19 +158,13 @@ export function createVisualizerPackDirectoryMap(): PackDirectoryMap<VisualizerP
   return createPackDirectoryMap<VisualizerPack>()
 }
 
-export function registerVisualizerProtocolScheme(
-  electronProtocol: Pick<Protocol, 'registerSchemesAsPrivileged'>
-): void {
-  electronProtocol.registerSchemesAsPrivileged([
-    {
-      scheme: VISUALIZER_PROTOCOL_SCHEME,
-      privileges: {
-        standard: true,
-        secure: true,
-        corsEnabled: true
-      }
-    }
-  ])
+export const VISUALIZER_CUSTOM_SCHEME: CustomScheme = {
+  scheme: VISUALIZER_PROTOCOL_SCHEME,
+  privileges: {
+    standard: true,
+    secure: true,
+    corsEnabled: true
+  }
 }
 
 export function registerVisualizerProtocolHandler(

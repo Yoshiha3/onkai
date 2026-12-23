@@ -30,17 +30,16 @@ import { ensureWorkspaceDirectories, SettingsRepository } from './settingsReposi
 import {
   createThemePackDirectoryMap,
   registerThemeProtocolHandler,
-  registerThemeProtocolScheme
+  THEME_CUSTOM_SCHEME
 } from './themeProtocol'
 import { UpdateService } from './updaterService'
 import {
   createVisualizerPackDirectoryMap,
   registerVisualizerProtocolHandler,
-  registerVisualizerProtocolScheme
+  VISUALIZER_CUSTOM_SCHEME
 } from './visualizerProtocol'
 
-registerVisualizerProtocolScheme(protocol)
-registerThemeProtocolScheme(protocol)
+protocol.registerSchemesAsPrivileged([VISUALIZER_CUSTOM_SCHEME, THEME_CUSTOM_SCHEME])
 
 function getBuiltinResourcesSubdir(subdir: BuiltinResourceSubdir): string {
   if (app.isPackaged) {

@@ -1,8 +1,9 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { handleThemeProtocolRequest } from '../../src/main/themeProtocol'
+import { handleThemeProtocolRequest, THEME_CUSTOM_SCHEME } from '../../src/main/themeProtocol'
+import { VISUALIZER_CUSTOM_SCHEME } from '../../src/main/visualizerProtocol'
 import { buildThemeAssetUrl } from '@packs/themeProtocol'
 
 describe('handleThemeProtocolRequest', () => {
@@ -59,5 +60,33 @@ describe('handleThemeProtocolRequest', () => {
       deps
     )
     expect(badOriginRes.status).toBe(403)
+  })
+
+  it('exports custom scheme definitions registered in a single privileged call', () => {
+    expect(VISUALIZER_CUSTOM_SCHEME).toEqual({
+      scheme: 'onkai-vis',
+      privileges: {
+        standard: true,
+        secure: true,
+        corsEnabled: true
+      }
+    })
+    expect(THEME_CUSTOM_SCHEME).toEqual({
+      scheme: 'onkai-theme',
+      privileges: {
+        standard: true,
+        secure: true,
+        corsEnabled: true,
+        supportFetchAPI: true
+      }
+    })
+
+    // Electron requires protocol.registerSchemesAsPrivileged to be called only once before app ready
+    const indexSource = readFileSync(join(process.cwd(), 'src/main/index.ts'), 'utf-8')
+    const matches = indexSource.match(/registerSchemesAsPrivileged\s*\(/g) ?? []
+    expect(matches).toHaveLength(1)
+    expect(indexSource).toContain(
+      'protocol.registerSchemesAsPrivileged([VISUALIZER_CUSTOM_SCHEME, THEME_CUSTOM_SCHEME])'
+    )
   })
 })

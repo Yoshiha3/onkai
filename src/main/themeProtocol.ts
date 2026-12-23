@@ -1,4 +1,4 @@
-import type { Protocol } from 'electron'
+import type { CustomScheme, Protocol } from 'electron'
 import type { ThemePack } from '@core/types'
 import { THEME_PROTOCOL_HOST, THEME_PROTOCOL_SCHEME } from '@packs/themeProtocol'
 import {
@@ -72,20 +72,14 @@ export function createThemePackDirectoryMap(): PackDirectoryMap<ThemePack> {
   return createPackDirectoryMap<ThemePack>()
 }
 
-export function registerThemeProtocolScheme(
-  electronProtocol: Pick<Protocol, 'registerSchemesAsPrivileged'>
-): void {
-  electronProtocol.registerSchemesAsPrivileged([
-    {
-      scheme: THEME_PROTOCOL_SCHEME,
-      privileges: {
-        standard: true,
-        secure: true,
-        corsEnabled: true,
-        supportFetchAPI: true
-      }
-    }
-  ])
+export const THEME_CUSTOM_SCHEME: CustomScheme = {
+  scheme: THEME_PROTOCOL_SCHEME,
+  privileges: {
+    standard: true,
+    secure: true,
+    corsEnabled: true,
+    supportFetchAPI: true
+  }
 }
 
 export function registerThemeProtocolHandler(
