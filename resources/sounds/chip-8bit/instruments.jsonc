@@ -190,7 +190,7 @@
           "gainScale": 0.8,
           "noise": {
             "source": "lfsr-normal",
-            "clockFreq": 16500,
+            "clockFreq": 6000,
             "decay": 0.72,
             "gain": 0.65
           }
@@ -302,12 +302,18 @@
         {
           "id": "cymbal",
           "label": "Cymbal",
-          "gainScale": 0.78,
+          "gainScale": 0.8,
           "noise": {
-            "source": "lfsr-metallic",
-            "clockFreq": 16500,
+            "source": "lfsr-normal",
+            "clockFreq": 6000,
             "decay": 0.72,
-            "gain": 0.65
+            "gain": 0.58
+          },
+          "metallic": {
+            "freqs": [340, 515, 760, 1080],
+            "filterFreq": 3600,
+            "decay": 0.62,
+            "gain": 0.14
           }
         }
       ]
