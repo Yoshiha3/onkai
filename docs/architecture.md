@@ -26,17 +26,17 @@ flowchart TD
 
 ### ディレクトリと責務
 
-| ディレクトリ                 | 責務                                                                                                                         | 主なファイル                                                                                                           |
-| :--------------------------- | :--------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------- |
-| `src/core/`                  | 音楽ドメイン型・トラック種別仕様・ドラムキット解決・時間計算・編集ロジック・Undo/Redo（React / Electron / Web Audio 非依存） | `types.ts`, `trackTypes.ts`, `drumKits.ts`, `musicMath.ts`, `history.ts`, `demoProject.ts`                             |
-| `src/codecs/`                | プロジェクトの保存・読込フォーマット抽象（差し替え可能）                                                                     | `types.ts`, `CodecRegistry.ts`, `SimpleJsonV1Codec.ts`                                                                 |
-| `src/persistence/`           | 保存方式（自動保存 / 手動保存）の差し替え可能な戦略モジュール                                                                | `types.ts`, `SaveStrategyRegistry.ts`, `DebouncedAutoSaveStrategy.ts`, `ManualSaveStrategy.ts`                         |
-| `src/packs/`                 | JSONC パース・テーマ優先順位＆テクスチャマージ・曲ごとの音源パック解決＆不足検出・CSS/テクスチャ動的適用                     | `jsonc.ts`, `packMerger.ts`, `packOrder.ts`, `themeApplier.ts`, `themeProtocol.ts`, `themeTextures.ts`                 |
-| `src/audio/`                 | `BaseAudioContext` 共通設計の音源（標準・8bit DSP 波形）・レジストリ・単調増加スケジューラ・音声書き出し                       | `scheduler.ts`, `AudioEngine.ts`, `VoiceRegistry.ts`, `AudioExporterRegistry.ts`, `voices/`, `exporters/`              |
-| `src/visualizers/`           | Stage Mode 描画プラグイン（隔離サンドボックスホスト・標準ビジュアライザ・プロトコル型）                                      | `types.ts`, `sandboxProtocol.ts`, `sandbox/host.ts`, `builtins/`, `MinimalFlowRenderer.ts`, `StudioMonitorRenderer.ts`, `PixelStageRenderer.ts` |
-| `src/platform/`              | OS/ファイルI/O 抽象インターフェース・共有型安全 IPC 契約（Electron / インメモリ実装）                                        | `types.ts`, `ipcContract.ts`, `ElectronPlatformAdapter.ts`, `MemoryPlatformAdapter.ts`                                 |
-| `src/main/` & `src/preload/` | Electron Main プロセス・自動生成 IPC ブリッジ・機能別 IPC ハンドラ・パックアセット配信プロトコル・永続化リポジトリ             | `main/index.ts`, `main/ipc/`, `packAssetProtocol.ts`, `themeProtocol.ts`, `visualizerProtocol.ts`, `projectRepository.ts`, `settingsRepository.ts`, `packRepository.ts`, `preload/index.ts` |
-| `src/renderer/`              | 薄い React UI・アプリ操作窓口・スライス分割された状態ストア                                                                  | `actions.ts`, `audioContext.ts`, `themeTokens.ts`, `store/useProjectStore.ts`, `store/slices/`, `components/`          |
+| ディレクトリ                 | 責務                                                                                                                                           | 主なファイル                                                                                                                                                                                                                                                              |
+| :--------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `src/core/`                  | 音楽ドメイン型・トラック種別仕様・ドラムキット解決・時間計算・編集ロジック・Undo/Redo（React / Electron / Web Audio 非依存）                   | `types.ts`, `trackTypes.ts`, `drumKits.ts`, `musicMath.ts`, `history.ts`, `demoProject.ts`                                                                                                                                                                                |
+| `src/codecs/`                | プロジェクトの保存・読込フォーマット抽象（差し替え可能）                                                                                       | `types.ts`, `CodecRegistry.ts`, `SimpleJsonV1Codec.ts`                                                                                                                                                                                                                    |
+| `src/persistence/`           | 保存方式（自動保存 / 手動保存）の差し替え可能な戦略モジュール                                                                                  | `types.ts`, `SaveStrategyRegistry.ts`, `DebouncedAutoSaveStrategy.ts`, `ManualSaveStrategy.ts`                                                                                                                                                                            |
+| `src/packs/`                 | JSONC パース・テーマ優先順位＆テクスチャマージ・曲ごとの音源パック解決＆不足検出・CSS/テクスチャ動的適用                                       | `jsonc.ts`, `packMerger.ts`, `packOrder.ts`, `themeApplier.ts`, `themeProtocol.ts`, `themeTextures.ts`                                                                                                                                                                    |
+| `src/audio/`                 | `BaseAudioContext` 共通設計の音源（標準・8bit DSP 波形）・レジストリ・単調増加スケジューラ・音声書き出し                                       | `scheduler.ts`, `AudioEngine.ts`, `VoiceRegistry.ts`, `AudioExporterRegistry.ts`, `voices/`, `exporters/`                                                                                                                                                                 |
+| `src/visualizers/`           | Stage Mode 描画プラグイン（隔離サンドボックスホスト・標準ビジュアライザ・プロトコル型）                                                        | `types.ts`, `sandboxProtocol.ts`, `sandbox/host.ts`, `builtins/`, `MinimalFlowRenderer.ts`, `StudioMonitorRenderer.ts`, `PixelStageRenderer.ts`                                                                                                                           |
+| `src/platform/`              | OS/ファイルI/O 抽象インターフェース・共有型安全 IPC 契約・アップデータ純粋ロジック（Electron / インメモリ実装）                                | `types.ts`, `ipcContract.ts`, `updater.ts`, `ElectronPlatformAdapter.ts`, `MemoryPlatformAdapter.ts`                                                                                                                                                                      |
+| `src/main/` & `src/preload/` | Electron Main プロセス・自動生成 IPC ブリッジ・機能別 IPC ハンドラ・パックアセット配信プロトコル・セキュリティ・アップデータ・永続化リポジトリ | `main/index.ts`, `main/ipc/`, `security.ts`, `pathSecurity.ts`, `packAssetProtocol.ts`, `themeProtocol.ts`, `visualizerProtocol.ts`, `updaterService.ts`, `updateDownloader.ts`, `projectRepository.ts`, `settingsRepository.ts`, `packRepository.ts`, `preload/index.ts` |
+| `src/renderer/`              | 薄い React UI・アプリ操作窓口・ショートカット定義・スライス分割された状態ストア                                                                | `App.tsx`, `actions.ts`, `shortcuts.ts`, `audioContext.ts`, `themeTokens.ts`, `store/useProjectStore.ts`, `store/slices/`, `components/`                                                                                                                                  |
 
 ---
 
@@ -78,7 +78,7 @@ flowchart TD
 
 ### 保存方式を追加・差し替える（`SaveStrategy`）
 
-1. `src/persistence/` に `SaveStrategy`（`id`, `label`, `onProjectChanged`, `prepareLeave`, `dispose`）を実装したクラスを追加します（例：世代バックアップ付き保存やクラウド同期など）。
+1. `src/persistence/` に `SaveStrategy`（`id`, `label`, `description`, `flushesSilentlyOnClose`, `onProjectChanged`, `prepareLeave`, `dispose`）を実装したクラスを追加します（新しい `id` を増やす場合は `src/core/types.ts` の `SaveMode` と `src/main/settingsRepository.ts` の設定バリデーションも更新します）。
 2. `src/persistence/SaveStrategyRegistry.ts` の `createDefaultSaveStrategyRegistry()` に登録します（設定画面の「エディタ → プロジェクトの保存方式」から切替可能）。
 
 ### ビジュアライザー演出を追加する（ビジュアライザパック & 隔離サンドボックス）
@@ -103,7 +103,7 @@ flowchart TD
 ### 設定タブを追加する
 
 1. `src/renderer/components/settings/` に新しいタブコンポーネントを作成します。
-2. `src/renderer/components/SettingsModal.tsx` の `SETTINGS_TABS` 配列に 1 エントリ追加するだけでタブ切替と描画が自動で反映されます。
+2. `src/renderer/store/types.ts` の `SettingsTabId` に ID を追加し、`src/renderer/components/SettingsModal.tsx` の `SETTINGS_TABS` 配列に 1 エントリ追加するだけでタブ切替と描画が自動で反映されます。
 
 ### キーボードショートカットを追加・変更する
 
@@ -117,4 +117,4 @@ flowchart TD
   - Renderer の CSP（`connect-src 'none'`）を維持するため、外部通信はすべて Main プロセスに閉じ、`IPC_CHANNELS` / `IPC_EVENTS` 経由で状態同期します。
 - **将来 macOS に Apple Developer 署名・公証を導入する場合**:
   1. `electron-builder.yml` の `mac.target` に `zip` を追加します（`Squirrel.Mac` 用）。
-  2. `src/main/index.ts` の `UpdateService` 生成オプションで `isMacAutoUpdateEnabled: true` に切り替えるだけで、UI・IPC を変更せずに macOS も完全自動アップデートへ移行できます。
+  2. `src/main/index.ts` の `UpdateService` 生成オプションで `env.isMacAutoUpdateEnabled: true` に切り替えるだけで、UI・IPC を変更せずに macOS も完全自動アップデートへ移行できます。

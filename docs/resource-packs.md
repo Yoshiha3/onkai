@@ -13,7 +13,7 @@ Onkai は **見た目（テーマパック）**・**音色（音源パック）*
 
 1. アプリ内の **「設定 → テーマ → テーマフォルダを開く」**（`~/Documents/Onkai/themes/`）、**「設定 → ビジュアライザ → ビジュアライザフォルダを開く」**（`~/Documents/Onkai/visualizers/`）、または **「設定 → 音源パック → 音源フォルダを開く」**（`~/Documents/Onkai/sounds/`）をクリックします。
 2. その中に好きな名前のフォルダを作成し、必要なファイルを配置します。
-3. アプリに戻り **「再読み込み」** をクリックして、トグルスイッチを ON にします。
+3. アプリに戻り **「再読み込み」** をクリックして、使用するパックを有効化（テーマはトグル ON、ビジュアライザは選択、音源は曲ごとにトグル ON）します。
 
 ### 優先順位と適用ルール
 
@@ -25,16 +25,16 @@ Onkai は **見た目（テーマパック）**・**音色（音源パック）*
 
 ## テーマパックの構成（`themes/`）
 
-必須なのは `pack.json` のみです。その他はカスタマイズしたいものだけ配置してください。
+必須なのは `pack.jsonc`（または `pack.json`）のみです。その他はカスタマイズしたいものだけ配置してください。
 
 ```text
 themes/my-pastel-theme/
-├── pack.json         # 【必須】パックのメタデータ
-├── tokens.json       # 【任意】CSS デザイントークンの上書き
+├── pack.jsonc        # 【必須】パックのメタデータ（.json も可）
+├── tokens.jsonc      # 【任意】CSS デザイントークンの上書き（.json も可）
 ├── textures/         # 【任意】PNG/WebP テクスチャ（ファイル名で自動適用）
-├── textures.jsonc    # 【任意】ドット絵補間OFFや 9-slice 幅の微調整
+├── textures.jsonc    # 【任意】ドット絵補間OFFや 9-slice 幅の微調整（.json も可）
 ├── override.css      # 【任意】自由な追加・上書き CSS
-└── visualizer.json   # 【任意】Stage Mode の演出設定
+└── visualizer.jsonc  # 【任意】Stage Mode の演出設定（.json も可）
 ```
 
 > 後方互換のため、`theme/tokens.json`・`theme/override.css`・`visualizer/preset.json` の配置も読み込み可能です。
@@ -51,30 +51,32 @@ themes/my-pastel-theme/
 }
 ```
 
-> 読み込み時に必須検証されるのは `id` と `name`（いずれも文字列）のみですが、`description` は設定画面の一覧に表示されるため、上記5項目すべてを記述することを推奨します。
+> 読み込み時に必須検証されるのは `id`（英数字・ハイフン・アンダースコア・ドットのみ、`.` / `..` 不可）と `name`（空でない文字列）ですが、`description` は設定画面の一覧に表示されるため、上記5項目すべてを記述することを推奨します。
 
 ### 2. `tokens.json`（任意・部分上書き可能）
 
-| トークン名                                                          | 用途                                           |
-| :------------------------------------------------------------------ | :--------------------------------------------- |
-| `--bg-app`                                                          | アプリ全体の背景色                             |
-| `--bg-surface`                                                      | ヘッダー・サイドバー・モーダル等のパネル背景色 |
-| `--bg-surface-alt`                                                  | 選択カードや入力ボックス等の補助背景色         |
-| `--bg-hover`                                                        | ボタンホバー時の背景色                         |
-| `--border-subtle` / `--border-strong`                               | 枠線（弱 / 強）                                |
-| `--text-primary` / `--text-secondary` / `--text-muted`              | 文字色（主 / 副 / 控えめ）                     |
-| `--accent-primary` / `--accent-primary-hover` / `--accent-contrast` | アクセントカラーと上に載る文字色               |
-| `--danger` / `--solo-active` / `--mute-active`                      | 削除・Solo・Mute の状態色                      |
-| `--grid-bg` / `--grid-row-alt`                                      | ピアノロールの白鍵行 / 黒鍵行の背景色          |
-| `--grid-line-bar` / `--grid-line-beat` / `--grid-line-sub`          | 小節線 / 拍線 / 細分化グリッド線               |
-| `--playhead`                                                        | 再生ヘッドの色                                 |
-| `--selection-fill` / `--selection-border`                           | 範囲選択ボックスの塗り・枠線                   |
-| `--track-color-0` 〜 `--track-color-5`                              | トラック別カラーパレット（6色）                |
-| `--radius-sm` / `--radius-md`                                       | 角丸サイズ                                     |
-| `--font-ui` / `--font-mono`                                         | UI フォント / 等幅フォント                     |
-| `--pr-note-radius`                                                  | ピアノロールのノーツ角丸サイズ（px、既定 `4`） |
-| `--pr-bar-shade`                                                    | 小節ごとの交互シェード色（既定 `transparent`） |
-| `--pr-key-label-light` / `--pr-key-label-dark` / `--pr-key-label-active` | テクスチャ鍵盤の文字色（黒鍵用 / 白鍵用 / 発音中） |
+| トークン名                                                               | 用途                                                          |
+| :----------------------------------------------------------------------- | :------------------------------------------------------------ |
+| `--bg-app`                                                               | アプリ全体の背景色                                            |
+| `--bg-surface`                                                           | ヘッダー・サイドバー・モーダル等のパネル背景色                |
+| `--bg-surface-alt`                                                       | 選択カードや入力ボックス等の補助背景色                        |
+| `--bg-hover`                                                             | ボタンホバー時の背景色                                        |
+| `--border-subtle` / `--border-strong`                                    | 枠線（弱 / 強）                                               |
+| `--text-primary` / `--text-secondary` / `--text-muted`                   | 文字色（主 / 副 / 控えめ）                                    |
+| `--accent-primary` / `--accent-primary-hover` / `--accent-contrast`      | アクセントカラーと上に載る文字色                              |
+| `--danger` / `--solo-active` / `--mute-active`                           | 削除・Solo・Mute の状態色                                     |
+| `--grid-bg` / `--grid-row-alt`                                           | ピアノロールの白鍵行 / 黒鍵行の背景色                         |
+| `--grid-line-bar` / `--grid-line-beat` / `--grid-line-sub`               | 小節線 / 拍線 / 細分化グリッド線                              |
+| `--playhead`                                                             | 再生ヘッドの色                                                |
+| `--selection-fill` / `--selection-border`                                | 範囲選択ボックスの塗り・枠線                                  |
+| `--track-color-0` 〜 `--track-color-5`                                   | トラック別カラーパレット（6色）                               |
+| `--radius-sm` / `--radius-md`                                            | 角丸サイズ                                                    |
+| `--font-ui` / `--font-mono`                                              | UI フォント / 等幅フォント                                    |
+| `--pr-note-radius`                                                       | ピアノロールのノーツ角丸サイズ（px、既定 `4`）                |
+| `--pr-bar-shade`                                                         | 小節ごとの交互シェード色（既定 `transparent`）                |
+| `--pr-key-label-light` / `--pr-key-label-dark` / `--pr-key-label-active` | テクスチャ鍵盤の文字色（黒鍵用 / 白鍵用 / 発音中）            |
+| `--viz-monitor-accent` / `--viz-monitor-chroma`                          | Studio Monitor の計器アクセント色 / 五度圏クロマ色            |
+| `--viz-monitor-panel-radius`                                             | Studio Monitor のパネル角丸サイズ（px、`0`〜`24`、既定 `10`） |
 
 例（アクセント色だけ差し替える最小テーマパック）：
 
@@ -90,20 +92,21 @@ themes/my-pastel-theme/
 
 `textures/` フォルダに以下の決まったファイル名で `.png`（または `.webp`）を置くだけで、9-slice・タイル・スプライトとして DOM UI やピアノロールへ自動適用されます（上位のテーマパックで個別ファイルだけ部分上書きも可能）。
 
-| ファイル名（`textures/` 配下） | 適用箇所 | 描画方式 |
-| :--- | :--- | :--- |
-| `ui-panel.png` | ヘッダー・サイドバー・フッター・モーダル枠 | 9-slice（既定 `3px`） |
-| `ui-card.png` / `ui-card-selected.png` | トラックカード・プロジェクトカード（通常 / 選択中） | 9-slice（既定 `3px`） |
-| `ui-button.png` / `ui-button-hover.png` / `ui-button-active.png` | ボタン（通常 / ホバー / 押下・ON） | 9-slice（既定 `3px`） |
-| `ui-input.png` | テキスト・数値入力欄・セレクトボックス | 9-slice（既定 `3px`） |
-| `ui-bg-tile.png` | ホーム画面背景の繰り返しタイル | タイル繰り返し |
-| `ui-slider-track.png` / `ui-slider-thumb.png` | 音量スライダーの溝 / つまみ | 9-slice / スプライト |
-| `pr-note.png` / `pr-note-selected.png` / `pr-note-hit.png` | ピアノロールのノーツ（白ベース画像をトラック色で自動着色） | 9-slice（既定 `3px`・自動着色） |
-| `pr-key-white.png` / `pr-key-black.png` / `pr-key-active.png` / `pr-key-drum.png` | 鍵盤（白鍵 / 黒鍵 / 発音中 / ドラムレーン） | 9-slice（既定 `3px`） |
-| `pr-grid-tile.png` / `pr-grid-alt-tile.png` | ピアノロール白鍵行 / 黒鍵行の背景タイル | タイル繰り返し |
-| `pr-playhead-cap.png` | ルーラーの再生ヘッド先端 | スプライト |
+| ファイル名（`textures/` 配下）                                   | 適用箇所                                                   | 描画方式                           |
+| :--------------------------------------------------------------- | :--------------------------------------------------------- | :--------------------------------- |
+| `ui-panel.png`                                                   | ヘッダー・サイドバー・フッター・モーダル枠                 | 9-slice（既定 `3px`）              |
+| `ui-card.png` / `ui-card-selected.png`                           | トラックカード・プロジェクトカード（通常 / 選択中）        | 9-slice（既定 `3px`）              |
+| `ui-button.png` / `ui-button-hover.png` / `ui-button-active.png` | ボタン（通常 / ホバー / 押下・ON）                         | 9-slice（既定 `3px`）              |
+| `ui-input.png`                                                   | テキスト・数値入力欄・セレクトボックス                     | 9-slice（既定 `3px`）              |
+| `ui-bg-tile.png`                                                 | ホーム画面背景の繰り返しタイル                             | タイル繰り返し                     |
+| `ui-slider-track.png` / `ui-slider-thumb.png`                    | 音量スライダーの溝 / つまみ                                | 9-slice（既定 `2px`） / スプライト |
+| `pr-note.png` / `pr-note-selected.png` / `pr-note-hit.png`       | ピアノロールのノーツ（白ベース画像をトラック色で自動着色） | 9-slice（既定 `3px`・自動着色）    |
+| `pr-key-white.png` / `pr-key-black.png` / `pr-key-drum.png`      | 鍵盤（白鍵 / 黒鍵 / ドラムレーン）                         | 9-slice（既定 `3px`）              |
+| `pr-key-active.png`                                              | 発音中の鍵盤（白ベース画像をトラック色で自動着色）         | 9-slice（既定 `3px`・自動着色）    |
+| `pr-grid-tile.png` / `pr-grid-alt-tile.png`                      | ピアノロール白鍵行 / 黒鍵行の背景タイル                    | タイル繰り返し                     |
+| `pr-playhead-cap.png`                                            | ルーラーの再生ヘッド先端                                   | スプライト                         |
 
-ドット絵向けに補間をオフにしたい場合や、特定スロットの 9-slice 幅・自動着色（`tint`）を微調整したい場合のみ、任意の `textures.jsonc` を配置します：
+ドット絵向けに補間をオフにしたい場合や、特定スロットの 9-slice 幅（単一数値または `[top, right, bottom, left]` 配列、各 `0`〜`64`）・自動着色（`tint`）を微調整したい場合のみ、任意の `textures.jsonc` を配置します：
 
 ```jsonc
 {
@@ -198,7 +201,11 @@ sounds/my-sound-pack/
 
 #### ドラムキット（`type: "drum"`）
 
-`drum.lanes` にレーン定義の配列を記述します。各レーンは `tone`（オシレータ：`pulse` / `duty` / `quantizeSteps` も対応）・`noise`（ホワイトノイズまたはクロック駆動の 15bit LFSR ノイズ：`source: "white" | "lfsr-normal" | "lfsr-metallic"`, `clockFreq`, `followNoteDuration`）・`metallic`（金属倍音）を自由に組み合わせて作成でき、新しい `id` を書けばピアノロールに新規レーンを追加できます。
+`drum.lanes` にレーン定義の配列を記述します。各レーンは任意の `gainScale`（既定 `1.0`）を持ち、`tone`（オシレータ）・`noise`（ホワイトノイズまたはクロック駆動の 15bit LFSR ノイズ）・`metallic`（金属倍音）を自由に組み合わせて作成できます。新しい `id` を書けばピアノロールに新規レーンを追加できます。
+
+- `tone`: `waveform`（`"sine"` | `"square"` | `"sawtooth"` | `"triangle"` | `"pulse"`）, `duty`, `quantizeSteps`, `startFreq`, `endFreq`, `pitchDecay`, `decay`, `gain`（既定 `1.0`）
+- `noise`: `source`（`"white"` | `"lfsr-normal"` | `"lfsr-metallic"`）, `clockFreq`, `followNoteDuration`, `filterType`（`"highpass"` | `"bandpass"` | `"lowpass"`）, `filterFreq`（既定 `1200`）, `filterEndFreq`, `filterQ`, `decay`, `gain`（既定 `0.6`）, `burstOffsets`（連打オフセット秒配列）
+- `metallic`: `freqs`（周波数配列）, `filterFreq`（既定 `3200`）, `decay`, `gain`（既定 `0.1`）
 
 ```jsonc
 {
