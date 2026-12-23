@@ -70,7 +70,9 @@ export function loadPianoRollTextures(
 ): () => void {
   if (!merged || typeof Image === 'undefined') {
     onUpdate(EMPTY_PIANO_ROLL_TEXTURES)
-    return () => {}
+    return () => {
+      clearPianoRollTextureCaches()
+    }
   }
 
   let cancelled = false
@@ -92,6 +94,7 @@ export function loadPianoRollTextures(
     emit()
     return () => {
       cancelled = true
+      clearPianoRollTextureCaches()
     }
   }
 
@@ -141,6 +144,7 @@ export function loadPianoRollTextures(
       bitmap.close()
     }
     ownedBitmaps.length = 0
+    clearPianoRollTextureCaches()
   }
 }
 
@@ -150,9 +154,13 @@ export function getTintedTextureSource(
   pixelated: boolean
 ): HTMLCanvasElement | HTMLImageElement {
   if (typeof document === 'undefined') return image
-  const key = `${image.src}|${color}`
+  const key = `${image.src}|${color}|${pixelated ? 1 : 0}`
   const cached = tintCache.get(key)
-  if (cached) return cached
+  if (cached) {
+    tintCache.delete(key)
+    tintCache.set(key, cached)
+    return cached
+  }
 
   const w = image.naturalWidth
   const h = image.naturalHeight
@@ -204,6 +212,8 @@ export function getBakedNineSliceSprite(
 
   const existing = spriteCache.get(key)
   if (existing) {
+    spriteCache.delete(key)
+    spriteCache.set(key, existing)
     return existing.source
   }
 
