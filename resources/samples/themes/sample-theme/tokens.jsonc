@@ -43,6 +43,11 @@
   "--playhead": "#2a8c82",             // 再生ヘッドの色
   "--selection-fill": "rgba(42, 140, 130, 0.16)", // 範囲選択ボックスの塗り
   "--selection-border": "#2a8c82",     // 範囲選択ボックスの枠線
+  // "--pr-note-radius": "4",          // ノーツ角丸サイズ（px、既定 4）
+  // "--pr-bar-shade": "transparent",  // 小節ごとの交互シェード色
+  // "--pr-key-label-light": "#d9e6ff",// テクスチャ黒鍵の文字色
+  // "--pr-key-label-dark": "#242b42", // テクスチャ白鍵の文字色
+  // "--pr-key-label-active": "#ffffff",// テクスチャ発音中鍵盤の文字色
 
   // --- トラックカラーパレット（6色・トラックごとに順番に使用） ---
   // "--track-color-0": "#2a8c82",

@@ -19,8 +19,17 @@
 
     // type が "synth" のときに使用するシンセパラメータ
     "synth": {
-      // 【必須】波形: "sine" | "square" | "sawtooth" | "triangle"
+      // 【必須】波形: "sine" | "square" | "sawtooth" | "triangle" | "pulse" | "lfsr-noise"
       "waveform": "sine",
+
+      // 【任意】waveform が "pulse" のときの Duty 比（0.05 〜 0.95、例: 0.125, 0.25, 0.5）
+      // "duty": 0.25,
+
+      // 【任意】waveform が "lfsr-noise" のときの 15bit LFSR モード: "normal" | "metallic"
+      // "noiseMode": "normal",
+
+      // 【任意】振幅量子化ステップ数（例: 16 で 4bit 階段状波形）
+      // "quantizeSteps": 16,
 
       // 【必須】ADSR エンベロープ
       "attack": 0.01,   // 立ち上がり時間（秒）
@@ -64,7 +73,9 @@
           "gainScale": 1.0,
           // 【任意】トーン成分（Kick, Snare胴, Rim, Tom 等）
           "tone": {
-            "waveform": "sine",  // "sine" | "square" | "sawtooth" | "triangle"
+            "waveform": "sine",  // "sine" | "square" | "sawtooth" | "triangle" | "pulse"
+            // "duty": 0.25,     // 【任意】waveform が "pulse" のときの Duty 比
+            // "quantizeSteps": 16, // 【任意】振幅量子化ステップ数
             "startFreq": 160,    // 開始周波数（Hz）
             "endFreq": 45,       // 【任意】終了周波数（Hz・省略時はピッチ変化なし）
             "pitchDecay": 0.08,  // 【任意】startFreq → endFreq の変化時間（秒）
@@ -96,6 +107,9 @@
         //   "tone": { "waveform": "triangle", "startFreq": 210, "endFreq": 110, "pitchDecay": 0.08, "decay": 0.11, "gain": 0.55 },
         //   // 【任意】ノイズ成分（Snare響き線, HiHat, Clap, Cymbal 等）
         //   "noise": {
+        //     // "source": "white",         // 【任意】ノイズ音源: "white" | "lfsr-normal" | "lfsr-metallic"
+        //     // "clockFreq": 8800,         // 【任意】LFSR ノイズのクロック周波数（Hz）
+        //     // "followNoteDuration": false, // 【任意】true でノーツの長さに合わせて減衰時間を伸縮
         //     "filterType": "highpass",     // "highpass" | "bandpass" | "lowpass"
         //     "filterFreq": 1100,           // フィルタ周波数（Hz）
         //     // "filterEndFreq": 4200,     // 【任意】減衰先のフィルタ周波数（Hz）

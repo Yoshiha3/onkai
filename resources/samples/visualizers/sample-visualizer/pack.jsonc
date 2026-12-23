@@ -1,6 +1,6 @@
 {
   // 【必須】パックの一意なID（英数字・ハイフン・アンダースコア・ドットのみ使用可）
-  // 標準パック（例: "minimal-flow", "studio-monitor"）と同じIDにすると、そのパックを置き換えられます
+  // 標準パック（例: "minimal-flow", "studio-monitor", "pixel-8bit-stage"）と同じIDにすると、そのパックを置き換えられます
   "id": "sample-visualizer",
 
   // 【必須】設定画面の一覧に表示される名前
