@@ -1,0 +1,70 @@
+/*
+ * 8-Bit Pixel テーマ用追加スタイル
+ * 立体ピクセルベベル・角型スライダー・くっきりしたレトロ枠を適用します。
+ */
+
+body {
+  -webkit-font-smoothing: none;
+  image-rendering: pixelated;
+}
+
+button {
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  border-color: var(--border-subtle);
+  box-shadow:
+    inset 1px 1px 0 rgba(255, 255, 255, 0.26),
+    inset -1px -1px 0 rgba(0, 0, 0, 0.55);
+  transition: none;
+}
+
+button:hover:not(:disabled) {
+  box-shadow:
+    inset 1px 1px 0 rgba(255, 255, 255, 0.36),
+    inset -1px -1px 0 rgba(0, 0, 0, 0.6);
+}
+
+button:active:not(:disabled) {
+  transform: translate(1px, 1px);
+  box-shadow:
+    inset 1px 1px 0 rgba(0, 0, 0, 0.6),
+    inset -1px -1px 0 rgba(255, 255, 255, 0.16);
+}
+
+input[type="number"],
+input[type="text"],
+select {
+  background: var(--bg-app);
+  border-color: var(--border-subtle);
+  box-shadow:
+    inset 1px 1px 0 rgba(0, 0, 0, 0.6),
+    inset -1px -1px 0 rgba(255, 255, 255, 0.14);
+}
+
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 0;
+  background: var(--bg-app);
+  box-shadow:
+    inset 1px 1px 0 rgba(0, 0, 0, 0.65),
+    inset -1px -1px 0 rgba(255, 255, 255, 0.16);
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 10px;
+  height: 14px;
+  border-radius: 0;
+  background: #c7d4eb;
+  border: 1px solid #0a0d14;
+  box-shadow:
+    inset 1px 1px 0 rgba(255, 255, 255, 0.6),
+    inset -1px -1px 0 rgba(0, 0, 0, 0.5);
+}
+
+::-webkit-scrollbar-thumb {
+  border-radius: 0;
+}

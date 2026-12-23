@@ -1,0 +1,50 @@
+{
+  // レトロ 8bit ダークパレット
+  "--bg-app": "#0f121c",
+  "--bg-surface": "#1a1c2b",
+  "--bg-surface-alt": "#24293d",
+  "--bg-hover": "#2e3550",
+  "--border-subtle": "#3d476b",
+  "--border-strong": "#6f82b8",
+  "--text-primary": "#f0f5ff",
+  "--text-secondary": "#b8c7e8",
+  "--text-muted": "#8f9ec7",
+  "--accent-primary": "#38e8ff",
+  "--accent-primary-hover": "#6ef0ff",
+  "--accent-contrast": "#0f121c",
+  "--danger": "#ff4d6b",
+  "--solo-active": "#ffc73d",
+  "--mute-active": "#6d7ba3",
+
+  // ピアノロール配色
+  "--grid-bg": "#1c1f30",
+  "--grid-row-alt": "#141724",
+  "--grid-line-bar": "#5c70a8",
+  "--grid-line-beat": "#384266",
+  "--grid-line-sub": "#242940",
+  "--playhead": "#ff4d6b",
+  "--selection-fill": "rgba(56, 232, 255, 0.18)",
+  "--selection-border": "#38e8ff",
+
+  // ビビッドな 8bit チャンネルパレット
+  "--track-color-0": "#38e8ff",
+  "--track-color-1": "#ffc73d",
+  "--track-color-2": "#ff4d8c",
+  "--track-color-3": "#4dff87",
+  "--track-color-4": "#b380ff",
+  "--track-color-5": "#ff8547",
+
+  // 角丸なし・等幅フォント
+  "--radius-sm": "0px",
+  "--radius-md": "0px",
+  "--font-ui": "\"SF Mono\", ui-monospace, Menlo, Consolas, monospace",
+  "--font-mono": "\"SF Mono\", ui-monospace, Menlo, Consolas, monospace",
+
+  // ピアノロール（Canvas）ピクセル描画スタイル
+  "--pr-note-radius": "0",
+  "--pr-note-bevel": "pixel",
+  "--pr-key-style": "pixel",
+  "--pr-grid-dither": "checker",
+  "--pr-bar-shade": "rgba(8, 10, 20, 0.24)",
+  "--pr-playhead-cap": "pixel"
+}

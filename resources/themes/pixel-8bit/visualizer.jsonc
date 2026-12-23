@@ -1,0 +1,8 @@
+{
+  "background": "#0f121c",
+  "waveColor": "#38e8ff",
+  "gridColor": "#242940",
+  "noteOpacity": 0.96,
+  "rippleScale": 1.0,
+  "showWaveform": true
+}

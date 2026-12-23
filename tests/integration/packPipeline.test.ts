@@ -78,10 +78,17 @@ describe('Theme & Sound Pack + Settings Pipeline (Integration)', () => {
       expect.arrayContaining([
         'minimal-light',
         'minimal-dark',
+        'pixel-8bit',
         'studio-monitor-theme',
         'custom-accent'
       ])
     )
+
+    const pixelTheme = mergeThemePacks(themes, ['pixel-8bit'])
+    expect(pixelTheme.tokens['--pr-note-radius']).toBe('0')
+    expect(pixelTheme.tokens['--pr-note-bevel']).toBe('pixel')
+    expect(pixelTheme.tokens['--pr-key-style']).toBe('pixel')
+    expect(pixelTheme.overrideCss).toContain('8-Bit Pixel')
 
     // Layering studio-monitor-theme over minimal-dark adds monitor tokens without changing base app colors
     const monitorOnDark = mergeThemePacks(themes, ['minimal-dark', 'studio-monitor-theme'])
