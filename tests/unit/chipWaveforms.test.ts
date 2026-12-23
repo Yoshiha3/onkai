@@ -164,6 +164,11 @@ describe('chipWaveforms pure DSP helpers', () => {
       if (normal[i] === normal[i + 93]) matchesAt93++
     }
     expect(matchesAt93).toBeLessThan(93)
+
+    // Warmed-up initial attack should have both +1 and -1 within the first 8 steps (no DC stall)
+    const head = Array.from(normal.slice(0, 8))
+    expect(head).toContain(1)
+    expect(head).toContain(-1)
   })
 
   it('creates discrete staircase quantization curve with exact step count', () => {

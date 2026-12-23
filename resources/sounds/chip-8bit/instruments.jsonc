@@ -97,8 +97,7 @@
           "noise": {
             "source": "lfsr-normal",
             "clockFreq": 760,
-            "followNoteDuration": true,
-            "decay": 0.14,
+            "decay": 0.12,
             "gain": 0.85
           }
         },

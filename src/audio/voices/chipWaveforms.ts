@@ -76,7 +76,8 @@ export function advanceLfsr15(state: number, metallic: boolean): number {
 export function generateLfsrSamples(length: number, metallic: boolean): Float32Array<ArrayBuffer> {
   const count = Math.max(1, Math.round(length))
   const samples = new Float32Array(new ArrayBuffer(count * 4))
-  let lfsr = 1
+  // Balanced 15-bit seed (instead of sparse 0x0001) so the attack never starts with a DC stall
+  let lfsr = 0x5a3c
   for (let i = 0; i < count; i++) {
     lfsr = advanceLfsr15(lfsr, metallic)
     samples[i] = (lfsr & 1) === 0 ? 1 : -1
