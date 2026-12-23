@@ -58,7 +58,7 @@ export function TransportBar() {
       : `保存 (${saveShortcut}) / Shift+クリックで別名保存`
 
   return (
-    <header className={styles.bar} data-testid="transport-bar">
+    <header className={styles.bar} data-ui-part="panel" data-testid="transport-bar">
       <div className={styles.group}>
         <button
           type="button"
@@ -77,6 +77,7 @@ export function TransportBar() {
           type="button"
           className={styles.playBtn}
           onClick={togglePlayPause}
+          data-ui-active={isPlaying ? 'true' : undefined}
           data-testid="play-toggle-btn"
           title={`再生 / 一時停止 (${playShortcut})`}
         >
@@ -89,6 +90,7 @@ export function TransportBar() {
           type="button"
           className={loopEnabled ? styles.activeToggle : undefined}
           onClick={toggleLoop}
+          data-ui-active={loopEnabled ? 'true' : undefined}
           data-testid="loop-toggle-btn"
           title="ループ再生"
         >

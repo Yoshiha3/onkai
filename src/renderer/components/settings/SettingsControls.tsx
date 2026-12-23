@@ -21,6 +21,7 @@ export function ToggleSwitch({ checked, disabled, ariaLabel, onClick, testId }: 
       disabled={disabled}
       className={`${styles.switch} ${checked ? styles.switchOn : ''}`}
       onClick={onClick}
+      data-ui-unstyled="true"
       data-testid={testId}
     >
       <span className={styles.switchThumb} />
@@ -52,6 +53,9 @@ export function ChoiceCard({
       aria-checked={selected}
       className={`${styles.choiceCard} ${selected ? styles.choiceCardSelected : ''}`}
       onClick={onClick}
+      data-ui-unstyled="true"
+      data-ui-part="card"
+      data-ui-selected={selected ? 'true' : undefined}
       data-testid={testId}
     >
       <span

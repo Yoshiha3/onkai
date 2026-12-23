@@ -18,6 +18,11 @@ import {
 } from './pianoRoll/pianoRollGeometry'
 import { PIANO_ROLL_TOOLS } from './pianoRoll/pianoRollInteraction'
 import { renderPianoRollFrame } from './pianoRoll/pianoRollRenderer'
+import {
+  EMPTY_PIANO_ROLL_TEXTURES,
+  loadPianoRollTextures,
+  type PianoRollTextureSet
+} from './pianoRoll/pianoRollTextures'
 import { usePianoRollInteraction } from './pianoRoll/usePianoRollInteraction'
 import styles from './PianoRoll.module.css'
 
@@ -34,6 +39,7 @@ export function PianoRoll() {
   const noteInputMode = useProjectStore((s) => s.settings.noteInputMode)
   const noteDrawKey = useProjectStore((s) => s.settings.noteDrawKey)
   const activeThemePackIds = useProjectStore((s) => s.mergedTheme.activeThemePackIds)
+  const mergedThemeTextures = useProjectStore((s) => s.mergedTheme.textures)
   const instruments = useProjectStore((s) => s.mergedSounds.instruments)
   const undo = useProjectStore((s) => s.undo)
   const redo = useProjectStore((s) => s.redo)
@@ -45,6 +51,7 @@ export function PianoRoll() {
   const scrollRef = useRef<HTMLDivElement | null>(null)
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
   const themeRef = useRef<ThemeTokens>(readThemeTokens())
+  const texturesRef = useRef<PianoRollTextureSet>(EMPTY_PIANO_ROLL_TEXTURES)
   const pendingScrollLeftRef = useRef<number | null>(null)
 
   const track = project.tracks.find((t) => t.id === selectedTrackId) ?? project.tracks[0]
@@ -149,6 +156,13 @@ export function PianoRoll() {
     return () => cancelAnimationFrame(raf)
   }, [activeThemePackIds])
 
+  // Load Piano Roll image textures whenever merged theme textures change
+  useEffect(() => {
+    return loadPianoRollTextures(mergedThemeTextures, (next) => {
+      texturesRef.current = next
+    })
+  }, [mergedThemeTextures])
+
   // Restore saved scroll position (aligning horizontally to playhead when returning from Stage),
   // or center synth scroll around C4 on first visit to a track
   // biome-ignore lint/correctness/useExhaustiveDependencies: restore or initialize scroll position when switching track or project
@@ -215,6 +229,7 @@ export function PianoRoll() {
             isPlaying: audioEngine.getIsPlaying(),
             marquee: session.marquee,
             theme: themeRef.current,
+            textures: texturesRef.current,
             drumLanes
           })
           ctx.restore()
@@ -272,7 +287,7 @@ export function PianoRoll() {
         </div>
       </div>
 
-      <div className={styles.footer}>
+      <div className={styles.footer} data-ui-part="panel">
         <div className={styles.footerGroup}>
           {PIANO_ROLL_TOOLS.map((tool) => (
             <button
@@ -280,6 +295,7 @@ export function PianoRoll() {
               type="button"
               className={`${styles.toolBtn} ${toolMode === tool.id ? styles.toolBtnActive : ''}`}
               onClick={() => setToolMode(tool.id)}
+              data-ui-active={toolMode === tool.id ? 'true' : undefined}
               data-testid={tool.testId}
             >
               {tool.label}

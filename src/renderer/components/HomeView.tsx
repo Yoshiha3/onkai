@@ -70,8 +70,8 @@ export function HomeView() {
   }
 
   return (
-    <div className={styles.page} data-testid="home-view">
-      <header className={styles.header}>
+    <div className={styles.page} data-ui-part="bg" data-testid="home-view">
+      <header className={styles.header} data-ui-part="panel">
         <div className={styles.headerLeft}>
           <span className={styles.brand}>Onkai</span>
           <span className={styles.subtitle}>Projects</span>
@@ -179,7 +179,11 @@ export function HomeView() {
 
       <main className={styles.content}>
         {projects.length === 0 ? (
-          <section className={styles.emptyState} data-testid="home-empty-state">
+          <section
+            className={styles.emptyState}
+            data-ui-part="panel"
+            data-testid="home-empty-state"
+          >
             <h1 className={styles.emptyTitle}>プロジェクトがまだありません</h1>
             <p className={styles.emptyDesc}>
               新しい曲を作成するか、デモ曲を追加して Onkai を始めましょう。
@@ -235,6 +239,8 @@ export function HomeView() {
                     onDoubleClick={() => {
                       if (!isRenaming) void openWorkspaceProject(item.filePath)
                     }}
+                    data-ui-part="card"
+                    data-ui-selected={isSelected ? 'true' : undefined}
                     data-testid={`project-card-${idx}`}
                     data-project-title={item.title}
                   >

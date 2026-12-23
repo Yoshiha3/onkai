@@ -116,6 +116,7 @@ export function SettingsModal() {
       <div
         className={styles.modal}
         onClick={(e) => e.stopPropagation()}
+        data-ui-part="panel"
         data-testid="settings-modal-dialog"
       >
         <div className={styles.header}>
@@ -136,6 +137,7 @@ export function SettingsModal() {
               type="button"
               className={`${styles.tabBtn} ${activeTab.id === tab.id ? styles.tabActive : ''}`}
               onClick={() => setActiveTabId(tab.id)}
+              data-ui-active={activeTab.id === tab.id ? 'true' : undefined}
               data-testid={tab.testId}
             >
               {tab.label}

@@ -82,7 +82,7 @@ export function TrackList() {
   }
 
   return (
-    <aside className={styles.sidebar} data-testid="track-list">
+    <aside className={styles.sidebar} data-ui-part="panel" data-testid="track-list">
       <div className={styles.header}>
         <span className={styles.heading}>Tracks</span>
         <div className={styles.addButtons}>
@@ -155,6 +155,8 @@ export function TrackList() {
                 handleDropOnTrack(idx)
               }}
               data-track-card="true"
+              data-ui-part="card"
+              data-ui-selected={isSelected ? 'true' : undefined}
               data-testid={`track-card-${track.id}`}
             >
               <div
@@ -227,6 +229,7 @@ export function TrackList() {
                     type="button"
                     className={styles.deleteBtn}
                     title="トラックを削除"
+                    data-ui-unstyled="true"
                     onClick={(e) => {
                       e.stopPropagation()
                       removeTrack(track.id)
@@ -274,6 +277,7 @@ export function TrackList() {
                   type="button"
                   className={`${styles.pillBtn} ${track.muted ? styles.mutedActive : ''}`}
                   onClick={() => toggleMute(track.id)}
+                  data-ui-active={track.muted ? 'true' : undefined}
                   data-testid={`mute-btn-${track.id}`}
                   title="ミュート"
                 >
@@ -283,6 +287,7 @@ export function TrackList() {
                   type="button"
                   className={`${styles.pillBtn} ${track.solo ? styles.soloActive : ''}`}
                   onClick={() => toggleSolo(track.id)}
+                  data-ui-active={track.solo ? 'true' : undefined}
                   data-testid={`solo-btn-${track.id}`}
                   title="ソロ"
                 >
