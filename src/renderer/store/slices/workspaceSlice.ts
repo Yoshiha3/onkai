@@ -251,29 +251,34 @@ export function createWorkspaceSlice(
       const safeName = sanitizeFileName(project.title)
       const ext = deps.codecs.getDefaultExtension()
       const encoded = deps.codecs.encodeDefault(project)
-      const result = await deps.platform.saveProjectFile({
-        suggestedName: `${safeName}.${ext}`,
-        content: encoded,
-        filters: [deps.codecs.getDefaultFileFilter()]
-      })
-      if (!result.canceled && result.filePath) {
-        set({
-          currentFilePath: result.filePath,
-          isDirty: get().project !== project,
-          statusMessage: 'プロジェクトを保存しました'
+      try {
+        const result = await deps.platform.saveProjectFile({
+          suggestedName: `${safeName}.${ext}`,
+          content: encoded,
+          filters: [deps.codecs.getDefaultFileFilter()]
         })
-        return true
+        if (!result.canceled && result.filePath) {
+          set({
+            currentFilePath: result.filePath,
+            isDirty: get().project !== project,
+            statusMessage: 'プロジェクトを保存しました'
+          })
+          return true
+        }
+        return false
+      } catch (err) {
+        set({ statusMessage: `保存失敗: ${formatError(err)}` })
+        return false
       }
-      return false
     },
 
     async openProject() {
       saveStrategies.disposeAll()
-      const result = await deps.platform.openProjectFile({
-        filters: deps.codecs.getFileFilters()
-      })
-      if (result.canceled || !result.content) return false
       try {
+        const result = await deps.platform.openProjectFile({
+          filters: deps.codecs.getFileFilters()
+        })
+        if (result.canceled || !result.content) return false
         const { project } = deps.codecs.decodeAuto(result.content)
         set({
           ...buildLoadedProjectState(project, result.filePath ?? null),

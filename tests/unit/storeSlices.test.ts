@@ -564,6 +564,14 @@ describe('Store Slices: workspaceSlice error handling & fallbacks', () => {
     vi.spyOn(platform, 'deleteWorkspaceProject').mockRejectedValueOnce(new Error('Del failed'))
     expect(await store.getState().deleteWorkspaceProject('/x.json')).toBe(false)
     expect(store.getState().statusMessage).toContain('削除失敗')
+
+    vi.spyOn(platform, 'saveProjectFile').mockRejectedValueOnce(new Error('Save dialog IPC failed'))
+    expect(await store.getState().saveProjectAs()).toBe(false)
+    expect(store.getState().statusMessage).toContain('Save dialog IPC failed')
+
+    vi.spyOn(platform, 'openProjectFile').mockRejectedValueOnce(new Error('Open dialog IPC failed'))
+    expect(await store.getState().openProject()).toBe(false)
+    expect(store.getState().statusMessage).toContain('Open dialog IPC failed')
   })
 
   it('keeps isDirty true when edits occur during an in-flight save and syncs history on rename', async () => {
