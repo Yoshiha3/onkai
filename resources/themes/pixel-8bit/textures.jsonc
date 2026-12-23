@@ -1,0 +1,4 @@
+{
+  // ドット絵補間 OFF（各スロットは textures/<スロット名>.png のファイル名で自動認識されます）
+  "pixelated": true
+}

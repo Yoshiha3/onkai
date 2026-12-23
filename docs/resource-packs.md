@@ -31,6 +31,8 @@ Onkai は **見た目（テーマパック）**・**音色（音源パック）*
 themes/my-pastel-theme/
 ├── pack.json         # 【必須】パックのメタデータ
 ├── tokens.json       # 【任意】CSS デザイントークンの上書き
+├── textures/         # 【任意】PNG/WebP テクスチャ（ファイル名で自動適用）
+├── textures.jsonc    # 【任意】ドット絵補間OFFや 9-slice 幅の微調整
 ├── override.css      # 【任意】自由な追加・上書き CSS
 └── visualizer.json   # 【任意】Stage Mode の演出設定
 ```
@@ -71,11 +73,7 @@ themes/my-pastel-theme/
 | `--radius-sm` / `--radius-md`                                       | 角丸サイズ                                     |
 | `--font-ui` / `--font-mono`                                         | UI フォント / 等幅フォント                     |
 | `--pr-note-radius`                                                  | ピアノロールのノーツ角丸サイズ（px、既定 `4`） |
-| `--pr-note-bevel`                                                   | ノーツ立体ベベル（`"none"` / `"pixel"`）       |
-| `--pr-key-style`                                                    | 鍵盤スタイル（`"flat"` / `"pixel"`）           |
-| `--pr-grid-dither`                                                  | 黒鍵行のディザ模様（`"none"` / `"checker"`）   |
 | `--pr-bar-shade`                                                    | 小節ごとの交互シェード色（既定 `transparent`） |
-| `--pr-playhead-cap`                                                 | ルーラー再生ヘッド形状（`"circle"` / `"pixel"`） |
 
 例（アクセント色だけ差し替える最小テーマパック）：
 
@@ -87,7 +85,36 @@ themes/my-pastel-theme/
 }
 ```
 
-### 3. `visualizer.json`（任意・部分上書き可能）
+### 3. `textures/` と `textures.jsonc`（任意・PNG テクスチャ差し替え）
+
+`textures/` フォルダに以下の決まったファイル名で `.png`（または `.webp`）を置くだけで、9-slice・タイル・スプライトとして DOM UI やピアノロールへ自動適用されます（上位のテーマパックで個別ファイルだけ部分上書きも可能）。
+
+| ファイル名（`textures/` 配下） | 適用箇所 | 描画方式 |
+| :--- | :--- | :--- |
+| `ui-panel.png` | ヘッダー・サイドバー・フッター・モーダル枠 | 9-slice（既定 `3px`） |
+| `ui-card.png` / `ui-card-selected.png` | トラックカード・プロジェクトカード（通常 / 選択中） | 9-slice（既定 `3px`） |
+| `ui-button.png` / `ui-button-hover.png` / `ui-button-active.png` | ボタン（通常 / ホバー / 押下・ON） | 9-slice（既定 `3px`） |
+| `ui-input.png` | テキスト・数値入力欄・セレクトボックス | 9-slice（既定 `3px`） |
+| `ui-bg-tile.png` | ホーム画面背景の繰り返しタイル | タイル繰り返し |
+| `ui-slider-track.png` / `ui-slider-thumb.png` | 音量スライダーの溝 / つまみ | 9-slice / スプライト |
+| `pr-note.png` / `pr-note-selected.png` / `pr-note-hit.png` | ピアノロールのノーツ（白ベース画像をトラック色で自動着色） | 9-slice（既定 `3px`・自動着色） |
+| `pr-key-white.png` / `pr-key-black.png` / `pr-key-active.png` / `pr-key-drum.png` | 鍵盤（白鍵 / 黒鍵 / 発音中 / ドラムレーン） | 9-slice（既定 `3px`） |
+| `pr-grid-tile.png` / `pr-grid-alt-tile.png` | ピアノロール白鍵行 / 黒鍵行の背景タイル | タイル繰り返し |
+| `pr-playhead-cap.png` | ルーラーの再生ヘッド先端 | スプライト |
+
+ドット絵向けに補間をオフにしたい場合や、特定スロットの 9-slice 幅・自動着色（`tint`）を微調整したい場合のみ、任意の `textures.jsonc` を配置します：
+
+```jsonc
+{
+  "pixelated": true,
+  "slots": {
+    "ui-panel": { "slice": 4 },
+    "pr-note": { "slice": 3, "tint": true }
+  }
+}
+```
+
+### 4. `visualizer.json`（任意・部分上書き可能）
 
 Stage Mode のビジュアライザで使われる配色や不透明度などの見た目パラメータを設定します（使用するビジュアライザの種類自体は設定画面の「ビジュアライザ」タブから選択します）。
 

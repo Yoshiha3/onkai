@@ -86,8 +86,12 @@ describe('Theme & Sound Pack + Settings Pipeline (Integration)', () => {
 
     const pixelTheme = mergeThemePacks(themes, ['pixel-8bit'])
     expect(pixelTheme.tokens['--pr-note-radius']).toBe('0')
-    expect(pixelTheme.tokens['--pr-note-bevel']).toBe('pixel')
-    expect(pixelTheme.tokens['--pr-key-style']).toBe('pixel')
+    expect(pixelTheme.textures.pixelated).toBe(true)
+    expect(pixelTheme.textures.slots['ui-button']?.url).toBe(
+      'onkai-theme://assets/packs/pixel-8bit/textures/ui-button.png'
+    )
+    expect(pixelTheme.textures.slots['pr-note']?.tint).toBe(true)
+    expect(pixelTheme.textures.slots['pr-key-white']?.slice).toEqual([3, 3, 3, 3])
     expect(pixelTheme.overrideCss).toContain('8-Bit Pixel')
 
     // Layering studio-monitor-theme over minimal-dark adds monitor tokens without changing base app colors

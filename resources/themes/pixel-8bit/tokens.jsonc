@@ -40,11 +40,7 @@
   "--font-ui": "\"SF Mono\", ui-monospace, Menlo, Consolas, monospace",
   "--font-mono": "\"SF Mono\", ui-monospace, Menlo, Consolas, monospace",
 
-  // ピアノロール（Canvas）ピクセル描画スタイル
+  // ピアノロール補助設定
   "--pr-note-radius": "0",
-  "--pr-note-bevel": "pixel",
-  "--pr-key-style": "pixel",
-  "--pr-grid-dither": "checker",
-  "--pr-bar-shade": "rgba(8, 10, 20, 0.24)",
-  "--pr-playhead-cap": "pixel"
+  "--pr-bar-shade": "rgba(8, 10, 20, 0.24)"
 }
