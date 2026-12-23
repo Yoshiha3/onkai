@@ -1,21 +1,27 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest'
-import type { MergedThemeConfig } from '@core/types'
-import { FALLBACK_VISUALIZER_PRESET } from '@packs/packMerger'
+import type { MergedThemeConfig, MergedThemeTextures } from '@core/types'
+import { EMPTY_MERGED_TEXTURES, FALLBACK_VISUALIZER_PRESET } from '@packs/packMerger'
 import {
   applyPackTheme,
+  buildThemeTexturesCss,
   DEFAULT_WINDOW_BG_COLOR,
   isDarkHexColor,
   normalizeHexColor,
   resolveWindowAppearance
 } from '@packs/themeApplier'
 
-function makeConfig(tokens: Record<string, string>, overrideCss = ''): MergedThemeConfig {
+function makeConfig(
+  tokens: Record<string, string>,
+  overrideCss = '',
+  textures: MergedThemeTextures = EMPTY_MERGED_TEXTURES
+): MergedThemeConfig {
   return {
     activeThemePackIds: ['test-theme'],
     tokens,
     overrideCss,
-    visualizer: FALLBACK_VISUALIZER_PRESET
+    visualizer: FALLBACK_VISUALIZER_PRESET,
+    textures
   }
 }
 
@@ -88,5 +94,44 @@ describe('applyPackTheme', () => {
     applyPackTheme(makeConfig({ '--bg-app': '#16191f' }))
     expect(document.documentElement.style.colorScheme).toBe('dark')
     expect(document.documentElement.dataset.themeReady).toBe('true')
+  })
+
+  it('generates and injects 9-slice / tile texture CSS and pixelated flag', () => {
+    const textures: MergedThemeTextures = {
+      pixelated: true,
+      slots: {
+        'ui-button': {
+          url: 'onkai-theme://assets/packs/pixel-8bit/textures/ui-button.png',
+          packId: 'pixel-8bit',
+          relativePath: 'textures/ui-button.png',
+          slice: [3, 3, 3, 3],
+          tint: false
+        },
+        'ui-bg-tile': {
+          url: 'onkai-theme://assets/packs/pixel-8bit/textures/ui-bg-tile.png',
+          packId: 'pixel-8bit',
+          relativePath: 'textures/ui-bg-tile.png',
+          slice: [3, 3, 3, 3],
+          tint: false
+        }
+      }
+    }
+
+    const css = buildThemeTexturesCss(textures)
+    expect(css).toContain(
+      'border-image-source: url("onkai-theme://assets/packs/pixel-8bit/textures/ui-button.png")'
+    )
+    expect(css).toContain('border-image-slice: 3 3 3 3 fill')
+    expect(css).toContain('image-rendering: pixelated')
+    expect(css).toContain('[data-ui-part="bg"]')
+
+    applyPackTheme(makeConfig({ '--bg-app': '#0f121c' }, '', textures))
+    expect(document.documentElement.dataset.pixelated).toBe('true')
+    const texStyle = document.getElementById('onkai-pack-textures-css')
+    expect(texStyle?.textContent).toContain('ui-button.png')
+
+    applyPackTheme(makeConfig({ '--bg-app': '#ffffff' }, '', EMPTY_MERGED_TEXTURES))
+    expect(document.documentElement.dataset.pixelated).toBeUndefined()
+    expect(document.getElementById('onkai-pack-textures-css')?.textContent).toBe('')
   })
 })

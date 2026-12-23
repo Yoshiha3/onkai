@@ -2,19 +2,21 @@ import type { BrowserWindow, Session } from 'electron'
 import { resolve } from 'path'
 import { fileURLToPath } from 'url'
 import type { IpcMainLike } from '@platform/ipcContract'
+import { THEME_PROTOCOL_SCHEME } from '../packs/themeProtocol'
 import { VISUALIZER_PROTOCOL_SCHEME, VISUALIZER_SANDBOX_HOST } from '../visualizers/sandboxProtocol'
 
 /**
  * Strict Content Security Policy injected into the production renderer HTML.
- * Keeps theme pack `<style>` injection, Canvas, Web Audio, and isolated visualizer
- * sandbox iframes working while blocking external scripts, network connections, and plugins.
+ * Keeps theme pack `<style>` injection, theme asset textures/fonts, Canvas, Web Audio,
+ * and isolated visualizer sandbox iframes working while blocking external scripts,
+ * network connections, and plugins.
  */
 export const PRODUCTION_CSP = [
   "default-src 'self'",
   "script-src 'self'",
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data:",
-  "font-src 'self' data:",
+  `img-src 'self' data: ${THEME_PROTOCOL_SCHEME}:`,
+  `font-src 'self' data: ${THEME_PROTOCOL_SCHEME}:`,
   "media-src 'self' blob:",
   `frame-src ${VISUALIZER_PROTOCOL_SCHEME}:`,
   "connect-src 'none'",

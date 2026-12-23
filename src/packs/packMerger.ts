@@ -7,14 +7,24 @@ import {
   type InstrumentDef,
   type MergedSoundConfig,
   type MergedThemeConfig,
+  type MergedThemeTextures,
   type Project,
+  type ResolvedThemeTextureSlot,
   type SoundPack,
   type SoundPackRef,
   type ThemePack,
+  type ThemeTextureSlotId,
   type VisualizerPack,
   type VisualizerPreset,
   type VisualizerThemeIssue
 } from '@core/types'
+import { buildThemeAssetUrl } from './themeProtocol'
+import { normalizeTextureSlice, THEME_TEXTURE_SLOT_MAP } from './themeTextures'
+
+export const EMPTY_MERGED_TEXTURES: MergedThemeTextures = {
+  pixelated: false,
+  slots: {}
+}
 
 export const FALLBACK_VISUALIZER_PRESET: VisualizerPreset = {
   background: '#f6f7f9',
@@ -94,6 +104,8 @@ export function mergeThemePacks(
   const tokens: Record<string, string> = {}
   const cssParts: string[] = []
   let visualizer: VisualizerPreset = { ...FALLBACK_VISUALIZER_PRESET }
+  let pixelated = false
+  const textureSlots: Partial<Record<ThemeTextureSlotId, ResolvedThemeTextureSlot>> = {}
 
   for (const pack of orderedPacks) {
     if (pack.tokens && typeof pack.tokens === 'object') {
@@ -109,13 +121,35 @@ export function mergeThemePacks(
     if (pack.visualizer && typeof pack.visualizer === 'object') {
       visualizer = mergeVisualizerPreset(visualizer, pack.visualizer)
     }
+    if (pack.textures && typeof pack.textures === 'object') {
+      if (typeof pack.textures.pixelated === 'boolean') {
+        pixelated = pack.textures.pixelated
+      }
+      for (const [rawId, def] of Object.entries(pack.textures.slots ?? {})) {
+        if (!def || typeof def.relativePath !== 'string') continue
+        const slotId = rawId as ThemeTextureSlotId
+        const spec = THEME_TEXTURE_SLOT_MAP.get(slotId)
+        if (!spec) continue
+        textureSlots[slotId] = {
+          url: buildThemeAssetUrl(pack.meta.id, def.relativePath),
+          packId: pack.meta.id,
+          relativePath: def.relativePath,
+          slice: normalizeTextureSlice(def.slice, spec.defaultSlice ?? 3),
+          tint: typeof def.tint === 'boolean' ? def.tint : (spec.defaultTint ?? false)
+        }
+      }
+    }
   }
 
   return {
     activeThemePackIds: orderedPacks.map((p) => p.meta.id),
     tokens,
     overrideCss: cssParts.join('\n\n'),
-    visualizer
+    visualizer,
+    textures: {
+      pixelated,
+      slots: textureSlots
+    }
   }
 }
 

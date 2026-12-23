@@ -201,10 +201,62 @@ export interface BasePack {
   path: string
 }
 
+export type ThemeTextureSlotId =
+  | 'ui-panel'
+  | 'ui-card'
+  | 'ui-card-selected'
+  | 'ui-button'
+  | 'ui-button-hover'
+  | 'ui-button-active'
+  | 'ui-input'
+  | 'ui-bg-tile'
+  | 'ui-slider-track'
+  | 'ui-slider-thumb'
+  | 'pr-note'
+  | 'pr-note-selected'
+  | 'pr-note-hit'
+  | 'pr-key-white'
+  | 'pr-key-black'
+  | 'pr-key-active'
+  | 'pr-key-drum'
+  | 'pr-grid-tile'
+  | 'pr-grid-alt-tile'
+  | 'pr-playhead-cap'
+
+export type ThemeTextureMode = 'nine-slice' | 'tile' | 'sprite'
+
+export type ThemeTextureSlice = number | readonly [number, number, number, number]
+
+export interface ThemeTextureSlotDef {
+  /** Relative asset path inside the pack directory (e.g. "textures/ui-button.png") */
+  relativePath: string
+  slice?: ThemeTextureSlice
+  tint?: boolean
+}
+
+export interface ThemeTextureManifest {
+  pixelated?: boolean
+  slots: Partial<Record<ThemeTextureSlotId, ThemeTextureSlotDef>>
+}
+
+export interface ResolvedThemeTextureSlot {
+  url: string
+  packId: string
+  relativePath: string
+  slice: readonly [number, number, number, number]
+  tint: boolean
+}
+
+export interface MergedThemeTextures {
+  pixelated: boolean
+  slots: Partial<Record<ThemeTextureSlotId, ResolvedThemeTextureSlot>>
+}
+
 export interface ThemePack extends BasePack {
   tokens: Record<string, string>
   overrideCss: string
   visualizer?: Partial<VisualizerPreset>
+  textures?: ThemeTextureManifest
 }
 
 export interface SoundPack extends BasePack {
@@ -225,6 +277,7 @@ export interface MergedThemeConfig {
   tokens: Record<string, string>
   overrideCss: string
   visualizer: VisualizerPreset
+  textures: MergedThemeTextures
 }
 
 export interface MergedSoundConfig {

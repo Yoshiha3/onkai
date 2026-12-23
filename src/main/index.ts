@@ -27,6 +27,11 @@ import {
   createGuardedIpcMain
 } from './security'
 import { ensureWorkspaceDirectories, SettingsRepository } from './settingsRepository'
+import {
+  createThemePackDirectoryMap,
+  registerThemeProtocolHandler,
+  registerThemeProtocolScheme
+} from './themeProtocol'
 import { UpdateService } from './updaterService'
 import {
   createVisualizerPackDirectoryMap,
@@ -35,6 +40,7 @@ import {
 } from './visualizerProtocol'
 
 registerVisualizerProtocolScheme(protocol)
+registerThemeProtocolScheme(protocol)
 
 function getBuiltinResourcesSubdir(subdir: BuiltinResourceSubdir): string {
   if (app.isPackaged) {
@@ -69,6 +75,7 @@ let currentWindowAppearance: WindowThemeAppearance = {
   backgroundColor: DEFAULT_WINDOW_BG_COLOR,
   colorScheme: 'light'
 }
+const themePackDirs = createThemePackDirectoryMap()
 
 function syncWindowAppearance(
   settings: AppSettings,
@@ -77,6 +84,7 @@ function syncWindowAppearance(
   const paths = ensureWorkspaceDirectories(settings.workspaceDir)
   const themePacks =
     loadedThemePacks ?? loadAllThemePacks(getBuiltinResourcesSubdir('themes'), paths.themes)
+  themePackDirs.update(themePacks)
   const merged = mergeThemePacks(themePacks, settings.activeThemePackIds)
   currentWindowAppearance = resolveWindowAppearance(merged.tokens)
   nativeTheme.themeSource = currentWindowAppearance.colorScheme
@@ -150,6 +158,9 @@ void app.whenReady().then(() => {
   registerVisualizerProtocolHandler(protocol, {
     hostScriptPath: join(__dirname, '../visualizers/sandbox/host.js'),
     getPackDirectory: (packId) => visualizerPackDirs.get(packId)
+  })
+  registerThemeProtocolHandler(protocol, {
+    getPackDirectory: (packId) => themePackDirs.get(packId)
   })
 
   const guardedIpcMain = createGuardedIpcMain(ipcMain, (event) =>

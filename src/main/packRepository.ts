@@ -6,11 +6,16 @@ import type {
   PackMetadata,
   SoundPack,
   ThemePack,
+  ThemeTextureManifest,
+  ThemeTextureSlice,
+  ThemeTextureSlotDef,
+  ThemeTextureSlotId,
   VisualizerContextType,
   VisualizerPack,
   VisualizerPreset
 } from '@core/types'
 import { parseJsonc } from '@packs/jsonc'
+import { THEME_TEXTURE_EXTENSIONS, THEME_TEXTURE_SLOTS } from '@packs/themeTextures'
 import { resolveSafePackAssetPath } from './pathSecurity'
 
 export const VISUALIZER_ENTRY_EXTENSIONS = ['js', 'mjs'] as const
@@ -125,6 +130,63 @@ function mergeBuiltinAndUserPacks<T extends BasePack>(
   return Array.from(map.values())
 }
 
+function parseOptionalTextureSlice(raw: unknown): ThemeTextureSlice | undefined {
+  if (typeof raw === 'number' && Number.isFinite(raw)) {
+    return raw
+  }
+  if (
+    Array.isArray(raw) &&
+    raw.length === 4 &&
+    raw.every((item) => typeof item === 'number' && Number.isFinite(item))
+  ) {
+    return [raw[0], raw[1], raw[2], raw[3]]
+  }
+  return undefined
+}
+
+function loadThemeTextures(packDir: string): ThemeTextureManifest | undefined {
+  const rawConfig = readFirstJsonByStem<unknown>(packDir, ['textures'])
+  const configObj = isPlainObject(rawConfig) ? rawConfig : undefined
+  const rawOverrides = configObj && isPlainObject(configObj.slots) ? configObj.slots : undefined
+  const pixelated = typeof configObj?.pixelated === 'boolean' ? configObj.pixelated : undefined
+
+  const slots: Partial<Record<ThemeTextureSlotId, ThemeTextureSlotDef>> = {}
+  let foundAnySlot = false
+
+  for (const spec of THEME_TEXTURE_SLOTS) {
+    let matchedRelativePath: string | null = null
+    for (const ext of THEME_TEXTURE_EXTENSIONS) {
+      const candidate = `textures/${spec.id}.${ext}`
+      if (resolveSafePackAssetPath(packDir, candidate, THEME_TEXTURE_EXTENSIONS)) {
+        matchedRelativePath = candidate
+        break
+      }
+    }
+    if (!matchedRelativePath) continue
+
+    const overrideEntry = rawOverrides?.[spec.id]
+    const overrideObj = isPlainObject(overrideEntry) ? overrideEntry : undefined
+    const slice = parseOptionalTextureSlice(overrideObj?.slice)
+    const tint = typeof overrideObj?.tint === 'boolean' ? overrideObj.tint : undefined
+
+    slots[spec.id] = {
+      relativePath: matchedRelativePath,
+      ...(slice !== undefined ? { slice } : {}),
+      ...(tint !== undefined ? { tint } : {})
+    }
+    foundAnySlot = true
+  }
+
+  if (!foundAnySlot && pixelated === undefined) {
+    return undefined
+  }
+
+  return {
+    ...(pixelated !== undefined ? { pixelated } : {}),
+    slots
+  }
+}
+
 export function loadThemePacksFromDirectory(
   directory: string,
   source: 'builtin' | 'user'
@@ -148,8 +210,9 @@ export function loadThemePacksFromDirectory(
     const visualizer = isPlainObject(rawVisualizer)
       ? (rawVisualizer as Partial<VisualizerPreset>)
       : undefined
+    const textures = loadThemeTextures(packDir)
 
-    return { meta, source, path: packDir, tokens, overrideCss, visualizer }
+    return { meta, source, path: packDir, tokens, overrideCss, visualizer, textures }
   })
 }
 

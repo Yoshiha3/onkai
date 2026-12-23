@@ -1,4 +1,5 @@
-import type { MergedThemeConfig } from '@core/types'
+import type { MergedThemeConfig, MergedThemeTextures, ResolvedThemeTextureSlot } from '@core/types'
+import { formatCssSlice } from './themeTextures'
 
 export const DEFAULT_WINDOW_BG_COLOR = '#f6f7f9'
 
@@ -7,8 +8,104 @@ export interface WindowThemeAppearance {
   colorScheme: 'dark' | 'light'
 }
 
+const TEXTURES_STYLE_ID = 'onkai-pack-textures-css'
 const OVERRIDE_STYLE_ID = 'onkai-pack-override-css'
 const appliedTokenKeysByDoc = new WeakMap<Document, Set<string>>()
+
+function buildNineSliceDeclarations(slot: ResolvedThemeTextureSlot, pixelated: boolean): string {
+  const { sliceValue, widthValue } = formatCssSlice(slot.slice)
+  const safeUrl = JSON.stringify(slot.url)
+  return [
+    'background-color: transparent;',
+    'background-image: none;',
+    'border-style: solid;',
+    'border-color: transparent;',
+    `border-width: ${widthValue};`,
+    `border-image-source: url(${safeUrl});`,
+    `border-image-slice: ${sliceValue} fill;`,
+    `border-image-width: ${widthValue};`,
+    'border-image-repeat: stretch;',
+    ...(pixelated ? ['image-rendering: pixelated;'] : [])
+  ].join('\n  ')
+}
+
+/**
+ * Generates CSS rules for DOM UI texture slots (9-slice panels, cards, buttons,
+ * inputs, sliders, and tiled backgrounds) from the merged theme texture config.
+ */
+export function buildThemeTexturesCss(textures: MergedThemeTextures | undefined): string {
+  if (!textures) return ''
+  const { pixelated, slots } = textures
+  const rules: string[] = []
+
+  if (pixelated) {
+    rules.push(`body {\n  -webkit-font-smoothing: none;\n  image-rendering: pixelated;\n}`)
+  }
+
+  if (slots['ui-bg-tile']) {
+    const url = JSON.stringify(slots['ui-bg-tile'].url)
+    rules.push(
+      `[data-ui-part="bg"] {\n  background-image: url(${url});\n  background-repeat: repeat;\n${pixelated ? '  image-rendering: pixelated;\n' : ''}}`
+    )
+  }
+
+  if (slots['ui-panel']) {
+    rules.push(
+      `[data-ui-part="panel"] {\n  ${buildNineSliceDeclarations(slots['ui-panel'], pixelated)}\n}`
+    )
+  }
+
+  if (slots['ui-card']) {
+    rules.push(
+      `[data-ui-part="card"] {\n  ${buildNineSliceDeclarations(slots['ui-card'], pixelated)}\n}`
+    )
+  }
+
+  if (slots['ui-card-selected']) {
+    rules.push(
+      `[data-ui-part="card"][data-ui-selected="true"] {\n  ${buildNineSliceDeclarations(slots['ui-card-selected'], pixelated)}\n}`
+    )
+  }
+
+  if (slots['ui-button']) {
+    rules.push(
+      `button:not([data-ui-unstyled="true"]) {\n  ${buildNineSliceDeclarations(slots['ui-button'], pixelated)}\n${pixelated ? '  transition: none;\n' : ''}}`
+    )
+  }
+
+  if (slots['ui-button-hover']) {
+    rules.push(
+      `button:not([data-ui-unstyled="true"]):hover:not(:disabled) {\n  ${buildNineSliceDeclarations(slots['ui-button-hover'], pixelated)}\n}`
+    )
+  }
+
+  if (slots['ui-button-active']) {
+    rules.push(
+      `button:not([data-ui-unstyled="true"]):active:not(:disabled),\nbutton[data-ui-active="true"]:not(:disabled) {\n  ${buildNineSliceDeclarations(slots['ui-button-active'], pixelated)}\n}`
+    )
+  }
+
+  if (slots['ui-input']) {
+    rules.push(
+      `input[type="text"],\ninput[type="number"],\nselect {\n  ${buildNineSliceDeclarations(slots['ui-input'], pixelated)}\n}`
+    )
+  }
+
+  if (slots['ui-slider-track']) {
+    rules.push(
+      `input[type="range"] {\n  -webkit-appearance: none;\n  appearance: none;\n  height: 8px;\n  ${buildNineSliceDeclarations(slots['ui-slider-track'], pixelated)}\n}`
+    )
+  }
+
+  if (slots['ui-slider-thumb']) {
+    const url = JSON.stringify(slots['ui-slider-thumb'].url)
+    rules.push(
+      `input[type="range"]::-webkit-slider-thumb {\n  -webkit-appearance: none;\n  appearance: none;\n  width: 10px;\n  height: 14px;\n  border: none;\n  border-radius: 0;\n  background: transparent url(${url}) center / 100% 100% no-repeat;\n${pixelated ? '  image-rendering: pixelated;\n' : ''}}`
+    )
+  }
+
+  return rules.join('\n\n')
+}
 
 const HEX3_RE = /^#([0-9a-fA-F]{3})$/
 const HEX6_OR_8_RE = /^#([0-9a-fA-F]{6})(?:[0-9a-fA-F]{2})?$/
@@ -98,6 +195,19 @@ export function applyPackTheme(config: MergedThemeConfig, doc: Document = docume
   const appearance = resolveWindowAppearance(config.tokens)
   root.style.colorScheme = appearance.colorScheme
   root.dataset.themeReady = 'true'
+  if (config.textures?.pixelated) {
+    root.dataset.pixelated = 'true'
+  } else {
+    delete root.dataset.pixelated
+  }
+
+  let texturesStyleEl = doc.getElementById(TEXTURES_STYLE_ID) as HTMLStyleElement | null
+  if (!texturesStyleEl) {
+    texturesStyleEl = doc.createElement('style')
+    texturesStyleEl.id = TEXTURES_STYLE_ID
+    doc.head.appendChild(texturesStyleEl)
+  }
+  texturesStyleEl.textContent = buildThemeTexturesCss(config.textures)
 
   let styleEl = doc.getElementById(OVERRIDE_STYLE_ID) as HTMLStyleElement | null
   if (!styleEl) {

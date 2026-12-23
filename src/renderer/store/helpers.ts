@@ -8,7 +8,11 @@ import {
   type Project,
   type SoundPack
 } from '@core/types'
-import { FALLBACK_VISUALIZER_PRESET, resolveProjectSounds } from '@packs/packMerger'
+import {
+  EMPTY_MERGED_TEXTURES,
+  FALLBACK_VISUALIZER_PRESET,
+  resolveProjectSounds
+} from '@packs/packMerger'
 import type { SaveStrategyRegistry } from '@persistence/SaveStrategyRegistry'
 import type { LeaveDecision, SaveContext } from '@persistence/types'
 import type { ProjectStoreDeps, ProjectStoreState, SliceRuntime, StoreGet, StoreSet } from './types'
@@ -82,7 +86,8 @@ export const INITIAL_MERGED_THEME: MergedThemeConfig = {
   activeThemePackIds: [DEFAULT_THEME_PACK_ID],
   tokens: {},
   overrideCss: '',
-  visualizer: FALLBACK_VISUALIZER_PRESET
+  visualizer: FALLBACK_VISUALIZER_PRESET,
+  textures: EMPTY_MERGED_TEXTURES
 }
 
 export const INITIAL_MERGED_SOUNDS: MergedSoundConfig = {
