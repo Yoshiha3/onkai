@@ -81,7 +81,7 @@ export function buildThemeTexturesCss(textures: MergedThemeTextures | undefined)
 
   if (slots['ui-button-active']) {
     rules.push(
-      `button:not([data-ui-unstyled="true"]):active:not(:disabled),\nbutton[data-ui-active="true"]:not(:disabled) {\n  ${buildNineSliceDeclarations(slots['ui-button-active'], pixelated)}\n}`
+      `button:not([data-ui-unstyled="true"]):active:not(:disabled),\nbutton:not([data-ui-unstyled="true"])[data-ui-active="true"]:not(:disabled) {\n  ${buildNineSliceDeclarations(slots['ui-button-active'], pixelated)}\n}`
     )
   }
 

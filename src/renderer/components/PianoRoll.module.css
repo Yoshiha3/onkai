@@ -31,11 +31,11 @@
 }
 
 .footer {
-  height: 34px;
+  min-height: 34px;
   flex-shrink: 0;
   background: var(--bg-surface);
   border-top: 1px solid var(--border-subtle);
-  padding: 0 12px;
+  padding: 4px 12px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -53,6 +53,8 @@
 .toolBtn {
   padding: 2px 9px;
   font-size: 11px;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .toolBtnActive {

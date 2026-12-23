@@ -19,7 +19,8 @@ body {
 button:not([data-ui-unstyled="true"]) {
   color: var(--text-primary);
   font-weight: 400;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
   text-shadow: 1px 1px 0 rgba(16, 18, 24, 0.78);
 }
 
@@ -35,7 +36,11 @@ input[type="text"],
 input[type="number"],
 select {
   color: #f5f7fa;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.02em;
+  padding: 2px 6px;
+  height: auto;
+  min-height: 28px;
+  line-height: 1.25;
 }
 
 ::-webkit-scrollbar-thumb {

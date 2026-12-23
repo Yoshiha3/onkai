@@ -92,7 +92,7 @@ describe('Theme & Sound Pack + Settings Pipeline (Integration)', () => {
     )
     expect(pixelTheme.textures.slots['pr-note']?.tint).toBe(true)
     expect(pixelTheme.textures.slots['pr-key-white']?.slice).toEqual([4, 4, 4, 4])
-    expect(pixelTheme.textures.slots['ui-card']?.slice).toEqual([6, 6, 6, 6])
+    expect(pixelTheme.textures.slots['ui-card']?.slice).toEqual([4, 4, 4, 4])
     expect(pixelTheme.overrideCss).toContain('DotGothic16-Regular.ttf')
 
     // Layering studio-monitor-theme over minimal-dark adds monitor tokens without changing base app colors

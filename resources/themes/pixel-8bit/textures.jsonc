@@ -3,8 +3,8 @@
   "pixelated": true,
   "slots": {
     "ui-panel": { "slice": 4 },
-    "ui-card": { "slice": 6 },
-    "ui-card-selected": { "slice": 6 },
+    "ui-card": { "slice": 4 },
+    "ui-card-selected": { "slice": 4 },
     "ui-button": { "slice": 4 },
     "ui-button-hover": { "slice": 4 },
     "ui-button-active": { "slice": 4 },
