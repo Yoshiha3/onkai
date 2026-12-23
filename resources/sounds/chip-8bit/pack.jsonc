@@ -1,0 +1,7 @@
+{
+  "id": "chip-8bit",
+  "name": "8-Bit Chip Kit",
+  "version": "1.0.0",
+  "author": "Onkai",
+  "description": "Duty比切替パルス波・4bit階段状三角波・15bit LFSRノイズを収録したレトロ8bitチップチューン音源パック。"
+}

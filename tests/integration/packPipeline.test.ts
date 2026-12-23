@@ -103,8 +103,23 @@ describe('Theme & Sound Pack + Settings Pipeline (Integration)', () => {
 
     const sounds = loadAllSoundPacks(builtinSoundsDir, join(tempRoot, 'sounds'))
     expect(sounds.map((p) => p.meta.id)).toEqual(
-      expect.arrayContaining(['default-sounds', 'retro-pack'])
+      expect.arrayContaining(['default-sounds', 'chip-8bit', 'retro-pack'])
     )
+
+    const mergedChipSounds = mergeSoundPacks(sounds, ['chip-8bit'])
+    expect(
+      mergedChipSounds.instruments.find((i) => i.id === 'chip-8bit:pulse-25')?.synth?.duty
+    ).toBe(0.25)
+    expect(
+      mergedChipSounds.instruments.find((i) => i.id === 'chip-8bit:tri-4bit')?.synth?.quantizeSteps
+    ).toBe(16)
+    expect(
+      mergedChipSounds.instruments.find((i) => i.id === 'chip-8bit:lfsr-metallic')?.synth?.noiseMode
+    ).toBe('metallic')
+    expect(
+      mergedChipSounds.instruments.find((i) => i.id === 'chip-8bit:chip-drum-kit')?.drum?.lanes
+        ?.length
+    ).toBe(9)
 
     // Keep builtin basic-kit JSONC definition in sync with DEFAULT_DRUM_LANE_DEFS
     const builtinBasicKit = sounds

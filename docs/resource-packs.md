@@ -2,7 +2,7 @@
 
 Onkai は **見た目（テーマパック）**・**音色（音源パック）**・**Stage Mode 演出（ビジュアライザパック）** をそれぞれ独立したフォルダで管理し、**フォルダを追加するだけで差し替え・拡張** できるリソースパック方式を採用しています。
 
-- 標準同梱パック（`Minimal Light` / `Minimal Dark` / `8-Bit Pixel` / `Studio Monitor Theme` / `Default Electronic Kit` / `Minimal Flow` / `Studio Monitor` / `8-Bit Pixel Stage`）はアプリ本体側に格納されており、ユーザー用フォルダ（`themes/`・`sounds/`・`visualizers/`）には初回起動時にコメント付きのサンプルパック（`themes/sample-theme/`・`sounds/sample-sound/`・`visualizers/sample-visualizer/`）が 1 つずつ自動配置されます（不要な場合は削除しても再起動で復活しません。設定画面の「サンプルを再生成」からいつでも復元できます）。
+- 標準同梱パック（`Minimal Light` / `Minimal Dark` / `8-Bit Pixel` / `Studio Monitor Theme` / `Default Electronic Kit` / `8-Bit Chip Kit` / `Minimal Flow` / `Studio Monitor` / `8-Bit Pixel Stage`）はアプリ本体側に格納されており、ユーザー用フォルダ（`themes/`・`sounds/`・`visualizers/`）には初回起動時にコメント付きのサンプルパック（`themes/sample-theme/`・`sounds/sample-sound/`・`visualizers/sample-visualizer/`）が 1 つずつ自動配置されます（不要な場合は削除しても再起動で復活しません。設定画面の「サンプルを再生成」からいつでも復元できます）。
 - パック内の設定ファイルは **`.jsonc`（コメント・末尾カンマ付き JSON）** を標準とし、シンプルな `.json` もそのまま読み込めます。サンプルを複製し、コメントを外しながら編集して試せます。
 - **テーマはアプリ全体**に適用され、**音源パックは曲ごと**に切り替えます（曲ファイル `<曲名>.json` に必要な音源パックが記録されます）。
 - 曲が必要とする音源パックが `sounds/` フォルダに見つからない場合は、元の音色設定を保持したまま該当トラックは無音となり、編集画面上部の警告バナーと音色メニューで案内されます。不足パックを配置して「再読み込み」すると元の音色が復元されます。
@@ -172,7 +172,10 @@ sounds/my-sound-pack/
 ]
 ```
 
-- `waveform`: `"sine"` | `"square"` | `"sawtooth"` | `"triangle"`
+- `waveform`: `"sine"` | `"square"` | `"sawtooth"` | `"triangle"` | `"pulse"` | `"lfsr-noise"`
+- `duty`: `waveform: "pulse"` のときの Duty 比（`0.05` 〜 `0.95`、例: `0.125`, `0.25`, `0.5`・省略時 `0.5`）
+- `noiseMode`: `waveform: "lfsr-noise"` のときの 15bit LFSR モード（`"normal"` | `"metallic"`・省略時 `"normal"`）
+- `quantizeSteps`: 振幅量子化ステップ数（例: `16` で 4bit 階段状波形・省略可）
 - `attack`, `decay`, `release`: 秒数（例: `0.01`）
 - `sustain`: `0.0` 〜 `1.0`
 - `filterCutoff`: ローパスフィルタのカットオフ周波数（Hz・省略可）
@@ -181,7 +184,7 @@ sounds/my-sound-pack/
 
 #### ドラムキット（`type: "drum"`）
 
-`drum.lanes` にレーン定義の配列を記述します。各レーンは `tone`（オシレータ）・`noise`（フィルタ付きノイズ）・`metallic`（金属倍音）を自由に組み合わせて作成でき、新しい `id` を書けばピアノロールに新規レーンを追加できます。
+`drum.lanes` にレーン定義の配列を記述します。各レーンは `tone`（オシレータ：`pulse` / `duty` / `quantizeSteps` も対応）・`noise`（ホワイトノイズまたはクロック駆動の 15bit LFSR ノイズ：`source: "white" | "lfsr-normal" | "lfsr-metallic"`, `clockFreq`）・`metallic`（金属倍音）を自由に組み合わせて作成でき、新しい `id` を書けばピアノロールに新規レーンを追加できます。
 
 ```jsonc
 {
