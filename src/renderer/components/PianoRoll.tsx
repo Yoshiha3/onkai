@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { resolveDrumLanes, resolveTrackMaxPitch } from '@core/drumKits'
 import { getTrackTypeSpec, TRACK_TYPE_SPECS } from '@core/trackTypes'
 import { formatNoteDrawKeyLabel } from '@core/types'
@@ -19,6 +19,7 @@ import {
 import { PIANO_ROLL_TOOLS } from './pianoRoll/pianoRollInteraction'
 import { renderPianoRollFrame } from './pianoRoll/pianoRollRenderer'
 import {
+  clearPianoRollTextureCaches,
   EMPTY_PIANO_ROLL_TEXTURES,
   loadPianoRollTextures,
   type PianoRollTextureSet
@@ -40,6 +41,7 @@ export function PianoRoll() {
   const noteDrawKey = useProjectStore((s) => s.settings.noteDrawKey)
   const activeThemePackIds = useProjectStore((s) => s.mergedTheme.activeThemePackIds)
   const mergedThemeTextures = useProjectStore((s) => s.mergedTheme.textures)
+  const isPlaying = useProjectStore((s) => s.isPlaying)
   const instruments = useProjectStore((s) => s.mergedSounds.instruments)
   const undo = useProjectStore((s) => s.undo)
   const redo = useProjectStore((s) => s.redo)
@@ -53,6 +55,18 @@ export function PianoRoll() {
   const themeRef = useRef<ThemeTokens>(readThemeTokens())
   const texturesRef = useRef<PianoRollTextureSet>(EMPTY_PIANO_ROLL_TEXTURES)
   const pendingScrollLeftRef = useRef<number | null>(null)
+  const rafIdRef = useRef<number | null>(null)
+  const isPlayingRef = useRef(isPlaying)
+  isPlayingRef.current = isPlaying
+  const drawFrameRef = useRef<() => void>(() => {})
+
+  const scheduleDraw = useCallback((): void => {
+    if (isPlayingRef.current || rafIdRef.current !== null) return
+    rafIdRef.current = requestAnimationFrame(() => {
+      rafIdRef.current = null
+      drawFrameRef.current()
+    })
+  }, [])
 
   const track = project.tracks.find((t) => t.id === selectedTrackId) ?? project.tracks[0]
   const trackSpec = track ? getTrackTypeSpec(track.type) : TRACK_TYPE_SPECS.synth
@@ -79,7 +93,8 @@ export function PianoRoll() {
     scrollRef,
     canvasRef,
     track,
-    metrics
+    metrics,
+    onRedraw: scheduleDraw
   })
 
   // Apply anchored horizontal scroll immediately after zoom layout updates
@@ -117,12 +132,13 @@ export function PianoRoll() {
     if (!el) return
     const onScroll = (): void => {
       projectStore.getState().setPianoRollScroll({ left: el.scrollLeft, top: el.scrollTop })
+      scheduleDraw()
     }
     el.addEventListener('scroll', onScroll, { passive: true })
     return () => {
       el.removeEventListener('scroll', onScroll)
     }
-  }, [])
+  }, [scheduleDraw])
 
   // Trackpad pinch-in / pinch-out horizontal zoom anchored at pointer X
   useEffect(() => {
@@ -152,16 +168,26 @@ export function PianoRoll() {
   useEffect(() => {
     const raf = requestAnimationFrame(() => {
       themeRef.current = readThemeTokens()
+      scheduleDraw()
     })
     return () => cancelAnimationFrame(raf)
-  }, [activeThemePackIds])
+  }, [activeThemePackIds, scheduleDraw])
 
   // Load Piano Roll image textures whenever merged theme textures change
   useEffect(() => {
+    clearPianoRollTextureCaches()
     return loadPianoRollTextures(mergedThemeTextures, (next) => {
       texturesRef.current = next
+      scheduleDraw()
     })
-  }, [mergedThemeTextures])
+  }, [mergedThemeTextures, scheduleDraw])
+
+  // Redraw playhead when seeked or stopped while paused
+  useEffect(() => {
+    return audioEngine.onSeek(() => {
+      scheduleDraw()
+    })
+  }, [scheduleDraw])
 
   // Restore saved scroll position (aligning horizontally to playhead when returning from Stage),
   // or center synth scroll around C4 on first visit to a track
@@ -193,53 +219,64 @@ export function PianoRoll() {
     projectStore.getState().setPianoRollScroll({ left: el.scrollLeft, top: el.scrollTop })
   }, [selectedTrackId, isDrum, currentFilePath])
 
+  // On-demand rendering when idle; continuous rAF loop only while playing
   useEffect(() => {
-    let rafId = 0
-
-    const draw = (): void => {
+    const drawFrame = (): void => {
       const canvas = canvasRef.current
       const scrollEl = scrollRef.current
-      if (canvas && scrollEl && track) {
-        const dpr = window.devicePixelRatio || 1
-        const targetW = Math.floor(viewport.width * dpr)
-        const targetH = Math.floor(viewport.height * dpr)
-        if (canvas.width !== targetW || canvas.height !== targetH) {
-          canvas.width = targetW
-          canvas.height = targetH
-        }
+      if (!canvas || !scrollEl || !track) return
 
-        const ctx = canvas.getContext('2d')
-        if (ctx) {
-          const session = interaction.sessionRef.current
-          ctx.save()
-          ctx.scale(dpr, dpr)
-          renderPianoRollFrame({
-            ctx,
-            viewW: viewport.width,
-            viewH: viewport.height,
-            scrollLeft: scrollEl.scrollLeft,
-            scrollTop: scrollEl.scrollTop,
-            metrics,
-            project,
-            track,
-            notesToDraw: session.previewNotes ?? track.notes,
-            selectedNoteIds,
-            gridDivision,
-            playheadTick: audioEngine.getCurrentTick(),
-            isPlaying: audioEngine.getIsPlaying(),
-            marquee: session.marquee,
-            theme: themeRef.current,
-            textures: texturesRef.current,
-            drumLanes
-          })
-          ctx.restore()
-        }
+      const dpr = window.devicePixelRatio || 1
+      const targetW = Math.floor(viewport.width * dpr)
+      const targetH = Math.floor(viewport.height * dpr)
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW
+        canvas.height = targetH
       }
-      rafId = requestAnimationFrame(draw)
+
+      const ctx = canvas.getContext('2d', { alpha: false })
+      if (!ctx) return
+
+      const session = interaction.sessionRef.current
+      ctx.save()
+      ctx.scale(dpr, dpr)
+      renderPianoRollFrame({
+        ctx,
+        viewW: viewport.width,
+        viewH: viewport.height,
+        scrollLeft: scrollEl.scrollLeft,
+        scrollTop: scrollEl.scrollTop,
+        metrics,
+        project,
+        track,
+        notesToDraw: session.previewNotes ?? track.notes,
+        selectedNoteIds,
+        gridDivision,
+        playheadTick: audioEngine.getCurrentTick(),
+        isPlaying: audioEngine.getIsPlaying(),
+        marquee: session.marquee,
+        theme: themeRef.current,
+        textures: texturesRef.current,
+        onSpritePromoted: scheduleDraw,
+        drumLanes
+      })
+      ctx.restore()
     }
 
-    rafId = requestAnimationFrame(draw)
-    return () => cancelAnimationFrame(rafId)
+    drawFrameRef.current = drawFrame
+
+    if (!isPlaying) {
+      scheduleDraw()
+      return
+    }
+
+    let playRafId = 0
+    const tickPlay = (): void => {
+      drawFrame()
+      playRafId = requestAnimationFrame(tickPlay)
+    }
+    playRafId = requestAnimationFrame(tickPlay)
+    return () => cancelAnimationFrame(playRafId)
   }, [
     project,
     track,
@@ -248,8 +285,19 @@ export function PianoRoll() {
     viewport,
     metrics,
     drumLanes,
-    interaction.sessionRef
+    isPlaying,
+    interaction.sessionRef,
+    scheduleDraw
   ])
+
+  useEffect(() => {
+    return () => {
+      if (rafIdRef.current !== null) {
+        cancelAnimationFrame(rafIdRef.current)
+        rafIdRef.current = null
+      }
+    }
+  }, [])
 
   const zoomByStep = (delta: number): void => {
     const newPxPerBeat = clampPxPerBeat(pxPerBeat + delta)

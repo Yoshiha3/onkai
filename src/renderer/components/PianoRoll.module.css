@@ -23,6 +23,7 @@
   left: 0;
   display: block;
   cursor: crosshair;
+  transform: translateZ(0);
 }
 
 .canvasSelect {

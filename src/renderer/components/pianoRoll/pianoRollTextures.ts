@@ -1,7 +1,13 @@
 import type { MergedThemeTextures, ThemeTextureSlotId } from '@core/types'
 
+export type CanvasDrawableSource = HTMLImageElement | HTMLCanvasElement | ImageBitmap
+
 export interface PianoRollLoadedTexture {
+  readonly src: string
   readonly image: HTMLImageElement
+  readonly bitmap: ImageBitmap | null
+  readonly width: number
+  readonly height: number
   readonly slice: readonly [number, number, number, number]
   readonly tint: boolean
 }
@@ -16,12 +22,47 @@ export const EMPTY_PIANO_ROLL_TEXTURES: PianoRollTextureSet = {
   slots: {}
 }
 
-const MAX_TINT_CACHE_ENTRIES = 128
+interface BakedSpriteEntry {
+  source: CanvasDrawableSource
+  promoting: boolean
+}
+
+const MAX_TINT_CACHE_ENTRIES = 64
+const MAX_SPRITE_CACHE_ENTRIES = 256
+const MIN_TILE_PATTERN_SIZE = 64
+
 const tintCache = new Map<string, HTMLCanvasElement>()
+const spriteCache = new Map<string, BakedSpriteEntry>()
+const expandedTileCache = new WeakMap<HTMLImageElement, HTMLCanvasElement | HTMLImageElement>()
 const tilePatternCache = new WeakMap<
   CanvasRenderingContext2D,
   WeakMap<HTMLImageElement, CanvasPattern | null>
 >()
+
+function closeBitmapSafe(source: CanvasDrawableSource): void {
+  if (typeof ImageBitmap !== 'undefined' && source instanceof ImageBitmap) {
+    source.close()
+  }
+}
+
+function evictOldestSpriteIfNeeded(): void {
+  if (spriteCache.size < MAX_SPRITE_CACHE_ENTRIES) return
+  const oldestKey = spriteCache.keys().next().value
+  if (oldestKey === undefined) return
+  const oldest = spriteCache.get(oldestKey)
+  spriteCache.delete(oldestKey)
+  if (oldest) {
+    closeBitmapSafe(oldest.source)
+  }
+}
+
+export function clearPianoRollTextureCaches(): void {
+  for (const entry of spriteCache.values()) {
+    closeBitmapSafe(entry.source)
+  }
+  spriteCache.clear()
+  tintCache.clear()
+}
 
 export function loadPianoRollTextures(
   merged: MergedThemeTextures | undefined,
@@ -33,6 +74,7 @@ export function loadPianoRollTextures(
   }
 
   let cancelled = false
+  const ownedBitmaps: ImageBitmap[] = []
   const loadedSlots: Partial<Record<ThemeTextureSlotId, PianoRollLoadedTexture>> = {}
   const entries = Object.entries(merged.slots).filter(
     ([id, slot]) => id.startsWith('pr-') && slot !== undefined
@@ -62,18 +104,43 @@ export function loadPianoRollTextures(
     img.crossOrigin = 'anonymous'
     img.onload = () => {
       if (cancelled || img.naturalWidth === 0 || img.naturalHeight === 0) return
-      loadedSlots[slotId] = {
+      const loaded: PianoRollLoadedTexture = {
+        src: slot.url,
         image: img,
+        bitmap: null,
+        width: img.naturalWidth,
+        height: img.naturalHeight,
         slice: slot.slice,
         tint: slot.tint
       }
+      loadedSlots[slotId] = loaded
       emit()
+
+      if (typeof createImageBitmap === 'function') {
+        void createImageBitmap(img)
+          .then((bitmap) => {
+            if (cancelled) {
+              bitmap.close()
+              return
+            }
+            ownedBitmaps.push(bitmap)
+            loadedSlots[slotId] = { ...loaded, bitmap }
+            emit()
+          })
+          .catch(() => {
+            // Fall back cleanly to HTMLImageElement if ImageBitmap creation fails
+          })
+      }
     }
     img.src = slot.url
   }
 
   return () => {
     cancelled = true
+    for (const bitmap of ownedBitmaps) {
+      bitmap.close()
+    }
+    ownedBitmaps.length = 0
   }
 }
 
@@ -116,9 +183,111 @@ export function getTintedTextureSource(
   return offscreen
 }
 
+/**
+ * Returns a single pre-baked `(w x h)` 9-slice sprite (optionally tinted) for fast
+ * single-call blitting. Automatically promotes the baked canvas to a GPU-friendly
+ * `ImageBitmap` so repeated draws avoid CPU->GPU texture uploads.
+ */
+export function getBakedNineSliceSprite(
+  tex: PianoRollLoadedTexture,
+  w: number,
+  h: number,
+  tintColor: string | null,
+  pixelated: boolean,
+  onPromote?: () => void
+): CanvasDrawableSource | null {
+  if (typeof document === 'undefined') return null
+  const dw = Math.max(1, Math.round(w))
+  const dh = Math.max(1, Math.round(h))
+  const effectiveTint = tex.tint && tintColor ? tintColor : ''
+  const key = `${tex.src}|${dw}x${dh}|${effectiveTint}|${pixelated ? 1 : 0}`
+
+  const existing = spriteCache.get(key)
+  if (existing) {
+    return existing.source
+  }
+
+  const offscreen = document.createElement('canvas')
+  offscreen.width = dw
+  offscreen.height = dh
+  const octx = offscreen.getContext('2d')
+  if (!octx) return null
+
+  const baseSource = effectiveTint
+    ? getTintedTextureSource(tex.image, effectiveTint, pixelated)
+    : (tex.bitmap ?? tex.image)
+
+  drawNineSlice(octx, baseSource, 0, 0, dw, dh, tex.slice, pixelated)
+
+  evictOldestSpriteIfNeeded()
+  const entry: BakedSpriteEntry = { source: offscreen, promoting: false }
+  spriteCache.set(key, entry)
+
+  if (typeof createImageBitmap === 'function') {
+    entry.promoting = true
+    void createImageBitmap(offscreen)
+      .then((bitmap) => {
+        const current = spriteCache.get(key)
+        if (current !== entry) {
+          bitmap.close()
+          return
+        }
+        entry.source = bitmap
+        entry.promoting = false
+        onPromote?.()
+      })
+      .catch(() => {
+        entry.promoting = false
+      })
+  }
+
+  return entry.source
+}
+
+function getExpandedTileSource(
+  image: HTMLImageElement,
+  pixelated: boolean
+): HTMLCanvasElement | HTMLImageElement {
+  const cached = expandedTileCache.get(image)
+  if (cached) return cached
+
+  const w = image.naturalWidth
+  const h = image.naturalHeight
+  if (
+    typeof document === 'undefined' ||
+    w <= 0 ||
+    h <= 0 ||
+    (w >= MIN_TILE_PATTERN_SIZE && h >= MIN_TILE_PATTERN_SIZE)
+  ) {
+    expandedTileCache.set(image, image)
+    return image
+  }
+
+  const cols = Math.ceil(MIN_TILE_PATTERN_SIZE / w)
+  const rows = Math.ceil(MIN_TILE_PATTERN_SIZE / h)
+  const tileCanvas = document.createElement('canvas')
+  tileCanvas.width = cols * w
+  tileCanvas.height = rows * h
+  const tctx = tileCanvas.getContext('2d')
+  if (!tctx) {
+    expandedTileCache.set(image, image)
+    return image
+  }
+
+  tctx.imageSmoothingEnabled = !pixelated
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      tctx.drawImage(image, c * w, r * h)
+    }
+  }
+  expandedTileCache.set(image, tileCanvas)
+  return tileCanvas
+}
+
 export function getTilePattern(
   ctx: CanvasRenderingContext2D,
-  image: HTMLImageElement
+  image: HTMLImageElement,
+  pixelated = true
 ): CanvasPattern | null {
   let byImage = tilePatternCache.get(ctx)
   if (!byImage) {
@@ -128,7 +297,8 @@ export function getTilePattern(
   if (byImage.has(image)) {
     return byImage.get(image) ?? null
   }
-  const pattern = ctx.createPattern(image, 'repeat')
+  const expanded = getExpandedTileSource(image, pixelated)
+  const pattern = ctx.createPattern(expanded, 'repeat')
   byImage.set(image, pattern)
   return pattern
 }
@@ -139,7 +309,7 @@ export function getTilePattern(
  */
 export function drawNineSlice(
   ctx: CanvasRenderingContext2D,
-  source: HTMLImageElement | HTMLCanvasElement,
+  source: CanvasDrawableSource,
   x: number,
   y: number,
   w: number,

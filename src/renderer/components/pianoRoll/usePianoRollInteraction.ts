@@ -20,6 +20,7 @@ interface UsePianoRollInteractionParams {
   canvasRef: RefObject<HTMLCanvasElement | null>
   track: Track | undefined
   metrics: PianoRollMetrics
+  onRedraw?: () => void
 }
 
 type DragEndTrigger = { kind: 'pointer' } | { kind: 'key'; code: string }
@@ -28,7 +29,8 @@ export function usePianoRollInteraction({
   scrollRef,
   canvasRef,
   track,
-  metrics
+  metrics,
+  onRedraw
 }: UsePianoRollInteractionParams) {
   const sessionRef = useRef<InteractionSession>(createInteractionSession())
   const isDraggingRef = useRef(false)
@@ -38,8 +40,8 @@ export function usePianoRollInteraction({
   const autoScrollRafRef = useRef<number | null>(null)
   const cleanupDragListenersRef = useRef<(() => void) | null>(null)
 
-  const latestRef = useRef({ track, metrics })
-  latestRef.current = { track, metrics }
+  const latestRef = useRef({ track, metrics, onRedraw })
+  latestRef.current = { track, metrics, onRedraw }
 
   const getCoordsFromClient = useCallback(
     (clientX: number, clientY: number): PointerCoords | null => {
@@ -111,9 +113,11 @@ export function usePianoRollInteraction({
     const activeTrack = latestRef.current.track
     if (!activeTrack || (dragTrackId !== null && activeTrack.id !== dragTrackId)) {
       sessionRef.current = createInteractionSession()
+      latestRef.current.onRedraw?.()
       return
     }
     finishPianoRollDrag(sessionRef.current, buildEnv(activeTrack))
+    latestRef.current.onRedraw?.()
   }, [buildEnv, stopActiveDragTracking])
 
   const startActiveDragTracking = useCallback(
@@ -128,6 +132,7 @@ export function usePianoRollInteraction({
         const coords = getCoordsFromClient(clientX, clientY)
         if (!coords) return
         handlePianoRollPointerMove(sessionRef.current, coords, buildEnv(activeTrack))
+        latestRef.current.onRedraw?.()
       }
 
       const onWindowMouseMove = (e: globalThis.MouseEvent): void => {
@@ -229,6 +234,7 @@ export function usePianoRollInteraction({
       if (!started) return
 
       e.preventDefault()
+      latestRef.current.onRedraw?.()
       if (sessionRef.current.drag.kind !== 'none') {
         pointerClientRef.current = { x: hover.x, y: hover.y }
         startActiveDragTracking(activeTrack.id, { kind: 'key', code: noteDrawKey })
@@ -272,6 +278,7 @@ export function usePianoRollInteraction({
       { button: e.button, shiftKey: e.shiftKey },
       buildEnv(track)
     )
+    latestRef.current.onRedraw?.()
     if (sessionRef.current.drag.kind !== 'none') {
       pointerClientRef.current = { x: e.clientX, y: e.clientY }
       startActiveDragTracking(track.id, { kind: 'pointer' })

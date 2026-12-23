@@ -23,6 +23,7 @@ import {
 import {
   drawNineSlice,
   EMPTY_PIANO_ROLL_TEXTURES,
+  getBakedNineSliceSprite,
   getTilePattern,
   getTintedTextureSource,
   type PianoRollLoadedTexture,
@@ -53,6 +54,7 @@ export interface PianoRollRenderParams {
   marquee: MarqueeRect | null
   theme: ThemeTokens
   textures?: PianoRollTextureSet
+  onSpritePromoted?: () => void
   drumLanes?: readonly { readonly pitch: number; readonly label: string }[]
 }
 
@@ -77,7 +79,7 @@ function isNoteVisible(note: Note, visible: VisibleBounds): boolean {
   )
 }
 
-function drawTexturedRect(
+function drawBakedTexture(
   ctx: CanvasRenderingContext2D,
   tex: PianoRollLoadedTexture,
   x: number,
@@ -85,11 +87,23 @@ function drawTexturedRect(
   w: number,
   h: number,
   tintColor: string | null,
-  pixelated: boolean
+  pixelated: boolean,
+  onPromote?: () => void
 ): void {
+  const rx = Math.round(x)
+  const ry = Math.round(y)
+  const rw = Math.max(1, Math.round(w))
+  const rh = Math.max(1, Math.round(h))
+  const sprite = getBakedNineSliceSprite(tex, rw, rh, tintColor, pixelated, onPromote)
+  if (sprite) {
+    ctx.drawImage(sprite, rx, ry)
+    return
+  }
   const source =
-    tex.tint && tintColor ? getTintedTextureSource(tex.image, tintColor, pixelated) : tex.image
-  drawNineSlice(ctx, source, x, y, w, h, tex.slice, pixelated)
+    tex.tint && tintColor
+      ? getTintedTextureSource(tex.image, tintColor, pixelated)
+      : (tex.bitmap ?? tex.image)
+  drawNineSlice(ctx, source, rx, ry, rw, rh, tex.slice, pixelated)
 }
 
 function drawGridLines(
@@ -99,32 +113,36 @@ function drawGridLines(
 ): void {
   const { ctx, viewW, viewH, scrollLeft, scrollTop, metrics, gridDivision, project, theme } = params
   const normalTile = textures.slots['pr-grid-tile']
-    ? getTilePattern(ctx, textures.slots['pr-grid-tile'].image)
+    ? getTilePattern(ctx, textures.slots['pr-grid-tile'].image, textures.pixelated)
     : null
   const altTile = textures.slots['pr-grid-alt-tile']
-    ? getTilePattern(ctx, textures.slots['pr-grid-alt-tile'].image)
+    ? getTilePattern(ctx, textures.slots['pr-grid-alt-tile'].image, textures.pixelated)
     : null
 
+  const gridW = viewW - KEY_COL_WIDTH
+
+  if (normalTile) {
+    ctx.fillStyle = normalTile
+    ctx.fillRect(KEY_COL_WIDTH, RULER_HEIGHT, gridW, viewH - RULER_HEIGHT)
+  }
+
+  // Row backgrounds (alt rows)
+  ctx.fillStyle = theme.rowAlt
   for (let pitch = visible.maxPitch; pitch >= visible.minPitch; pitch--) {
-    const viewY = pitchToContentY(pitch, metrics) - scrollTop
     const alt = metrics.isDrum ? pitch % 2 === 1 : isBlackKey(pitch)
-    if (alt) {
-      ctx.fillStyle = theme.rowAlt
-      ctx.fillRect(KEY_COL_WIDTH, viewY, viewW - KEY_COL_WIDTH, metrics.rowHeight)
-      if (altTile) {
-        ctx.fillStyle = altTile
-        ctx.fillRect(KEY_COL_WIDTH, viewY, viewW - KEY_COL_WIDTH, metrics.rowHeight)
-      }
-    } else if (normalTile) {
-      ctx.fillStyle = normalTile
-      ctx.fillRect(KEY_COL_WIDTH, viewY, viewW - KEY_COL_WIDTH, metrics.rowHeight)
+    if (!alt) continue
+    const viewY = pitchToContentY(pitch, metrics) - scrollTop
+    ctx.fillRect(KEY_COL_WIDTH, viewY, gridW, metrics.rowHeight)
+  }
+
+  if (altTile) {
+    ctx.fillStyle = altTile
+    for (let pitch = visible.maxPitch; pitch >= visible.minPitch; pitch--) {
+      const alt = metrics.isDrum ? pitch % 2 === 1 : isBlackKey(pitch)
+      if (!alt) continue
+      const viewY = pitchToContentY(pitch, metrics) - scrollTop
+      ctx.fillRect(KEY_COL_WIDTH, viewY, gridW, metrics.rowHeight)
     }
-    ctx.strokeStyle = theme.lineSub
-    ctx.lineWidth = 1
-    ctx.beginPath()
-    ctx.moveTo(KEY_COL_WIDTH, viewY + metrics.rowHeight)
-    ctx.lineTo(viewW, viewY + metrics.rowHeight)
-    ctx.stroke()
   }
 
   if (theme.barShade !== 'transparent') {
@@ -140,20 +158,50 @@ function drawGridLines(
     }
   }
 
+  // Batched horizontal row lines + vertical sub-division lines (single stroke)
   const step = getGridTickStep(gridDivision)
   const firstTick = Math.max(0, Math.floor(visible.startTick / step) * step)
   const lastTick = Math.min(metrics.totalTicks, Math.ceil(visible.endTick / step) * step)
+
+  ctx.strokeStyle = theme.lineSub
+  ctx.lineWidth = 1
+  ctx.beginPath()
+  for (let pitch = visible.maxPitch; pitch >= visible.minPitch; pitch--) {
+    const lineY = Math.round(pitchToContentY(pitch, metrics) - scrollTop + metrics.rowHeight) + 0.5
+    ctx.moveTo(KEY_COL_WIDTH, lineY)
+    ctx.lineTo(viewW, lineY)
+  }
   for (let tick = firstTick; tick <= lastTick; tick += step) {
+    if (tick % TICKS_PER_BAR === 0 || tick % PPQN === 0) continue
     const viewX = Math.round(tickToContentX(tick, metrics) - scrollLeft) + 0.5
-    const isBar = tick % TICKS_PER_BAR === 0
-    const isBeat = tick % PPQN === 0
-    ctx.strokeStyle = isBar ? theme.lineBar : isBeat ? theme.lineBeat : theme.lineSub
-    ctx.lineWidth = isBar ? 1.25 : 1
-    ctx.beginPath()
     ctx.moveTo(viewX, RULER_HEIGHT)
     ctx.lineTo(viewX, viewH)
-    ctx.stroke()
   }
+  ctx.stroke()
+
+  // Batched beat lines
+  ctx.strokeStyle = theme.lineBeat
+  ctx.lineWidth = 1
+  ctx.beginPath()
+  for (let tick = firstTick; tick <= lastTick; tick += step) {
+    if (tick % TICKS_PER_BAR === 0 || tick % PPQN !== 0) continue
+    const viewX = Math.round(tickToContentX(tick, metrics) - scrollLeft) + 0.5
+    ctx.moveTo(viewX, RULER_HEIGHT)
+    ctx.lineTo(viewX, viewH)
+  }
+  ctx.stroke()
+
+  // Batched bar lines
+  ctx.strokeStyle = theme.lineBar
+  ctx.lineWidth = 1.25
+  ctx.beginPath()
+  for (let tick = firstTick; tick <= lastTick; tick += step) {
+    if (tick % TICKS_PER_BAR !== 0) continue
+    const viewX = Math.round(tickToContentX(tick, metrics) - scrollLeft) + 0.5
+    ctx.moveTo(viewX, RULER_HEIGHT)
+    ctx.lineTo(viewX, viewH)
+  }
+  ctx.stroke()
 }
 
 function drawGhostNotes(params: PianoRollRenderParams, visible: VisibleBounds): void {
@@ -161,12 +209,10 @@ function drawGhostNotes(params: PianoRollRenderParams, visible: VisibleBounds): 
   if (metrics.isDrum) return
   const ghostRadius = Math.min(3, theme.noteRadius)
 
+  ctx.globalAlpha = 0.14
   for (const other of project.tracks) {
     if (other.id === track.id || other.type !== 'synth') continue
-    const ghostColor = theme.trackPalette[other.colorIndex % TRACK_PALETTE_SIZE] ?? '#888'
-    ctx.save()
-    ctx.fillStyle = ghostColor
-    ctx.globalAlpha = 0.14
+    ctx.fillStyle = theme.trackPalette[other.colorIndex % TRACK_PALETTE_SIZE] ?? '#888'
     for (const n of other.notes) {
       if (!isNoteVisible(n, visible)) continue
       const nx = tickToContentX(n.startTick, metrics) - scrollLeft + 1
@@ -180,8 +226,8 @@ function drawGhostNotes(params: PianoRollRenderParams, visible: VisibleBounds): 
         ctx.fill()
       }
     }
-    ctx.restore()
   }
+  ctx.globalAlpha = 1
 }
 
 function drawActiveNotes(
@@ -199,31 +245,45 @@ function drawActiveNotes(
     selectedNoteIds,
     playheadTick,
     isPlaying,
-    theme
+    theme,
+    onSpritePromoted
   } = params
   const trackColor = theme.trackPalette[track.colorIndex % TRACK_PALETTE_SIZE] ?? '#3b6ea5'
-  const selectedSet = new Set(selectedNoteIds)
+  const selectedSet = selectedNoteIds.length > 0 ? new Set(selectedNoteIds) : null
   const baseTex = textures.slots['pr-note']
   const selectedTex = textures.slots['pr-note-selected']
   const hitTex = textures.slots['pr-note-hit']
+  const nh = metrics.rowHeight - 4
+
+  const prevSmoothing = ctx.imageSmoothingEnabled
+  ctx.imageSmoothingEnabled = !textures.pixelated
 
   for (const n of notesToDraw) {
     if (!isNoteVisible(n, visible)) continue
     const nx = tickToContentX(n.startTick, metrics) - scrollLeft + 1
     const ny = pitchToContentY(n.pitch, metrics) - scrollTop + 2
     const nw = Math.max(10, n.durationTick * metrics.pxPerTick - 2)
-    const nh = metrics.rowHeight - 4
-    const isSelected = selectedSet.has(n.id)
+    const isSelected = selectedSet?.has(n.id) ?? false
     const isHit =
       isPlaying && playheadTick >= n.startTick && playheadTick < n.startTick + n.durationTick
 
-    ctx.save()
     const noteTex =
       (isHit ? hitTex : undefined) ?? (isSelected ? selectedTex : undefined) ?? baseTex
     if (noteTex) {
       ctx.globalAlpha = isHit || isSelected ? 1.0 : 0.94
-      drawTexturedRect(ctx, noteTex, nx, ny, nw, nh, trackColor, textures.pixelated)
+      drawBakedTexture(
+        ctx,
+        noteTex,
+        nx,
+        ny,
+        nw,
+        nh,
+        trackColor,
+        textures.pixelated,
+        onSpritePromoted
+      )
       if (isSelected && !selectedTex) {
+        ctx.globalAlpha = 1.0
         ctx.strokeStyle = theme.textPrimary
         ctx.lineWidth = 1.6
         ctx.strokeRect(
@@ -233,6 +293,7 @@ function drawActiveNotes(
           Math.round(nh) - 1
         )
       } else if (isHit && !hitTex) {
+        ctx.globalAlpha = 1.0
         ctx.fillStyle = 'rgba(255, 255, 255, 0.22)'
         ctx.fillRect(Math.round(nx), Math.round(ny), Math.round(nw), Math.round(nh))
       }
@@ -271,8 +332,10 @@ function drawActiveNotes(
         ctx.stroke()
       }
     }
-    ctx.restore()
   }
+
+  ctx.globalAlpha = 1
+  ctx.imageSmoothingEnabled = prevSmoothing
 }
 
 function drawKeyColumn(
@@ -280,7 +343,7 @@ function drawKeyColumn(
   visible: VisibleBounds,
   textures: PianoRollTextureSet
 ): void {
-  const { ctx, viewH, scrollTop, metrics, track, theme, drumLanes } = params
+  const { ctx, viewH, scrollTop, metrics, track, theme, drumLanes, onSpritePromoted } = params
   const whiteTex = textures.slots['pr-key-white']
   const blackTex = textures.slots['pr-key-black']
   const activeTex = textures.slots['pr-key-active']
@@ -298,6 +361,17 @@ function drawKeyColumn(
   ctx.fillStyle = theme.surface
   ctx.fillRect(0, RULER_HEIGHT, KEY_COL_WIDTH, viewH - RULER_HEIGHT)
   ctx.textBaseline = 'middle'
+  ctx.imageSmoothingEnabled = !textures.pixelated
+
+  let lastFont = ''
+  const setFont = (font: string): void => {
+    if (font !== lastFont) {
+      ctx.font = font
+      lastFont = font
+    }
+  }
+
+  let hasUntexturedRow = false
 
   for (let pitch = visible.maxPitch; pitch >= visible.minPitch; pitch--) {
     const viewY = pitchToContentY(pitch, metrics) - scrollTop
@@ -308,7 +382,7 @@ function drawKeyColumn(
       const lane = lanes.find((l) => l.pitch === pitch)
       const laneTex = isActive && activeTex ? activeTex : drumTex
       if (laneTex) {
-        drawTexturedRect(
+        drawBakedTexture(
           ctx,
           laneTex,
           0,
@@ -316,30 +390,24 @@ function drawKeyColumn(
           keyW,
           metrics.rowHeight,
           isActive ? trackColor : null,
-          textures.pixelated
+          textures.pixelated,
+          onSpritePromoted
         )
         ctx.fillStyle = isActive ? '#0f121c' : theme.textPrimary
-        ctx.font = `700 10px ${labelFont}`
+        setFont(`700 10px ${labelFont}`)
       } else {
+        hasUntexturedRow = true
         ctx.fillStyle = theme.textPrimary
-        ctx.font = `11px ${labelFont}`
+        setFont(`11px ${labelFont}`)
       }
       ctx.fillText(lane?.label ?? `Drum ${pitch}`, 10, viewY + metrics.rowHeight / 2)
-      if (!laneTex) {
-        ctx.strokeStyle = theme.borderSubtle
-        ctx.lineWidth = 1
-        ctx.beginPath()
-        ctx.moveTo(0, viewY + metrics.rowHeight)
-        ctx.lineTo(KEY_COL_WIDTH, viewY + metrics.rowHeight)
-        ctx.stroke()
-      }
     } else {
       const black = isBlackKey(pitch)
       const isC = pitch % 12 === 0
       const keyTex = isActive && activeTex ? activeTex : black ? blackTex : whiteTex
 
       if (keyTex) {
-        drawTexturedRect(
+        drawBakedTexture(
           ctx,
           keyTex,
           0,
@@ -347,32 +415,42 @@ function drawKeyColumn(
           keyW,
           metrics.rowHeight,
           isActive ? trackColor : null,
-          textures.pixelated
+          textures.pixelated,
+          onSpritePromoted
         )
         ctx.fillStyle = isActive ? '#0f121c' : black ? '#d9e6ff' : '#242b42'
-        ctx.font = isC ? `700 10px ${labelFont}` : `600 9px ${labelFont}`
+        setFont(isC ? `700 10px ${labelFont}` : `600 9px ${labelFont}`)
         if (isC || !black || isActive) {
           ctx.fillText(midiToNoteName(pitch), 8, viewY + metrics.rowHeight / 2)
         }
       } else {
+        hasUntexturedRow = true
         if (black) {
           ctx.fillStyle = theme.rowAlt
           ctx.fillRect(0, viewY, keyW, metrics.rowHeight)
         }
         ctx.fillStyle = isC ? theme.textPrimary : theme.textMuted
-        ctx.font = isC ? `600 11px ${labelFont}` : `10px ${labelFont}`
+        setFont(isC ? `600 11px ${labelFont}` : `10px ${labelFont}`)
         if (isC || !black) {
           ctx.fillText(midiToNoteName(pitch), 10, viewY + metrics.rowHeight / 2)
         }
-        ctx.strokeStyle = theme.borderSubtle
-        ctx.lineWidth = 1
-        ctx.beginPath()
-        ctx.moveTo(0, viewY + metrics.rowHeight)
-        ctx.lineTo(KEY_COL_WIDTH, viewY + metrics.rowHeight)
-        ctx.stroke()
       }
     }
   }
+
+  if (hasUntexturedRow) {
+    ctx.strokeStyle = theme.borderSubtle
+    ctx.lineWidth = 1
+    ctx.beginPath()
+    for (let pitch = visible.maxPitch; pitch >= visible.minPitch; pitch--) {
+      const lineY =
+        Math.round(pitchToContentY(pitch, metrics) - scrollTop + metrics.rowHeight) + 0.5
+      ctx.moveTo(0, lineY)
+      ctx.lineTo(KEY_COL_WIDTH, lineY)
+    }
+    ctx.stroke()
+  }
+
   ctx.restore()
 
   ctx.strokeStyle = theme.borderSubtle
@@ -418,18 +496,16 @@ function drawRuler(
   if (phViewX >= KEY_COL_WIDTH && phViewX <= viewW) {
     const capTex = textures.slots['pr-playhead-cap']
     if (capTex) {
-      const capW = capTex.image.naturalWidth
-      const capH = capTex.image.naturalHeight
-      const prevSmoothing = ctx.imageSmoothingEnabled
+      const capW = capTex.width
+      const capH = capTex.height
       ctx.imageSmoothingEnabled = !textures.pixelated
       ctx.drawImage(
-        capTex.image,
+        capTex.bitmap ?? capTex.image,
         Math.round(phViewX - capW / 2),
         Math.round(RULER_HEIGHT - capH),
         capW,
         capH
       )
-      ctx.imageSmoothingEnabled = prevSmoothing
     } else {
       ctx.fillStyle = theme.playheadColor
       ctx.beginPath()

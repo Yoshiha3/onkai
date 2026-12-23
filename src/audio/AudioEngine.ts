@@ -29,6 +29,7 @@ export class AudioEngine {
   private getInstruments: () => readonly InstrumentDef[]
   private listeners = new Set<(event: NoteTriggerEvent) => void>()
   private playStateListeners = new Set<(isPlaying: boolean) => void>()
+  private seekListeners = new Set<(tick: number) => void>()
 
   constructor(
     getProject: () => Project,
@@ -126,9 +127,20 @@ export class AudioEngine {
     return () => this.playStateListeners.delete(listener)
   }
 
+  onSeek(listener: (tick: number) => void): () => void {
+    this.seekListeners.add(listener)
+    return () => this.seekListeners.delete(listener)
+  }
+
   private notifyPlayStateChange(playing: boolean): void {
     for (const listener of this.playStateListeners) {
       listener(playing)
+    }
+  }
+
+  private notifySeek(tick: number): void {
+    for (const listener of this.seekListeners) {
+      listener(tick)
     }
   }
 
@@ -177,6 +189,7 @@ export class AudioEngine {
     if (this.isPlaying) {
       this.resetPlaybackBus()
     }
+    this.notifySeek(clamped)
   }
 
   play(): void {
@@ -219,6 +232,7 @@ export class AudioEngine {
     this.pause()
     this.currentAbsTick = 0
     this.scheduledUntilAbsTick = 0
+    this.notifySeek(0)
   }
 
   previewNote(track: Track, pitch: number, durationSeconds = 0.22): void {
