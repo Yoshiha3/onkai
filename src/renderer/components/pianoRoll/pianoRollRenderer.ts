@@ -47,6 +47,74 @@ export interface PianoRollRenderParams {
   drumLanes?: readonly { readonly pitch: number; readonly label: string }[]
 }
 
+const ditherPatternCache = new WeakMap<CanvasRenderingContext2D, CanvasPattern | null>()
+
+function getCheckerDitherPattern(ctx: CanvasRenderingContext2D): CanvasPattern | null {
+  if (ditherPatternCache.has(ctx)) {
+    return ditherPatternCache.get(ctx) ?? null
+  }
+  if (typeof document === 'undefined') {
+    ditherPatternCache.set(ctx, null)
+    return null
+  }
+  const tile = document.createElement('canvas')
+  tile.width = 4
+  tile.height = 4
+  const tileCtx = tile.getContext('2d')
+  if (!tileCtx) {
+    ditherPatternCache.set(ctx, null)
+    return null
+  }
+  tileCtx.fillStyle = 'rgba(0, 0, 0, 0.24)'
+  tileCtx.fillRect(0, 0, 2, 2)
+  tileCtx.fillRect(2, 2, 2, 2)
+  const pattern = ctx.createPattern(tile, 'repeat')
+  ditherPatternCache.set(ctx, pattern)
+  return pattern
+}
+
+function drawPixelBevelRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  highlight: string,
+  shadow: string,
+  border?: string
+): void {
+  const rx = Math.round(x)
+  const ry = Math.round(y)
+  const rw = Math.max(1, Math.round(w))
+  const rh = Math.max(1, Math.round(h))
+
+  ctx.fillStyle = highlight
+  ctx.fillRect(rx, ry, rw, 1)
+  ctx.fillRect(rx, ry, 1, rh)
+
+  ctx.fillStyle = shadow
+  ctx.fillRect(rx, ry + rh - 1, rw, 1)
+  ctx.fillRect(rx + rw - 1, ry, 1, rh)
+
+  if (border) {
+    ctx.strokeStyle = border
+    ctx.lineWidth = 1
+    ctx.strokeRect(rx + 0.5, ry + 0.5, Math.max(0, rw - 1), Math.max(0, rh - 1))
+  }
+}
+
+function collectActivePitches(params: PianoRollRenderParams): Set<number> {
+  const active = new Set<number>()
+  if (!params.isPlaying) return active
+  const { notesToDraw, playheadTick } = params
+  for (const n of notesToDraw) {
+    if (playheadTick >= n.startTick && playheadTick < n.startTick + n.durationTick) {
+      active.add(n.pitch)
+    }
+  }
+  return active
+}
+
 function isNoteVisible(note: Note, visible: VisibleBounds): boolean {
   return (
     note.pitch >= visible.minPitch &&
@@ -57,7 +125,8 @@ function isNoteVisible(note: Note, visible: VisibleBounds): boolean {
 }
 
 function drawGridLines(params: PianoRollRenderParams, visible: VisibleBounds): void {
-  const { ctx, viewW, viewH, scrollLeft, scrollTop, metrics, gridDivision, theme } = params
+  const { ctx, viewW, viewH, scrollLeft, scrollTop, metrics, gridDivision, project, theme } = params
+  const ditherPattern = theme.gridDither === 'checker' ? getCheckerDitherPattern(ctx) : null
 
   for (let pitch = visible.maxPitch; pitch >= visible.minPitch; pitch--) {
     const viewY = pitchToContentY(pitch, metrics) - scrollTop
@@ -65,6 +134,10 @@ function drawGridLines(params: PianoRollRenderParams, visible: VisibleBounds): v
     if (alt) {
       ctx.fillStyle = theme.rowAlt
       ctx.fillRect(KEY_COL_WIDTH, viewY, viewW - KEY_COL_WIDTH, metrics.rowHeight)
+      if (ditherPattern) {
+        ctx.fillStyle = ditherPattern
+        ctx.fillRect(KEY_COL_WIDTH, viewY, viewW - KEY_COL_WIDTH, metrics.rowHeight)
+      }
     }
     ctx.strokeStyle = theme.lineSub
     ctx.lineWidth = 1
@@ -72,6 +145,19 @@ function drawGridLines(params: PianoRollRenderParams, visible: VisibleBounds): v
     ctx.moveTo(KEY_COL_WIDTH, viewY + metrics.rowHeight)
     ctx.lineTo(viewW, viewY + metrics.rowHeight)
     ctx.stroke()
+  }
+
+  if (theme.barShade !== 'transparent') {
+    const firstBar = Math.max(0, Math.floor(visible.startTick / TICKS_PER_BAR))
+    const lastBar = Math.min(project.bars - 1, Math.ceil(visible.endTick / TICKS_PER_BAR))
+    const barW = TICKS_PER_BAR * metrics.pxPerTick
+    ctx.fillStyle = theme.barShade
+    for (let bar = firstBar; bar <= lastBar; bar++) {
+      if (bar % 2 === 1) {
+        const barX = tickToContentX(bar * TICKS_PER_BAR, metrics) - scrollLeft
+        ctx.fillRect(barX, RULER_HEIGHT, barW, viewH - RULER_HEIGHT)
+      }
+    }
   }
 
   const step = getGridTickStep(gridDivision)
@@ -93,6 +179,7 @@ function drawGridLines(params: PianoRollRenderParams, visible: VisibleBounds): v
 function drawGhostNotes(params: PianoRollRenderParams, visible: VisibleBounds): void {
   const { ctx, scrollLeft, scrollTop, metrics, project, track, theme } = params
   if (metrics.isDrum) return
+  const ghostRadius = Math.min(3, theme.noteRadius)
 
   for (const other of project.tracks) {
     if (other.id === track.id || other.type !== 'synth') continue
@@ -105,8 +192,13 @@ function drawGhostNotes(params: PianoRollRenderParams, visible: VisibleBounds): 
       const nx = tickToContentX(n.startTick, metrics) - scrollLeft + 1
       const ny = pitchToContentY(n.pitch, metrics) - scrollTop + 3
       const nw = Math.max(6, n.durationTick * metrics.pxPerTick - 2)
-      drawRoundedRect(ctx, nx, ny, nw, metrics.rowHeight - 6, 3)
-      ctx.fill()
+      const nh = metrics.rowHeight - 6
+      if (ghostRadius <= 0) {
+        ctx.fillRect(Math.round(nx), Math.round(ny), Math.round(nw), Math.round(nh))
+      } else {
+        drawRoundedRect(ctx, nx, ny, nw, nh, ghostRadius)
+        ctx.fill()
+      }
     }
     ctx.restore()
   }
@@ -127,6 +219,7 @@ function drawActiveNotes(params: PianoRollRenderParams, visible: VisibleBounds):
   } = params
   const trackColor = theme.trackPalette[track.colorIndex % TRACK_PALETTE_SIZE] ?? '#3b6ea5'
   const selectedSet = new Set(selectedNoteIds)
+  const usePixelBevel = theme.noteBevel === 'pixel'
 
   for (const n of notesToDraw) {
     if (!isNoteVisible(n, visible)) continue
@@ -140,26 +233,63 @@ function drawActiveNotes(params: PianoRollRenderParams, visible: VisibleBounds):
 
     ctx.save()
     ctx.fillStyle = trackColor
-    ctx.globalAlpha = isHit ? 1.0 : isSelected ? 0.96 : 0.82
-    drawRoundedRect(ctx, nx, ny, nw, nh, 4)
-    ctx.fill()
+    ctx.globalAlpha = isHit ? 1.0 : isSelected ? 0.96 : usePixelBevel ? 0.92 : 0.82
+    if (theme.noteRadius <= 0) {
+      const rx = Math.round(nx)
+      const ry = Math.round(ny)
+      const rw = Math.round(nw)
+      const rh = Math.round(nh)
+      ctx.fillRect(rx, ry, rw, rh)
+      if (usePixelBevel) {
+        ctx.globalAlpha = 1.0
+        if (isHit) {
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.28)'
+          ctx.fillRect(rx, ry, rw, rh)
+        }
+        drawPixelBevelRect(
+          ctx,
+          rx,
+          ry,
+          rw,
+          rh,
+          'rgba(255, 255, 255, 0.48)',
+          'rgba(0, 0, 0, 0.45)',
+          isSelected ? theme.textPrimary : isHit ? '#ffffff' : 'rgba(0, 0, 0, 0.65)'
+        )
+      } else if (isSelected) {
+        ctx.strokeStyle = theme.textPrimary
+        ctx.lineWidth = 1.6
+        ctx.strokeRect(rx + 0.5, ry + 0.5, rw - 1, rh - 1)
+      } else if (isHit) {
+        ctx.strokeStyle = '#ffffff'
+        ctx.globalAlpha = 0.7
+        ctx.lineWidth = 1.4
+        ctx.strokeRect(rx + 0.5, ry + 0.5, rw - 1, rh - 1)
+      }
+    } else {
+      drawRoundedRect(ctx, nx, ny, nw, nh, theme.noteRadius)
+      ctx.fill()
 
-    if (isSelected) {
-      ctx.strokeStyle = theme.textPrimary
-      ctx.lineWidth = 1.6
-      ctx.stroke()
-    } else if (isHit) {
-      ctx.strokeStyle = '#ffffff'
-      ctx.globalAlpha = 0.7
-      ctx.lineWidth = 1.4
-      ctx.stroke()
+      if (isSelected) {
+        ctx.strokeStyle = theme.textPrimary
+        ctx.lineWidth = 1.6
+        ctx.stroke()
+      } else if (isHit) {
+        ctx.strokeStyle = '#ffffff'
+        ctx.globalAlpha = 0.7
+        ctx.lineWidth = 1.4
+        ctx.stroke()
+      }
     }
     ctx.restore()
   }
 }
 
 function drawKeyColumn(params: PianoRollRenderParams, visible: VisibleBounds): void {
-  const { ctx, viewH, scrollTop, metrics, theme, drumLanes } = params
+  const { ctx, viewH, scrollTop, metrics, track, theme, drumLanes } = params
+  const isPixelKeys = theme.keyStyle === 'pixel'
+  const activePitches = isPixelKeys ? collectActivePitches(params) : null
+  const trackColor = theme.trackPalette[track.colorIndex % TRACK_PALETTE_SIZE] ?? '#3b6ea5'
 
   ctx.save()
   ctx.beginPath()
@@ -172,31 +302,88 @@ function drawKeyColumn(params: PianoRollRenderParams, visible: VisibleBounds): v
 
   for (let pitch = visible.maxPitch; pitch >= visible.minPitch; pitch--) {
     const viewY = pitchToContentY(pitch, metrics) - scrollTop
+    const isActive = activePitches?.has(pitch) ?? false
+
     if (metrics.isDrum) {
       const lanes = drumLanes ?? DRUM_LANES
       const lane = lanes.find((l) => l.pitch === pitch)
-      ctx.fillStyle = theme.textPrimary
-      ctx.font = '11px -apple-system, BlinkMacSystemFont, sans-serif'
+      if (isPixelKeys) {
+        ctx.fillStyle = isActive
+          ? trackColor
+          : pitch % 2 === 1
+            ? 'rgba(255, 255, 255, 0.05)'
+            : theme.surface
+        ctx.fillRect(0, viewY, KEY_COL_WIDTH - 1, metrics.rowHeight)
+        drawPixelBevelRect(
+          ctx,
+          0,
+          viewY,
+          KEY_COL_WIDTH - 1,
+          metrics.rowHeight,
+          'rgba(255, 255, 255, 0.16)',
+          'rgba(0, 0, 0, 0.45)'
+        )
+        ctx.fillStyle = isActive ? '#0f121c' : theme.textPrimary
+        ctx.font = `700 10px ${theme.fontMono}`
+      } else {
+        ctx.fillStyle = theme.textPrimary
+        ctx.font = `11px ${theme.fontUi}`
+      }
       ctx.fillText(lane?.label ?? `Drum ${pitch}`, 10, viewY + metrics.rowHeight / 2)
     } else {
       const black = isBlackKey(pitch)
-      if (black) {
-        ctx.fillStyle = theme.rowAlt
-        ctx.fillRect(0, viewY, KEY_COL_WIDTH - 1, metrics.rowHeight)
-      }
       const isC = pitch % 12 === 0
-      ctx.fillStyle = isC ? theme.textPrimary : theme.textMuted
-      ctx.font = isC ? '600 11px sans-serif' : '10px sans-serif'
-      if (isC || !black) {
-        ctx.fillText(midiToNoteName(pitch), 10, viewY + metrics.rowHeight / 2)
+      if (isPixelKeys) {
+        const keyW = KEY_COL_WIDTH - 1
+        if (isActive) {
+          ctx.fillStyle = trackColor
+          ctx.fillRect(0, viewY, keyW, metrics.rowHeight)
+          drawPixelBevelRect(
+            ctx,
+            0,
+            viewY,
+            keyW,
+            metrics.rowHeight,
+            'rgba(255, 255, 255, 0.55)',
+            'rgba(0, 0, 0, 0.4)'
+          )
+          ctx.fillStyle = '#0f121c'
+        } else if (black) {
+          ctx.fillStyle = '#212638'
+          ctx.fillRect(0, viewY, keyW, metrics.rowHeight)
+          drawPixelBevelRect(ctx, 0, viewY, keyW, metrics.rowHeight, '#4d597a', '#0a0d14')
+          ctx.fillStyle = '#d9e6ff'
+        } else {
+          ctx.fillStyle = '#d6e0f2'
+          ctx.fillRect(0, viewY, keyW, metrics.rowHeight)
+          drawPixelBevelRect(ctx, 0, viewY, keyW, metrics.rowHeight, '#f5faff', '#8a99b8')
+          ctx.fillStyle = '#242b42'
+        }
+        ctx.font = isC ? `700 10px ${theme.fontMono}` : `600 9px ${theme.fontMono}`
+        if (isC || !black || isActive) {
+          ctx.fillText(midiToNoteName(pitch), 8, viewY + metrics.rowHeight / 2)
+        }
+      } else {
+        if (black) {
+          ctx.fillStyle = theme.rowAlt
+          ctx.fillRect(0, viewY, KEY_COL_WIDTH - 1, metrics.rowHeight)
+        }
+        ctx.fillStyle = isC ? theme.textPrimary : theme.textMuted
+        ctx.font = isC ? `600 11px ${theme.fontUi}` : `10px ${theme.fontUi}`
+        if (isC || !black) {
+          ctx.fillText(midiToNoteName(pitch), 10, viewY + metrics.rowHeight / 2)
+        }
       }
     }
-    ctx.strokeStyle = theme.borderSubtle
-    ctx.lineWidth = 1
-    ctx.beginPath()
-    ctx.moveTo(0, viewY + metrics.rowHeight)
-    ctx.lineTo(KEY_COL_WIDTH, viewY + metrics.rowHeight)
-    ctx.stroke()
+
+    if (!isPixelKeys) {
+      ctx.strokeStyle = theme.borderSubtle
+      ctx.lineWidth = 1
+      ctx.beginPath()
+      ctx.moveTo(0, viewY + metrics.rowHeight)
+      ctx.lineTo(KEY_COL_WIDTH, viewY + metrics.rowHeight)
+      ctx.stroke()
+    }
   }
   ctx.restore()
 
@@ -226,7 +413,7 @@ function drawRuler(params: PianoRollRenderParams, visible: VisibleBounds, phView
   ctx.clip()
 
   ctx.fillStyle = theme.textSecondary
-  ctx.font = '11px -apple-system, BlinkMacSystemFont, sans-serif'
+  ctx.font = theme.keyStyle === 'pixel' ? `700 10px ${theme.fontMono}` : `11px ${theme.fontUi}`
   ctx.textBaseline = 'middle'
   const firstBar = Math.max(0, Math.floor(visible.startTick / TICKS_PER_BAR))
   const lastBar = Math.min(project.bars - 1, Math.ceil(visible.endTick / TICKS_PER_BAR))
@@ -237,9 +424,16 @@ function drawRuler(params: PianoRollRenderParams, visible: VisibleBounds, phView
 
   if (phViewX >= KEY_COL_WIDTH && phViewX <= viewW) {
     ctx.fillStyle = theme.playheadColor
-    ctx.beginPath()
-    ctx.arc(phViewX, RULER_HEIGHT - 5, 3.5, 0, Math.PI * 2)
-    ctx.fill()
+    if (theme.playheadCap === 'pixel') {
+      const px = Math.round(phViewX)
+      ctx.fillRect(px - 4, RULER_HEIGHT - 9, 8, 5)
+      ctx.fillRect(px - 2, RULER_HEIGHT - 4, 4, 2)
+      ctx.fillRect(px - 1, RULER_HEIGHT - 2, 2, 2)
+    } else {
+      ctx.beginPath()
+      ctx.arc(phViewX, RULER_HEIGHT - 5, 3.5, 0, Math.PI * 2)
+      ctx.fill()
+    }
   }
   ctx.restore()
 
@@ -289,11 +483,20 @@ export function renderPianoRollFrame(params: PianoRollRenderParams): void {
 
   if (phViewX >= KEY_COL_WIDTH && phViewX <= viewW) {
     ctx.strokeStyle = theme.playheadColor
-    ctx.lineWidth = 1.5
-    ctx.beginPath()
-    ctx.moveTo(phViewX, RULER_HEIGHT)
-    ctx.lineTo(phViewX, viewH)
-    ctx.stroke()
+    if (theme.playheadCap === 'pixel') {
+      const px = Math.round(phViewX)
+      ctx.lineWidth = 2
+      ctx.beginPath()
+      ctx.moveTo(px, RULER_HEIGHT)
+      ctx.lineTo(px, viewH)
+      ctx.stroke()
+    } else {
+      ctx.lineWidth = 1.5
+      ctx.beginPath()
+      ctx.moveTo(phViewX, RULER_HEIGHT)
+      ctx.lineTo(phViewX, viewH)
+      ctx.stroke()
+    }
   }
 
   ctx.restore()
