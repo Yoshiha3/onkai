@@ -187,12 +187,11 @@
         {
           "id": "cymbal",
           "label": "Cymbal",
-          "gainScale": 0.78,
+          "gainScale": 0.8,
           "noise": {
-            "source": "lfsr-metallic",
-            "clockFreq": 15000,
-            "followNoteDuration": true,
-            "decay": 0.55,
+            "source": "lfsr-normal",
+            "clockFreq": 16500,
+            "decay": 0.72,
             "gain": 0.65
           }
         }
@@ -306,9 +305,8 @@
           "gainScale": 0.78,
           "noise": {
             "source": "lfsr-metallic",
-            "clockFreq": 15000,
-            "followNoteDuration": true,
-            "decay": 0.55,
+            "clockFreq": 16500,
+            "decay": 0.72,
             "gain": 0.65
           }
         }
