@@ -218,8 +218,8 @@ npm run icons:generate
   2. バージョンに一致するタグを push（例: `git tag v0.3.0 && git push origin v0.3.0`）
   3. 3 OS のバイナリ・自動更新用メタデータ・`SHA256SUMS.txt` が添付された **Draft Release** が自動作成されるため、内容を確認して Publish します。
 
-> **トラブルシューティング（macOS・Node.js v26 + npm 11 環境）**
-> npm 11 のセキュリティ設定や `extract-zip` の挙動により、初回 `npm install` 後に Electron バイナリの展開が不完全になる場合があります。起動時に Electron バイナリのエラーが出る場合は、`~/Library/Caches/electron/` にダウンロードされた zip を `node_modules/electron/dist` へ手動展開（`unzip`）し、`node_modules/electron/path.txt` に `Electron.app/Contents/MacOS/Electron` を書き込むことで解消します。
+> **トラブルシューティング（Electron バイナリ未展開エラーが出る場合）**
+> Node.js v24.16+ / v26+ 環境における `extract-zip` / `yauzl` の互換性不具合は `package.json` の `overrides` で対策済みです。過去に不完全な状態でインストールされた `node_modules/electron` が残っている場合や、`postinstall` スクリプトがスキップされた場合は、`node_modules/electron/dist` を削除したうえで `npm install`（または `node node_modules/electron/install.js`）を実行すると解消します。
 
 ---
 
