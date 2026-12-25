@@ -9,9 +9,9 @@ Onkai は **「外側の UI・Electron ほど薄く、内側の純粋ドメイ�
 ```mermaid
 flowchart TD
     UI["UI Layer (src/renderer/components/)<br/>Home / Transport / TrackList / PianoRoll / Stage / Settings"]
-    App["Application Layer (src/renderer/)<br/>actions.ts / audioContext.ts / useProjectStore / themeTokens"]
+    App["Application Layer (src/renderer/)<br/>actions.ts / audioContext.ts / versionPreviewAudio.ts / useProjectStore / themeTokens"]
     Mod["Pluggable Modules<br/>codecs / persistence / audio / visualizers / packs / platform"]
-    Core["Domain Core (src/core/) — 外部依存ゼロ<br/>types / trackTypes / drumKits / musicMath / history / demoProject"]
+    Core["Domain Core (src/core/) — 外部依存ゼロ<br/>types / trackTypes / drumKits / musicMath / history / versions / demoProject"]
     OS["Electron Main & Preload<br/>ファイルI/O / プロジェクト管理 / パック読込 / 設定永続化"]
 
     UI --> App
@@ -28,15 +28,15 @@ flowchart TD
 
 | ディレクトリ                 | 責務                                                                                                                                           | 主なファイル                                                                                                                                                                                                                                                              |
 | :--------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `src/core/`                  | 音楽ドメイン型・トラック種別仕様・ドラムキット解決・時間計算・編集ロジック・Undo/Redo（React / Electron / Web Audio 非依存）                   | `types.ts`, `trackTypes.ts`, `drumKits.ts`, `musicMath.ts`, `history.ts`, `demoProject.ts`                                                                                                                                                                                |
-| `src/codecs/`                | プロジェクトの保存・読込フォーマット抽象（差し替え可能）                                                                                       | `types.ts`, `CodecRegistry.ts`, `SimpleJsonV1Codec.ts`                                                                                                                                                                                                                    |
+| `src/core/`                  | 音楽ドメイン型・トラック種別仕様・ドラムキット解決・時間計算・編集ロジック・Undo/Redo・バージョン管理（React / Electron / Web Audio 非依存）   | `types.ts`, `trackTypes.ts`, `drumKits.ts`, `musicMath.ts`, `history.ts`, `versions.ts`, `demoProject.ts`                                                                                                                                                                 |
+| `src/codecs/`                | プロジェクトの保存・読込フォーマット抽象（`onkai/v2` デフォルト＋`onkai/v1` 後方互換・差し替え可能）                                           | `types.ts`, `CodecRegistry.ts`, `SimpleJsonV2Codec.ts`, `SimpleJsonV1Codec.ts`, `validation.ts`                                                                                                                                                                           |
 | `src/persistence/`           | 保存方式（自動保存 / 手動保存）の差し替え可能な戦略モジュール                                                                                  | `types.ts`, `SaveStrategyRegistry.ts`, `DebouncedAutoSaveStrategy.ts`, `ManualSaveStrategy.ts`                                                                                                                                                                            |
 | `src/packs/`                 | JSONC パース・テーマ優先順位＆テクスチャマージ・曲ごとの音源パック解決＆不足検出・CSS/テクスチャ動的適用                                       | `jsonc.ts`, `packMerger.ts`, `packOrder.ts`, `themeApplier.ts`, `themeProtocol.ts`, `themeTextures.ts`                                                                                                                                                                    |
 | `src/audio/`                 | `BaseAudioContext` 共通設計の音源（標準・8bit DSP 波形）・レジストリ・単調増加スケジューラ・音声書き出し                                       | `scheduler.ts`, `AudioEngine.ts`, `VoiceRegistry.ts`, `AudioExporterRegistry.ts`, `voices/`, `exporters/`                                                                                                                                                                 |
 | `src/visualizers/`           | Stage Mode 描画プラグイン（隔離サンドボックスホスト・標準ビジュアライザ・プロトコル型）                                                        | `types.ts`, `sandboxProtocol.ts`, `sandbox/host.ts`, `builtins/`, `MinimalFlowRenderer.ts`, `StudioMonitorRenderer.ts`, `PixelStageRenderer.ts`                                                                                                                           |
 | `src/platform/`              | OS/ファイルI/O 抽象インターフェース・共有型安全 IPC 契約・アップデータ純粋ロジック（Electron / インメモリ実装）                                | `types.ts`, `ipcContract.ts`, `updater.ts`, `ElectronPlatformAdapter.ts`, `MemoryPlatformAdapter.ts`                                                                                                                                                                      |
 | `src/main/` & `src/preload/` | Electron Main プロセス・自動生成 IPC ブリッジ・機能別 IPC ハンドラ・パックアセット配信プロトコル・セキュリティ・アップデータ・永続化リポジトリ | `main/index.ts`, `main/ipc/`, `security.ts`, `pathSecurity.ts`, `packAssetProtocol.ts`, `themeProtocol.ts`, `visualizerProtocol.ts`, `updaterService.ts`, `updateDownloader.ts`, `projectRepository.ts`, `settingsRepository.ts`, `packRepository.ts`, `preload/index.ts` |
-| `src/renderer/`              | 薄い React UI・アプリ操作窓口・ショートカット定義・スライス分割された状態ストア                                                                | `App.tsx`, `actions.ts`, `shortcuts.ts`, `audioContext.ts`, `themeTokens.ts`, `store/useProjectStore.ts`, `store/slices/`, `components/`                                                                                                                                  |
+| `src/renderer/`              | 薄い React UI・アプリ操作窓口・ショートカット定義・バージョン試聴制御・スライス分割された状態ストア                                            | `App.tsx`, `actions.ts`, `shortcuts.ts`, `audioContext.ts`, `versionPreviewAudio.ts`, `themeTokens.ts`, `store/useProjectStore.ts`, `store/slices/`, `components/`                                                                                                        |
 
 ---
 
@@ -65,6 +65,13 @@ flowchart TD
 
 - テーマパックの画像・フォント（`onkai-theme://`）とビジュアライザパックのスクリプト・アセット（`onkai-vis://`）は、共通ヘルパー `src/main/packAssetProtocol.ts`（`servePackAsset` / `createPackDirectoryMap`）を経由して配信されます。
 - 読み込み済みパックディレクトリへの厳密な閉じ込め（`resolveSafePackAssetPath` によるパストラバーサル・シンボリックリンク防止）と拡張子ホワイトリスト検証を 1 箇所に集約しています。
+
+### 5. プロジェクトバージョン管理（`onkai/v2`）と個別試聴
+
+- 純粋ロジックを `src/core/versions.ts` に集約し、全プロジェクトは最低 1 つのバージョン（初期値 `バージョン 1`）と `activeVersionId` を保持します。
+- デフォルト保存形式は `SimpleJsonV2Codec`（`onkai/v2`）で全バージョンを `versions[]` 配列に格納します。`SimpleJsonV1Codec`（`onkai/v1` / `tone-bone/v1`）も `CodecRegistry` に登録したまま維持しているため、既存ファイルは読み込み時に自動で `バージョン 1` へ正規化されます。
+- 編集時の Undo / Redo は現在アクティブなバージョンの曲データのみを巻き戻し、他バージョンの名前変更・削除状態は維持します（現在開いているバージョン自体は削除不可）。
+- バージョン一覧モーダルでの個別試聴は `src/renderer/versionPreviewAudio.ts`（`VersionPreviewController`）が本編の `AudioEngine` とは独立したインスタンスで排他制御・シーク再生を行います。
 
 ---
 
