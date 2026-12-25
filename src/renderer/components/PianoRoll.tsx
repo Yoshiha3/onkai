@@ -10,8 +10,10 @@ import {
   clampPxPerBeat,
   computeAnchoredScrollLeft,
   computePinchZoomPxPerBeat,
+  computePlayheadFollowStep,
   computeScrollLeftForTick,
   createPianoRollMetrics,
+  hasManualHorizontalScroll,
   SYNTH_MAX_PITCH,
   SYNTH_ROW_HEIGHT,
   ZOOM_BUTTON_STEP
@@ -55,6 +57,8 @@ export function PianoRoll() {
   const themeRef = useRef<ThemeTokens>(readThemeTokens())
   const texturesRef = useRef<PianoRollTextureSet>(EMPTY_PIANO_ROLL_TEXTURES)
   const pendingScrollLeftRef = useRef<number | null>(null)
+  const followPlayheadRef = useRef(isPlaying)
+  const lastFollowScrollLeftRef = useRef<number | null>(null)
   const rafIdRef = useRef<number | null>(null)
   const isPlayingRef = useRef(isPlaying)
   isPlayingRef.current = isPlaying
@@ -102,10 +106,17 @@ export function PianoRoll() {
   useLayoutEffect(() => {
     const el = scrollRef.current
     if (!el || pendingScrollLeftRef.current === null) return
+    lastFollowScrollLeftRef.current = null
     el.scrollLeft = pendingScrollLeftRef.current
     pendingScrollLeftRef.current = null
     projectStore.getState().setPianoRollScroll({ left: el.scrollLeft, top: el.scrollTop })
   }, [pxPerBeat])
+
+  // Clear expected scroll position when timeline width changes so browser clamping is not treated as manual scroll
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset expected follow scroll when content width changes
+  useLayoutEffect(() => {
+    lastFollowScrollLeftRef.current = null
+  }, [metrics.contentWidth])
 
   // Observe visible viewport size so Canvas never grows with bar count
   useEffect(() => {
@@ -114,6 +125,7 @@ export function PianoRoll() {
     const updateSize = (): void => {
       const w = Math.max(1, el.clientWidth)
       const h = Math.max(1, el.clientHeight)
+      lastFollowScrollLeftRef.current = null
       setViewport((prev) =>
         prev.width === w && prev.height === h ? prev : { width: w, height: h }
       )
@@ -131,6 +143,15 @@ export function PianoRoll() {
     const el = scrollRef.current
     if (!el) return
     const onScroll = (): void => {
+      if (
+        isPlayingRef.current &&
+        followPlayheadRef.current &&
+        lastFollowScrollLeftRef.current !== null &&
+        hasManualHorizontalScroll(el.scrollLeft, lastFollowScrollLeftRef.current)
+      ) {
+        followPlayheadRef.current = false
+        lastFollowScrollLeftRef.current = null
+      }
       projectStore.getState().setPianoRollScroll({ left: el.scrollLeft, top: el.scrollTop })
       scheduleDraw()
     }
@@ -208,6 +229,7 @@ export function PianoRoll() {
   useLayoutEffect(() => {
     const el = scrollRef.current
     if (!el) return
+    lastFollowScrollLeftRef.current = null
     const state = projectStore.getState()
     if (state.pendingScrollToPlayhead) {
       state.consumeScrollToPlayhead()
@@ -232,6 +254,14 @@ export function PianoRoll() {
     projectStore.getState().setPianoRollScroll({ left: el.scrollLeft, top: el.scrollTop })
   }, [selectedTrackId, isDrum, currentFilePath])
 
+  // Re-enable continuous playhead follow whenever playback starts
+  useEffect(() => {
+    if (isPlaying) {
+      followPlayheadRef.current = true
+    }
+    lastFollowScrollLeftRef.current = null
+  }, [isPlaying])
+
   // On-demand rendering when idle; continuous rAF loop only while playing
   useEffect(() => {
     const drawFrame = (): void => {
@@ -251,6 +281,31 @@ export function PianoRoll() {
       if (!ctx) return
 
       const session = interaction.sessionRef.current
+      const playheadTick = audioEngine.getCurrentTick()
+      const playing = audioEngine.getIsPlaying()
+
+      if (playing && followPlayheadRef.current) {
+        const followStep = computePlayheadFollowStep({
+          isFollowing: followPlayheadRef.current,
+          isDragging: session.drag.kind !== 'none',
+          currentScrollLeft: scrollEl.scrollLeft,
+          lastFollowScrollLeft: lastFollowScrollLeftRef.current,
+          tick: playheadTick,
+          pxPerTick: metrics.pxPerTick,
+          viewWidth: viewport.width,
+          contentWidth: metrics.contentWidth
+        })
+        followPlayheadRef.current = followStep.isFollowing
+        if (followStep.nextScrollLeft !== null) {
+          if (scrollEl.scrollLeft !== followStep.nextScrollLeft) {
+            scrollEl.scrollLeft = followStep.nextScrollLeft
+          }
+          lastFollowScrollLeftRef.current = scrollEl.scrollLeft
+        } else {
+          lastFollowScrollLeftRef.current = null
+        }
+      }
+
       ctx.save()
       ctx.scale(dpr, dpr)
       renderPianoRollFrame({
@@ -265,8 +320,8 @@ export function PianoRoll() {
         notesToDraw: session.previewNotes ?? track.notes,
         selectedNoteIds,
         gridDivision,
-        playheadTick: audioEngine.getCurrentTick(),
-        isPlaying: audioEngine.getIsPlaying(),
+        playheadTick,
+        isPlaying: playing,
         marquee: session.marquee,
         theme: themeRef.current,
         textures: texturesRef.current,

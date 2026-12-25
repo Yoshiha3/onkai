@@ -24,6 +24,7 @@ export const PINCH_ZOOM_SENSITIVITY = 0.008
 export const AUTO_SCROLL_EDGE_PX = 36
 export const AUTO_SCROLL_MAX_SPEED_PX = 18
 export const PLAYHEAD_ANCHOR_RATIO = 0.28
+export const PLAYHEAD_MANUAL_SCROLL_TOLERANCE_PX = 2
 
 export function computePinchZoomPxPerBeat(currentPxPerBeat: number, deltaY: number): number {
   const factor = Math.exp(-deltaY * PINCH_ZOOM_SENSITIVITY)
@@ -58,6 +59,46 @@ export function computeScrollLeftForTick(params: {
   const gridWidth = Math.max(0, viewWidth - KEY_COL_WIDTH)
   const target = Math.max(0, tick) * pxPerTick - gridWidth * anchorRatio
   return clamp(Math.round(target), 0, maxScrollLeft)
+}
+
+export function hasManualHorizontalScroll(
+  actualScrollLeft: number,
+  expectedScrollLeft: number,
+  tolerancePx = PLAYHEAD_MANUAL_SCROLL_TOLERANCE_PX
+): boolean {
+  return Math.abs(actualScrollLeft - expectedScrollLeft) > tolerancePx
+}
+
+export function computePlayheadFollowStep(params: {
+  isFollowing: boolean
+  isDragging: boolean
+  currentScrollLeft: number
+  lastFollowScrollLeft: number | null
+  tick: number
+  pxPerTick: number
+  viewWidth: number
+  contentWidth: number
+  anchorRatio?: number
+}): { isFollowing: boolean; nextScrollLeft: number | null } {
+  if (!params.isFollowing || params.isDragging) {
+    return { isFollowing: false, nextScrollLeft: null }
+  }
+  if (
+    params.lastFollowScrollLeft !== null &&
+    hasManualHorizontalScroll(params.currentScrollLeft, params.lastFollowScrollLeft)
+  ) {
+    return { isFollowing: false, nextScrollLeft: null }
+  }
+  return {
+    isFollowing: true,
+    nextScrollLeft: computeScrollLeftForTick({
+      tick: params.tick,
+      pxPerTick: params.pxPerTick,
+      viewWidth: params.viewWidth,
+      contentWidth: params.contentWidth,
+      anchorRatio: params.anchorRatio
+    })
+  }
 }
 
 function computeAxisEdgeDelta(pos: number, lowEdge: number, highEdge: number): number {

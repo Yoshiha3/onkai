@@ -6,15 +6,18 @@ import {
   computeAnchoredScrollLeft,
   computeEdgeAutoScrollDelta,
   computePinchZoomPxPerBeat,
+  computePlayheadFollowStep,
   computeScrollLeftForTick,
   computeVisibleBounds,
   contentXToTick,
   contentYToPitch,
   createPianoRollMetrics,
+  hasManualHorizontalScroll,
   hitTestNote,
   KEY_COL_WIDTH,
   MAX_PX_PER_BEAT,
   MIN_PX_PER_BEAT,
+  PLAYHEAD_MANUAL_SCROLL_TOLERANCE_PX,
   pitchToContentY,
   RULER_HEIGHT,
   SYNTH_MAX_PITCH,
@@ -149,5 +152,100 @@ describe('pianoRollGeometry', () => {
         contentWidth: metrics.contentWidth
       })
     ).toBe(0)
+  })
+
+  it('tracks continuous playhead follow and suspends on manual horizontal scroll or drag', () => {
+    const metrics = createPianoRollMetrics(false, 16, 80)
+    const viewWidth = 1000
+    const midTick = 8 * 1920
+    const expectedMidScroll = computeScrollLeftForTick({
+      tick: midTick,
+      pxPerTick: metrics.pxPerTick,
+      viewWidth,
+      contentWidth: metrics.contentWidth
+    })
+
+    // Tolerance ignores tiny sub-pixel / vertical-swipe jitter, but catches intentional horizontal scroll
+    expect(hasManualHorizontalScroll(100, 100)).toBe(false)
+    expect(hasManualHorizontalScroll(100 + PLAYHEAD_MANUAL_SCROLL_TOLERANCE_PX, 100)).toBe(false)
+    expect(hasManualHorizontalScroll(100 + PLAYHEAD_MANUAL_SCROLL_TOLERANCE_PX + 1, 100)).toBe(true)
+
+    // Initial playback frame snaps to playhead even if viewport was scrolled elsewhere
+    const initial = computePlayheadFollowStep({
+      isFollowing: true,
+      isDragging: false,
+      currentScrollLeft: 2000,
+      lastFollowScrollLeft: null,
+      tick: 0,
+      pxPerTick: metrics.pxPerTick,
+      viewWidth,
+      contentWidth: metrics.contentWidth
+    })
+    expect(initial).toEqual({ isFollowing: true, nextScrollLeft: 0 })
+
+    // Normal continuous follow tolerates tiny scroll jitter and tracks mid-song position
+    const continued = computePlayheadFollowStep({
+      isFollowing: true,
+      isDragging: false,
+      currentScrollLeft: 100 + PLAYHEAD_MANUAL_SCROLL_TOLERANCE_PX,
+      lastFollowScrollLeft: 100,
+      tick: midTick,
+      pxPerTick: metrics.pxPerTick,
+      viewWidth,
+      contentWidth: metrics.contentWidth
+    })
+    expect(continued).toEqual({ isFollowing: true, nextScrollLeft: expectedMidScroll })
+
+    // Wrapping back to tick 0 on loop follows back to start
+    const looped = computePlayheadFollowStep({
+      isFollowing: true,
+      isDragging: false,
+      currentScrollLeft: expectedMidScroll,
+      lastFollowScrollLeft: expectedMidScroll,
+      tick: 0,
+      pxPerTick: metrics.pxPerTick,
+      viewWidth,
+      contentWidth: metrics.contentWidth
+    })
+    expect(looped).toEqual({ isFollowing: true, nextScrollLeft: 0 })
+
+    // Manual horizontal scroll suspends follow
+    const manualScroll = computePlayheadFollowStep({
+      isFollowing: true,
+      isDragging: false,
+      currentScrollLeft: expectedMidScroll + 40,
+      lastFollowScrollLeft: expectedMidScroll,
+      tick: midTick + 120,
+      pxPerTick: metrics.pxPerTick,
+      viewWidth,
+      contentWidth: metrics.contentWidth
+    })
+    expect(manualScroll).toEqual({ isFollowing: false, nextScrollLeft: null })
+
+    // Starting an edit drag suspends follow
+    const dragging = computePlayheadFollowStep({
+      isFollowing: true,
+      isDragging: true,
+      currentScrollLeft: expectedMidScroll,
+      lastFollowScrollLeft: expectedMidScroll,
+      tick: midTick + 120,
+      pxPerTick: metrics.pxPerTick,
+      viewWidth,
+      contentWidth: metrics.contentWidth
+    })
+    expect(dragging).toEqual({ isFollowing: false, nextScrollLeft: null })
+
+    // Already suspended stays suspended until caller re-enables on playback restart
+    const suspended = computePlayheadFollowStep({
+      isFollowing: false,
+      isDragging: false,
+      currentScrollLeft: expectedMidScroll,
+      lastFollowScrollLeft: null,
+      tick: midTick + 240,
+      pxPerTick: metrics.pxPerTick,
+      viewWidth,
+      contentWidth: metrics.contentWidth
+    })
+    expect(suspended).toEqual({ isFollowing: false, nextScrollLeft: null })
   })
 })
