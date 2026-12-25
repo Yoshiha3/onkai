@@ -92,27 +92,37 @@ export class WavExporter implements AudioExporter {
   async export(project: Project, instruments: readonly InstrumentDef[]): Promise<Uint8Array> {
     const sampleRate = 44100
     const totalTicks = project.bars * TICKS_PER_BAR
+    const songDurationSec = ticksToSeconds(totalTicks, project.bpm)
     const scheduled = collectScheduledNotes({ ...project, loopEnabled: false }, 0, totalTicks)
     const instrumentById = new Map(instruments.map((inst) => [inst.id, inst]))
 
-    let renderDurationSec = ticksToSeconds(totalTicks, project.bpm) + MIN_EXPORT_TAIL_SEC
+    let renderDurationSec = project.loopEnabled
+      ? songDurationSec
+      : songDurationSec + MIN_EXPORT_TAIL_SEC
     const triggerItems = scheduled.flatMap((item) => {
       const instrument = instrumentById.get(item.track.instrumentId)
       if (!instrument) return []
       const startTime = ticksToSeconds(item.absTick, project.bpm)
       const durationSeconds = computeNoteDurationSeconds(item.note.durationTick, project.bpm)
-      const tailSec = estimateVoiceTailSeconds(item.track.type, item.note.pitch, instrument)
-      const noteEndSec =
-        item.track.type === 'drum'
-          ? startTime + Math.max(durationSeconds, tailSec)
-          : startTime + durationSeconds + tailSec
-      if (noteEndSec > renderDurationSec) {
-        renderDurationSec = noteEndSec
+      if (!project.loopEnabled) {
+        const tailSec = estimateVoiceTailSeconds(item.track.type, item.note.pitch, instrument)
+        const noteEndSec =
+          item.track.type === 'drum'
+            ? startTime + Math.max(durationSeconds, tailSec)
+            : startTime + durationSeconds + tailSec
+        if (noteEndSec > renderDurationSec) {
+          renderDurationSec = noteEndSec
+        }
       }
       return [{ track: item.track, note: item.note, instrument, startTime, durationSeconds }]
     })
 
-    const frameCount = Math.ceil(renderDurationSec * sampleRate)
+    const frameCount = Math.max(
+      1,
+      project.loopEnabled
+        ? Math.round(renderDurationSec * sampleRate)
+        : Math.ceil(renderDurationSec * sampleRate)
+    )
     const offline = new OfflineAudioContext(2, frameCount, sampleRate)
     const masterGain = offline.createGain()
     masterGain.gain.value = MASTER_GAIN

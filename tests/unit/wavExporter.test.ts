@@ -1,5 +1,12 @@
-import { describe, expect, it } from 'vitest'
-import { encodePcmChannelsToWav } from '@audio/exporters/WavExporter'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { encodePcmChannelsToWav, WavExporter } from '@audio/exporters/WavExporter'
+import type { AudioVoice } from '@audio/types'
+import { VoiceRegistry } from '@audio/VoiceRegistry'
+import { PPQN, TICKS_PER_BAR, type InstrumentDef, type Project } from '@core/types'
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
 
 describe('encodePcmChannelsToWav', () => {
   it('writes a valid 16-bit stereo PCM WAV header and non-silent audio payload', () => {
@@ -41,5 +48,110 @@ describe('encodePcmChannelsToWav', () => {
     }
     expect(maxAbs).toBeGreaterThan(10000)
     expect(maxAbs).toBeLessThanOrEqual(32767)
+  })
+})
+
+describe('WavExporter', () => {
+  const instruments: InstrumentDef[] = [
+    {
+      id: 'long-pad',
+      name: 'Long Pad',
+      type: 'synth',
+      synth: {
+        waveform: 'sine',
+        attack: 0.01,
+        decay: 0.1,
+        sustain: 0.8,
+        release: 1.5
+      }
+    }
+  ]
+
+  function stubOfflineAudioContext() {
+    const capturedLengths: number[] = []
+    const fakeGain = { gain: { value: 0 }, connect: vi.fn() }
+    const OfflineAudioContextMock = vi.fn(
+      (channels: number, length: number, sampleRate: number) => {
+        capturedLengths.push(length)
+        return {
+          destination: {},
+          createGain: vi.fn(() => fakeGain),
+          startRendering: vi.fn(async () => ({
+            numberOfChannels: channels,
+            sampleRate,
+            getChannelData: () => new Float32Array(length)
+          }))
+        }
+      }
+    )
+    vi.stubGlobal('OfflineAudioContext', OfflineAudioContextMock)
+    return capturedLengths
+  }
+
+  function createExporter(): WavExporter {
+    const voiceRegistry = new VoiceRegistry()
+    const silentSynth: AudioVoice = { type: 'synth', trigger: vi.fn() }
+    const silentDrum: AudioVoice = { type: 'drum', trigger: vi.fn() }
+    voiceRegistry.register(silentSynth, true)
+    voiceRegistry.register(silentDrum)
+    return new WavExporter(voiceRegistry)
+  }
+
+  function createTestProject(loopEnabled: boolean, bpm = 120, withLongTailNote = true): Project {
+    return {
+      title: 'Export Tail Test',
+      bpm,
+      bars: 1,
+      loopEnabled,
+      tracks: [
+        {
+          id: 't1',
+          name: 'Pad',
+          type: 'synth',
+          instrumentId: 'long-pad',
+          colorIndex: 0,
+          volume: 0.8,
+          muted: false,
+          solo: false,
+          notes: withLongTailNote
+            ? [
+                {
+                  id: 'n1',
+                  pitch: 60,
+                  startTick: TICKS_PER_BAR - PPQN,
+                  durationTick: PPQN,
+                  velocity: 0.8
+                }
+              ]
+            : []
+        }
+      ]
+    }
+  }
+
+  it('exports exact song length with no trailing tail when loopEnabled is true', async () => {
+    const capturedLengths = stubOfflineAudioContext()
+    const exporter = createExporter()
+
+    // 1 bar at 120 BPM = 2.0s -> 88,200 frames even with a 1.5s release note at the end
+    await exporter.export(createTestProject(true, 120, true), instruments)
+    expect(capturedLengths[0]).toBe(88200)
+
+    // Non-integer frame count (1 bar at 130 BPM = 240 / 130 s) uses Math.round
+    await exporter.export(createTestProject(true, 130, true), instruments)
+    expect(capturedLengths[1]).toBe(Math.round((240 / 130) * 44100))
+  })
+
+  it('preserves trailing tail and minimum export tail when loopEnabled is false', async () => {
+    const capturedLengths = stubOfflineAudioContext()
+    const exporter = createExporter()
+
+    // Without notes: song (2.0s) + MIN_EXPORT_TAIL_SEC (0.8s) = 2.8s
+    await exporter.export(createTestProject(false, 120, false), instruments)
+    expect(capturedLengths[0]).toBe(Math.ceil(2.8 * 44100))
+
+    // With long-release note ending at bar end (2.0s) + tail (1.5 + 0.05 = 1.55s) = 3.55s
+    await exporter.export(createTestProject(false, 120, true), instruments)
+    expect(capturedLengths[1]).toBe(Math.ceil(3.55 * 44100))
   })
 })
