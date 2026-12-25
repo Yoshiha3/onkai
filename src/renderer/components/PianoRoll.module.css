@@ -88,13 +88,6 @@
   white-space: nowrap;
 }
 
-.versionCount {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  color: var(--text-muted);
-  flex-shrink: 0;
-}
-
 .hintBtn {
   min-width: 24px;
   font-weight: 600;

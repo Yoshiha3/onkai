@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { resolveDrumLanes, resolveTrackMaxPitch } from '@core/drumKits'
 import { getTrackTypeSpec, TRACK_TYPE_SPECS } from '@core/trackTypes'
-import { ensureProjectVersions, getActiveVersion } from '@core/versions'
+import { getActiveVersion } from '@core/versions'
 import { audioEngine } from '../audioContext'
 import { projectStore, useProjectStore } from '../store/useProjectStore'
 import { readThemeTokens, type ThemeTokens } from '../themeTokens'
@@ -72,9 +72,7 @@ export function PianoRoll() {
     })
   }, [])
 
-  const normalizedVersions = useMemo(() => ensureProjectVersions(project), [project])
-  const activeVersion = useMemo(() => getActiveVersion(normalizedVersions), [normalizedVersions])
-  const versionCount = normalizedVersions.versions.length
+  const activeVersion = useMemo(() => getActiveVersion(project), [project])
 
   const track = project.tracks.find((t) => t.id === selectedTrackId) ?? project.tracks[0]
   const trackSpec = track ? getTrackTypeSpec(track.type) : TRACK_TYPE_SPECS.synth
@@ -450,7 +448,6 @@ export function PianoRoll() {
             data-testid="version-list-open-btn"
           >
             <span className={styles.versionBtnName}>{activeVersion.name}</span>
-            {versionCount > 1 && <span className={styles.versionCount}>{versionCount}</span>}
           </button>
           <button
             type="button"
