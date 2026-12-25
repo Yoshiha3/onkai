@@ -1,6 +1,8 @@
 import { resolve } from 'path'
 import { describe, expect, it } from 'vitest'
 import { createDefaultCodecRegistry } from '@codecs/CodecRegistry'
+import { SimpleJsonV1Codec } from '@codecs/SimpleJsonV1Codec'
+import { createDemoProject } from '@core/demoProject'
 import { getGridTickStep } from '@core/musicMath'
 import { MemoryPlatformAdapter } from '@platform/MemoryPlatformAdapter'
 import { createProjectStore } from '@renderer/store/useProjectStore'
@@ -275,5 +277,42 @@ describe('Store + Codec + Platform + Pack Integration Workflow', () => {
     expect(savedSettings.saveMode).toBe('manual')
     expect(savedSettings.activeThemePackIds).toEqual(['minimal-light', 'minimal-dark'])
     expect(appliedBgs).toEqual(['#f6f7f9', '#16191f'])
+  })
+
+  it('migrates legacy onkai/v1 files to versions on load and persists multi-version onkai/v2 round-trip', async () => {
+    const platform = new MemoryPlatformAdapter()
+    const v1Raw = new SimpleJsonV1Codec().encode({ ...createDemoProject(), title: 'Legacy Song' })
+    const summary = await platform.createWorkspaceProject('Legacy Song', v1Raw)
+
+    const store = createProjectStore({
+      platform,
+      codecs: createDefaultCodecRegistry()
+    })
+    await store.getState().initialize()
+
+    expect(await store.getState().openWorkspaceProject(summary.filePath)).toBe(true)
+    expect(store.getState().project.versions).toHaveLength(1)
+    expect(store.getState().project.versions?.[0].name).toBe('バージョン 1')
+    const v1Id = store.getState().project.activeVersionId!
+
+    // Duplicate into version 2, edit BPM, and save as onkai/v2
+    expect(store.getState().createProjectVersion('サビ別案')).toBe(true)
+    const v2Id = store.getState().project.activeVersionId!
+    store.getState().setBpm(144)
+    expect(await store.getState().saveProject()).toBe(true)
+    expect(platform.lastSavedProjectContent).toContain('"format": "onkai/v2"')
+
+    // Reopen in a fresh store -> resumes from version 2 and keeps version 1 intact
+    const reopened = createProjectStore({
+      platform,
+      codecs: createDefaultCodecRegistry()
+    })
+    expect(await reopened.getState().openWorkspaceProject(summary.filePath)).toBe(true)
+    expect(reopened.getState().project.activeVersionId).toBe(v2Id)
+    expect(reopened.getState().project.bpm).toBe(144)
+    expect(reopened.getState().project.versions).toHaveLength(2)
+
+    expect(reopened.getState().switchProjectVersion(v1Id)).toBe(true)
+    expect(reopened.getState().project.bpm).toBe(112)
   })
 })
