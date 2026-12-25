@@ -22,6 +22,9 @@ export function createUiSlice(
     viewMode: 'home',
     settingsOpen: false,
     settingsInitialTab: null,
+    versionsModalOpen: false,
+    createVersionModalOpen: false,
+    hintsModalOpen: false,
     isPlaying: false,
     statusMessage: null,
     selectedHomeProjectPath: null,
@@ -49,6 +52,13 @@ export function createUiSlice(
     setViewMode: (viewMode) =>
       set((s) => ({
         viewMode,
+        ...(viewMode !== 'edit'
+          ? {
+              versionsModalOpen: false,
+              createVersionModalOpen: false,
+              hintsModalOpen: false
+            }
+          : {}),
         pendingScrollToPlayhead:
           s.viewMode === 'stage' && viewMode === 'edit' ? true : s.pendingScrollToPlayhead
       })),
@@ -57,6 +67,9 @@ export function createUiSlice(
         settingsOpen,
         settingsInitialTab: settingsOpen ? (initialTabId ?? null) : null
       }),
+    setVersionsModalOpen: (versionsModalOpen) => set({ versionsModalOpen }),
+    setCreateVersionModalOpen: (createVersionModalOpen) => set({ createVersionModalOpen }),
+    setHintsModalOpen: (hintsModalOpen) => set({ hintsModalOpen }),
     setGridDivision: (gridDivision) => set({ gridDivision }),
     setPxPerBeat: (pxPerBeat) => set({ pxPerBeat: clampPxPerBeat(pxPerBeat) }),
     setPianoRollToolMode: (pianoRollToolMode) => set({ pianoRollToolMode }),

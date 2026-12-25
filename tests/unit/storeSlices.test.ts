@@ -492,6 +492,55 @@ describe('Store Slices: projectSlice', () => {
     store.getState().undo()
     expect(store.getState().project.tracks[0].volume).toBe(initialTracks[0].volume)
   })
+
+  it('creates, switches, renames, and deletes project versions while preserving version roster across Undo/Redo', () => {
+    const store = createProjectStore({
+      platform: new MemoryPlatformAdapter(),
+      codecs: createDefaultCodecRegistry()
+    })
+
+    const initialVersionId = store.getState().project.activeVersionId!
+    expect(store.getState().project.versions).toHaveLength(1)
+    store.getState().setBpm(124)
+
+    // Duplicate into version 2 and edit it independently
+    expect(store.getState().createProjectVersion('アレンジ案')).toBe(true)
+    const v2Id = store.getState().project.activeVersionId!
+    expect(v2Id).not.toBe(initialVersionId)
+    expect(store.getState().project.versions).toHaveLength(2)
+    expect(store.getState().canUndo()).toBe(false)
+
+    store.getState().setBpm(148)
+    expect(store.getState().project.bpm).toBe(148)
+
+    // Active version cannot be deleted
+    expect(store.getState().deleteProjectVersion(v2Id)).toBe(false)
+
+    // Renaming inactive version and undoing active edit must NOT revert the rename
+    expect(store.getState().renameProjectVersion(initialVersionId, '原案')).toBe(true)
+    store.getState().undo()
+    expect(store.getState().project.bpm).toBe(124)
+    expect(store.getState().project.versions?.find((v) => v.id === initialVersionId)?.name).toBe(
+      '原案'
+    )
+
+    // Redo restores v2 edit while still keeping v1 renamed
+    store.getState().redo()
+    expect(store.getState().project.bpm).toBe(148)
+    expect(store.getState().project.versions?.find((v) => v.id === initialVersionId)?.name).toBe(
+      '原案'
+    )
+
+    // Switch back to v1 -> restores v1 BPM and resets Undo stack
+    expect(store.getState().switchProjectVersion(initialVersionId)).toBe(true)
+    expect(store.getState().project.bpm).toBe(124)
+    expect(store.getState().canUndo()).toBe(false)
+
+    // Now v2 is inactive and can be deleted cleanly
+    expect(store.getState().deleteProjectVersion(v2Id)).toBe(true)
+    expect(store.getState().project.versions).toHaveLength(1)
+    expect(store.getState().project.activeVersionId).toBe(initialVersionId)
+  })
 })
 
 describe('Store Slices: workspaceSlice error handling & fallbacks', () => {
@@ -628,8 +677,10 @@ describe('Store Slices: workspaceSlice error handling & fallbacks', () => {
       tracks: []
     }
     const loadedEmpty = buildLoadedProjectState(empty, null)
-    expect(loadedEmpty.project).toBe(empty)
-    expect(loadedEmpty.history.present).toBe(empty)
+    expect(loadedEmpty.project).toMatchObject(empty)
+    expect(loadedEmpty.project.activeVersionId).toBe('version-1')
+    expect(loadedEmpty.project.versions).toHaveLength(1)
+    expect(loadedEmpty.history.present).toBe(loadedEmpty.project)
     expect(loadedEmpty.history.past).toEqual([])
     expect(loadedEmpty.selectedTrackId).toBe('')
     expect(loadedEmpty.selectedNoteIds).toEqual([])
@@ -640,6 +691,9 @@ describe('Store Slices: workspaceSlice error handling & fallbacks', () => {
     expect(loadedEmpty.currentFilePath).toBeNull()
     expect(loadedEmpty.isDirty).toBe(false)
     expect(loadedEmpty.viewMode).toBe('edit')
+    expect(loadedEmpty.versionsModalOpen).toBe(false)
+    expect(loadedEmpty.createVersionModalOpen).toBe(false)
+    expect(loadedEmpty.hintsModalOpen).toBe(false)
 
     const withTrack = {
       ...empty,

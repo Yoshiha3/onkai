@@ -84,6 +84,16 @@ function isSelectedTrackMelodic(state: ProjectStoreState): boolean {
   return Boolean(track && getTrackTypeSpec(track.type).pitchDomain === 'melodic')
 }
 
+function hasOpenOverlay(state: ProjectStoreState): boolean {
+  return Boolean(
+    state.unsavedPrompt ||
+      state.settingsOpen ||
+      state.createVersionModalOpen ||
+      state.versionsModalOpen ||
+      state.hintsModalOpen
+  )
+}
+
 /**
  * Declarative global keyboard shortcut table.
  * Adding, remapping, or displaying shortcuts only requires editing this table.
@@ -96,10 +106,12 @@ export const SHORTCUT_BINDINGS = [
     keys: ['escape'],
     allowInOverlay: true,
     preventDefault: false,
-    when: ({ state }) =>
-      Boolean(state.unsavedPrompt || state.settingsOpen || state.viewMode === 'stage'),
+    when: ({ state }) => hasOpenOverlay(state) || state.viewMode === 'stage',
     run: ({ state }) => {
       if (state.unsavedPrompt) state.resolveLeaveDecision('cancel')
+      else if (state.createVersionModalOpen) state.setCreateVersionModalOpen(false)
+      else if (state.versionsModalOpen) state.setVersionsModalOpen(false)
+      else if (state.hintsModalOpen) state.setHintsModalOpen(false)
       else if (state.settingsOpen) state.setSettingsOpen(false)
       else if (state.viewMode === 'stage') state.setViewMode('edit')
     }
@@ -305,8 +317,7 @@ function matchesBinding(
   event: ShortcutKeyEvent,
   ctx: ShortcutContext
 ): boolean {
-  const overlayOrInput =
-    event.isTextInput || ctx.state.settingsOpen || Boolean(ctx.state.unsavedPrompt)
+  const overlayOrInput = event.isTextInput || hasOpenOverlay(ctx.state)
   if (overlayOrInput && !binding.allowInOverlay) return false
 
   if (binding.views !== 'any' && !binding.views.includes(ctx.state.viewMode)) {

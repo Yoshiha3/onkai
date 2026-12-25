@@ -67,12 +67,31 @@ describe('dispatchKeyboardShortcut', () => {
     expect(resolveSpy).toHaveBeenCalledWith('cancel')
     expect(setSettingsSpy).not.toHaveBeenCalled()
 
-    // 2. Settings modal closes next
-    store.setState({ unsavedPrompt: null, settingsOpen: true })
+    // 2. Version and hints modals close before settings and stage
+    store.setState({
+      unsavedPrompt: null,
+      createVersionModalOpen: true,
+      versionsModalOpen: true,
+      hintsModalOpen: true,
+      settingsOpen: true
+    })
+    dispatchKeyboardShortcut(keyEvent({ key: 'Escape' }), { state: store.getState(), actions })
+    expect(store.getState().createVersionModalOpen).toBe(false)
+    expect(store.getState().versionsModalOpen).toBe(true)
+
+    dispatchKeyboardShortcut(keyEvent({ key: 'Escape' }), { state: store.getState(), actions })
+    expect(store.getState().versionsModalOpen).toBe(false)
+    expect(store.getState().hintsModalOpen).toBe(true)
+
+    dispatchKeyboardShortcut(keyEvent({ key: 'Escape' }), { state: store.getState(), actions })
+    expect(store.getState().hintsModalOpen).toBe(false)
+    expect(setSettingsSpy).not.toHaveBeenCalled()
+
+    // 3. Settings modal closes next
     dispatchKeyboardShortcut(keyEvent({ key: 'Escape' }), { state: store.getState(), actions })
     expect(setSettingsSpy).toHaveBeenCalledWith(false)
 
-    // 3. Stage mode exits to edit
+    // 4. Stage mode exits to edit
     store.setState({ settingsOpen: false, viewMode: 'stage' })
     dispatchKeyboardShortcut(keyEvent({ key: 'Escape' }), { state: store.getState(), actions })
     expect(setViewSpy).toHaveBeenCalledWith('edit')

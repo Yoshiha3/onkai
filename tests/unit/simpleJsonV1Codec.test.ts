@@ -110,7 +110,10 @@ describe('SimpleJsonV1Codec & CodecRegistry', () => {
     registry.register(customCodec)
 
     const demo = createDemoProject()
-    const v1Raw = registry.encodeDefault(demo)
+    const defaultRaw = registry.encodeDefault(demo)
+    expect(registry.decodeAuto(defaultRaw).codecId).toBe('simple-json-v2')
+
+    const v1Raw = new SimpleJsonV1Codec().encode(demo)
     expect(registry.decodeAuto(v1Raw).codecId).toBe('simple-json-v1')
 
     const v2Raw = customCodec.encode(demo)
@@ -124,25 +127,28 @@ describe('SimpleJsonV1Codec & CodecRegistry', () => {
     expect(registry.getDefaultExtension()).toBe('json')
     expect(registry.getAllExtensions()).toEqual(['json'])
     expect(registry.getFileFilters()).toEqual([
-      { name: 'Onkai Project (.json)', extensions: ['json'] }
+      { name: 'All Supported Projects', extensions: ['json'] },
+      { name: 'Onkai Project (.json)', extensions: ['json'] },
+      { name: 'Onkai Project v1 (.json)', extensions: ['json'] }
     ])
 
-    const v2: ProjectCodec = {
-      id: 'v2',
-      label: 'Onkai v2 (.ok2)',
-      extensions: ['.OK2', 'json'],
+    const custom: ProjectCodec = {
+      id: 'v3',
+      label: 'Onkai v3 (.ok3)',
+      extensions: ['.OK3', 'json'],
       canDecode: () => false,
       encode: () => '',
       decode: () => createDemoProject()
     }
-    registry.register(v2, true)
+    registry.register(custom, true)
 
-    expect(registry.getDefaultExtension()).toBe('ok2')
-    expect(registry.getAllExtensions()).toEqual(['json', 'ok2'])
+    expect(registry.getDefaultExtension()).toBe('ok3')
+    expect(registry.getAllExtensions()).toEqual(['json', 'ok3'])
     expect(registry.getFileFilters()).toEqual([
-      { name: 'All Supported Projects', extensions: ['json', 'ok2'] },
+      { name: 'All Supported Projects', extensions: ['json', 'ok3'] },
       { name: 'Onkai Project (.json)', extensions: ['json'] },
-      { name: 'Onkai v2 (.ok2)', extensions: ['ok2', 'json'] }
+      { name: 'Onkai Project v1 (.json)', extensions: ['json'] },
+      { name: 'Onkai v3 (.ok3)', extensions: ['ok3', 'json'] }
     ])
   })
 })

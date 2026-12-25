@@ -1,3 +1,4 @@
+import { createDefaultCodecRegistry } from '@codecs/CodecRegistry'
 import {
   createDefaultAppSettings,
   type AppSettings,
@@ -26,29 +27,22 @@ function sanitizeFileName(raw: string): string {
   return cleaned.length > 0 ? cleaned : 'Untitled'
 }
 
+const defaultCodecRegistry = createDefaultCodecRegistry()
+
 function summarizeMemoryProject(
   filePath: string,
   entry: StoredMemoryProject
 ): ProjectSummary | null {
   try {
-    const parsed = JSON.parse(entry.content) as Record<string, unknown>
-    if (
-      (parsed.format !== 'onkai/v1' && parsed.format !== 'tone-bone/v1') ||
-      typeof parsed.title !== 'string' ||
-      typeof parsed.bpm !== 'number' ||
-      typeof parsed.bars !== 'number' ||
-      !Array.isArray(parsed.tracks)
-    ) {
-      return null
-    }
+    const { project } = defaultCodecRegistry.decodeAuto(entry.content)
     const parts = filePath.split('/')
     return {
       filePath,
       fileName: parts[parts.length - 1] ?? filePath,
-      title: parsed.title,
-      bpm: parsed.bpm,
-      bars: parsed.bars,
-      trackCount: parsed.tracks.length,
+      title: project.title,
+      bpm: project.bpm,
+      bars: project.bars,
+      trackCount: project.tracks.length,
       updatedAtMs: entry.updatedAtMs
     }
   } catch {

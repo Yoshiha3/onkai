@@ -2,6 +2,7 @@ import { createStore } from 'zustand/vanilla'
 import { useStore } from 'zustand'
 import { createDefaultCodecRegistry } from '@codecs/CodecRegistry'
 import { createDemoProject } from '@core/demoProject'
+import { ensureProjectVersions } from '@core/versions'
 import { createDefaultSaveStrategyRegistry } from '@persistence/SaveStrategyRegistry'
 import { ElectronPlatformAdapter } from '@platform/ElectronPlatformAdapter'
 import { createSliceRuntime } from './helpers'
@@ -35,7 +36,7 @@ export type {
 }
 
 export function createProjectStore(deps: ProjectStoreDeps) {
-  const initialProject = createDemoProject()
+  const initialProject = ensureProjectVersions(createDemoProject())
   const saveStrategies = deps.saveStrategies ?? createDefaultSaveStrategyRegistry()
 
   return createStore<ProjectStoreState>((set, get) => {

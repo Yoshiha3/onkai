@@ -8,6 +8,7 @@ import {
   type Project,
   type SoundPack
 } from '@core/types'
+import { ensureProjectVersions, syncActiveVersion } from '@core/versions'
 import {
   EMPTY_MERGED_TEXTURES,
   FALLBACK_VISUALIZER_PRESET,
@@ -61,16 +62,20 @@ export type LoadedProjectState = Pick<
   | 'currentFilePath'
   | 'isDirty'
   | 'viewMode'
+  | 'versionsModalOpen'
+  | 'createVersionModalOpen'
+  | 'hintsModalOpen'
 >
 
 export function buildLoadedProjectState(
   project: Project,
   filePath: string | null
 ): LoadedProjectState {
+  const normalized = ensureProjectVersions(project)
   return {
-    history: createHistory(project),
-    project,
-    selectedTrackId: project.tracks[0]?.id ?? '',
+    history: createHistory(normalized),
+    project: normalized,
+    selectedTrackId: normalized.tracks[0]?.id ?? '',
     selectedNoteIds: [],
     clipboardNotes: [],
     clipboardTrackType: null,
@@ -78,7 +83,10 @@ export function buildLoadedProjectState(
     pendingScrollToPlayhead: false,
     currentFilePath: filePath,
     isDirty: false,
-    viewMode: 'edit'
+    viewMode: 'edit',
+    versionsModalOpen: false,
+    createVersionModalOpen: false,
+    hintsModalOpen: false
   }
 }
 
@@ -129,7 +137,7 @@ export function createSliceRuntime(
 
   const commit = (updater: (prev: Project) => Project): void => {
     const state = get()
-    const nextProject = updater(state.project)
+    const nextProject = syncActiveVersion(updater(state.project))
     const nextHistory = pushHistory(state.history, nextProject)
     set({
       history: nextHistory,

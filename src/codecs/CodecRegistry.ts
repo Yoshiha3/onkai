@@ -1,5 +1,6 @@
 import type { Project } from '@core/types'
 import { SimpleJsonV1Codec } from './SimpleJsonV1Codec'
+import { SimpleJsonV2Codec } from './SimpleJsonV2Codec'
 import type { ProjectCodec } from './types'
 
 function normalizeExtension(ext: string): string {
@@ -89,6 +90,7 @@ export class CodecRegistry {
 
 export function createDefaultCodecRegistry(): CodecRegistry {
   const registry = new CodecRegistry()
-  registry.register(new SimpleJsonV1Codec(), true)
+  registry.register(new SimpleJsonV2Codec(), true)
+  registry.register(new SimpleJsonV1Codec())
   return registry
 }

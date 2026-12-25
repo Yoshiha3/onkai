@@ -54,6 +54,9 @@ export interface UiSlice {
   viewMode: ViewMode
   settingsOpen: boolean
   settingsInitialTab: SettingsTabId | null
+  versionsModalOpen: boolean
+  createVersionModalOpen: boolean
+  hintsModalOpen: boolean
   isPlaying: boolean
   statusMessage: string | null
   selectedHomeProjectPath: string | null
@@ -64,6 +67,9 @@ export interface UiSlice {
   resolveLeaveDecision(decision: LeaveDecision): void
   setViewMode(mode: ViewMode): void
   setSettingsOpen(open: boolean, initialTabId?: SettingsTabId): void
+  setVersionsModalOpen(open: boolean): void
+  setCreateVersionModalOpen(open: boolean): void
+  setHintsModalOpen(open: boolean): void
   setGridDivision(division: GridDivision): void
   setPxPerBeat(pxPerBeat: number): void
   setPianoRollToolMode(mode: PianoRollToolMode): void
@@ -128,6 +134,11 @@ export interface ProjectSlice {
   copySelectedNotes(): void
   pasteNotes(targetTick: number): number | null
   commitProjectSnapshot(nextProject: Project): void
+
+  createProjectVersion(name: string): boolean
+  switchProjectVersion(versionId: string): boolean
+  renameProjectVersion(versionId: string, name: string): boolean
+  deleteProjectVersion(versionId: string): boolean
 
   undo(): void
   redo(): void

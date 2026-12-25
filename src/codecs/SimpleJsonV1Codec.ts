@@ -31,7 +31,7 @@ interface SerializedProjectV1 {
 
 export class SimpleJsonV1Codec implements ProjectCodec {
   readonly id = 'simple-json-v1'
-  readonly label = 'Onkai Project (.json)'
+  readonly label = 'Onkai Project v1 (.json)'
   readonly extensions = ['json'] as const
 
   canDecode(raw: string): boolean {

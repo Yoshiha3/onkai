@@ -21,6 +21,13 @@ import {
   type Project,
   type Track
 } from '@core/types'
+import {
+  createDuplicatedVersion,
+  deleteProjectVersion as deleteProjectVersionCore,
+  renameProjectVersion as renameProjectVersionCore,
+  switchProjectVersion as switchProjectVersionCore,
+  syncActiveVersion
+} from '@core/versions'
 import { toggleProjectSoundPackRefs } from '@packs/packMerger'
 import { buildProjectSoundPatch, createId } from '../helpers'
 import type { ProjectSlice, SliceRuntime, StoreGet, StoreSet } from '../types'
@@ -42,18 +49,24 @@ export function createProjectSlice(
   const { commit, notifyProjectChanged } = runtime
 
   const applyHistoryTransition = (nextHistory: HistoryStack<Project>): void => {
-    const { selectedTrackId, availableSoundPacks } = get()
-    const tracks = nextHistory.present.tracks
+    const { project: currentProject, selectedTrackId, availableSoundPacks } = get()
+    // Preserve current version roster (renames/deletions of other versions) across Undo/Redo
+    const restoredProject = syncActiveVersion({
+      ...nextHistory.present,
+      activeVersionId: currentProject.activeVersionId,
+      versions: currentProject.versions
+    })
+    const tracks = restoredProject.tracks
     const nextSelectedTrackId = tracks.some((t) => t.id === selectedTrackId)
       ? selectedTrackId
       : (tracks[0]?.id ?? '')
     set({
-      history: nextHistory,
-      project: nextHistory.present,
+      history: { ...nextHistory, present: restoredProject },
+      project: restoredProject,
       selectedTrackId: nextSelectedTrackId,
       selectedNoteIds: [],
       isDirty: true,
-      ...buildProjectSoundPatch(nextHistory.present, availableSoundPacks)
+      ...buildProjectSoundPatch(restoredProject, availableSoundPacks)
     })
     notifyProjectChanged()
   }
@@ -143,10 +156,10 @@ export function createProjectSlice(
       if (!changed) return
       if (options?.recordHistory === false) {
         set((s) => ({
-          project: {
+          project: syncActiveVersion({
             ...s.project,
             tracks: mapTrack(s.project.tracks, trackId, (t) => ({ ...t, ...patch }))
-          }
+          })
         }))
         return
       }
@@ -196,7 +209,7 @@ export function createProjectSlice(
       })
       if (options?.recordHistory === false) {
         const state = get()
-        const nextProject = applyPatch(state.project)
+        const nextProject = syncActiveVersion(applyPatch(state.project))
         set({
           history: { ...state.history, present: nextProject },
           project: nextProject,
@@ -331,7 +344,82 @@ export function createProjectSlice(
     },
 
     commitProjectSnapshot: (nextProject) => {
-      commit(() => nextProject)
+      commit((prev) => ({
+        ...nextProject,
+        activeVersionId: prev.activeVersionId,
+        versions: prev.versions
+      }))
+    },
+
+    createProjectVersion: (name) => {
+      const { project } = get()
+      const trimmed = name.trim()
+      const next = createDuplicatedVersion(project, {
+        id: createId('ver'),
+        name: trimmed
+      })
+      if (!next) return false
+      set({
+        history: createHistory(next),
+        project: next,
+        selectedNoteIds: [],
+        isDirty: true,
+        statusMessage: `「${trimmed}」を作成して切り替えました`
+      })
+      notifyProjectChanged()
+      return true
+    },
+
+    switchProjectVersion: (versionId) => {
+      const { project, selectedTrackId, availableSoundPacks } = get()
+      const next = switchProjectVersionCore(project, versionId)
+      if (!next) return false
+      const targetName = next.versions.find((v) => v.id === versionId)?.name ?? ''
+      const nextSelectedTrackId = next.tracks.some((t) => t.id === selectedTrackId)
+        ? selectedTrackId
+        : (next.tracks[0]?.id ?? '')
+      set({
+        history: createHistory(next),
+        project: next,
+        selectedTrackId: nextSelectedTrackId,
+        selectedNoteIds: [],
+        pianoRollScroll: { left: 0, top: null },
+        isDirty: true,
+        statusMessage: targetName ? `「${targetName}」に切り替えました` : null,
+        ...buildProjectSoundPatch(next, availableSoundPacks)
+      })
+      notifyProjectChanged()
+      return true
+    },
+
+    renameProjectVersion: (versionId, name) => {
+      const { project, history } = get()
+      const trimmed = name.trim()
+      const next = renameProjectVersionCore(project, versionId, trimmed)
+      if (!next) return false
+      set({
+        project: next,
+        history: { ...history, present: next },
+        isDirty: true,
+        statusMessage: `バージョン名を「${trimmed}」に変更しました`
+      })
+      notifyProjectChanged()
+      return true
+    },
+
+    deleteProjectVersion: (versionId) => {
+      const { project, history } = get()
+      const targetName = project.versions?.find((v) => v.id === versionId)?.name ?? ''
+      const next = deleteProjectVersionCore(project, versionId)
+      if (!next) return false
+      set({
+        project: next,
+        history: { ...history, present: next },
+        isDirty: true,
+        statusMessage: targetName ? `「${targetName}」を削除しました` : null
+      })
+      notifyProjectChanged()
+      return true
     },
 
     undo: () => {
