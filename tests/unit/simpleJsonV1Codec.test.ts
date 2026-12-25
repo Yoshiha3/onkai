@@ -83,6 +83,20 @@ describe('SimpleJsonV1Codec & CodecRegistry', () => {
     })
   })
 
+  it('defaults loopEnabled to false when omitted in project JSON', () => {
+    const codec = new SimpleJsonV1Codec()
+    const raw = JSON.stringify({
+      format: 'onkai/v1',
+      title: 'No Loop Field',
+      bpm: 120,
+      bars: 2,
+      tracks: []
+    })
+
+    const decoded = codec.decode(raw)
+    expect(decoded.loopEnabled).toBe(false)
+  })
+
   it('supports swapping/adding custom codecs via CodecRegistry', () => {
     const registry: CodecRegistry = createDefaultCodecRegistry()
     const customCodec: ProjectCodec = {

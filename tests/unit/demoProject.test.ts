@@ -10,6 +10,7 @@ describe('demoProject factories', () => {
     expect(p1.title).toBe('Untitled')
     expect(p1.bpm).toBe(120)
     expect(p1.bars).toBe(4)
+    expect(p1.loopEnabled).toBe(false)
     expect(p1.tracks).toHaveLength(2)
     expect(p1.tracks.map((t) => t.type)).toEqual(['synth', 'drum'])
     expect(p1.tracks.every((t) => t.notes.length === 0)).toBe(true)
@@ -23,6 +24,7 @@ describe('demoProject factories', () => {
     const demo = createDemoProject()
     const totalTicks = demo.bars * TICKS_PER_BAR
 
+    expect(demo.loopEnabled).toBe(true)
     expect(demo.tracks.length).toBeGreaterThanOrEqual(2)
     expect(demo.tracks.some((t) => t.notes.length > 0)).toBe(true)
 

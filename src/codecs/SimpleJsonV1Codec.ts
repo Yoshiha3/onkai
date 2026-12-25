@@ -181,7 +181,7 @@ export class SimpleJsonV1Codec implements ProjectCodec {
       title: parsed.title,
       bpm: Math.max(MIN_BPM, Math.min(MAX_BPM, parsed.bpm)),
       bars: Math.max(1, Math.min(MAX_BARS, Math.round(parsed.bars))),
-      loopEnabled: typeof parsed.loopEnabled === 'boolean' ? parsed.loopEnabled : true,
+      loopEnabled: typeof parsed.loopEnabled === 'boolean' ? parsed.loopEnabled : false,
       ...(soundPacks ? { soundPacks } : {}),
       tracks: parsed.tracks.map((t, i) => validateTrack(t, i, tickScale))
     }

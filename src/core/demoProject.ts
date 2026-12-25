@@ -122,7 +122,7 @@ export function createEmptyProject(): Project {
     title: 'Untitled',
     bpm: 120,
     bars: 4,
-    loopEnabled: true,
+    loopEnabled: false,
     tracks: [
       {
         id: 'track-synth-1',
