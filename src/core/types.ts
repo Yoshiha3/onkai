@@ -58,14 +58,27 @@ export interface SoundPackRef {
   version?: string
 }
 
-export interface Project {
-  title: string
+export interface ProjectVersionData {
   bpm: number
   bars: number
   loopEnabled: boolean
-  /** Sound packs enabled/required for this project (default-sounds is always included) */
+  /** Sound packs enabled/required for this version (default-sounds is always included) */
   soundPacks?: SoundPackRef[]
   tracks: Track[]
+}
+
+export interface ProjectVersion extends ProjectVersionData {
+  id: string
+  name: string
+  updatedAtMs: number
+}
+
+export interface Project extends ProjectVersionData {
+  title: string
+  /** Currently active version ID inside `versions` */
+  activeVersionId?: string
+  /** All saved versions stored in this project */
+  versions?: ProjectVersion[]
 }
 
 export interface DrumLane {
