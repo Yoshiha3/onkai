@@ -68,9 +68,34 @@
   border-color: var(--accent-primary-hover);
 }
 
-.hint {
-  color: var(--text-muted);
-  white-space: nowrap;
+.versionGroup {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.versionBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 240px;
+}
+
+.versionBtnName {
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.versionCount {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.hintBtn {
+  min-width: 24px;
+  font-weight: 600;
 }

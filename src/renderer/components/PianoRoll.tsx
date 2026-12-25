@@ -1,9 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { resolveDrumLanes, resolveTrackMaxPitch } from '@core/drumKits'
 import { getTrackTypeSpec, TRACK_TYPE_SPECS } from '@core/trackTypes'
-import { formatNoteDrawKeyLabel } from '@core/types'
+import { ensureProjectVersions, getActiveVersion } from '@core/versions'
 import { audioEngine } from '../audioContext'
-import { formatShortcut } from '../shortcuts'
 import { projectStore, useProjectStore } from '../store/useProjectStore'
 import { readThemeTokens, type ThemeTokens } from '../themeTokens'
 import {
@@ -39,8 +38,9 @@ export function PianoRoll() {
   const setToolMode = useProjectStore((s) => s.setPianoRollToolMode)
   const pxPerBeat = useProjectStore((s) => s.pxPerBeat)
   const setPxPerBeat = useProjectStore((s) => s.setPxPerBeat)
-  const noteInputMode = useProjectStore((s) => s.settings.noteInputMode)
-  const noteDrawKey = useProjectStore((s) => s.settings.noteDrawKey)
+  const setVersionsModalOpen = useProjectStore((s) => s.setVersionsModalOpen)
+  const setCreateVersionModalOpen = useProjectStore((s) => s.setCreateVersionModalOpen)
+  const setHintsModalOpen = useProjectStore((s) => s.setHintsModalOpen)
   const activeThemePackIds = useProjectStore((s) => s.mergedTheme.activeThemePackIds)
   const mergedThemeTextures = useProjectStore((s) => s.mergedTheme.textures)
   const isPlaying = useProjectStore((s) => s.isPlaying)
@@ -71,6 +71,10 @@ export function PianoRoll() {
       drawFrameRef.current()
     })
   }, [])
+
+  const normalizedVersions = useMemo(() => ensureProjectVersions(project), [project])
+  const activeVersion = useMemo(() => getActiveVersion(normalizedVersions), [normalizedVersions])
+  const versionCount = normalizedVersions.versions.length
 
   const track = project.tracks.find((t) => t.id === selectedTrackId) ?? project.tracks[0]
   const trackSpec = track ? getTrackTypeSpec(track.type) : TRACK_TYPE_SPECS.synth
@@ -252,7 +256,7 @@ export function PianoRoll() {
       el.scrollTop = 0
     }
     projectStore.getState().setPianoRollScroll({ left: el.scrollLeft, top: el.scrollTop })
-  }, [selectedTrackId, isDrum, currentFilePath])
+  }, [selectedTrackId, isDrum, currentFilePath, project.activeVersionId])
 
   // Re-enable continuous playhead follow whenever playback starts
   useEffect(() => {
@@ -437,15 +441,27 @@ export function PianoRoll() {
           </button>
         </div>
 
-        <span className={styles.hint}>
-          {noteInputMode === 'key'
-            ? `${formatNoteDrawKeyLabel(noteDrawKey)}キー: 配置・長さ調整`
-            : 'クリック: 配置'}{' '}
-          / 右クリック: 削除 / Shift+ドラッグ: 範囲選択 / {formatShortcut('clear-note-selection')}:
-          選択解除 / {formatShortcut('select-all-notes')}・{formatShortcut('transpose-up-semitone')}
-          {formatShortcut('transpose-down-semitone')}: 移調 / {formatShortcut('copy-notes')}・
-          {formatShortcut('paste-notes')}: コピペ
-        </span>
+        <div className={styles.versionGroup} data-testid="footer-version-controls">
+          <button
+            type="button"
+            className={`${styles.toolBtn} ${styles.versionBtn}`}
+            onClick={() => setVersionsModalOpen(true)}
+            title="バージョン一覧を開く（試聴・切り替え・管理）"
+            data-testid="version-list-open-btn"
+          >
+            <span className={styles.versionBtnName}>{activeVersion.name}</span>
+            {versionCount > 1 && <span className={styles.versionCount}>{versionCount}</span>}
+          </button>
+          <button
+            type="button"
+            className={styles.toolBtn}
+            onClick={() => setCreateVersionModalOpen(true)}
+            title="現在のバージョンを複製して新しいバージョンを作成"
+            data-testid="version-create-open-btn"
+          >
+            ＋ 新規バージョン
+          </button>
+        </div>
 
         <div className={styles.footerGroup}>
           <button
@@ -465,6 +481,16 @@ export function PianoRoll() {
             data-testid="zoom-in-btn"
           >
             +
+          </button>
+          <button
+            type="button"
+            className={`${styles.toolBtn} ${styles.hintBtn}`}
+            onClick={() => setHintsModalOpen(true)}
+            title="操作ヒント・ショートカット"
+            aria-label="操作ヒント・ショートカット"
+            data-testid="hints-open-btn"
+          >
+            ?
           </button>
         </div>
       </div>

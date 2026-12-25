@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useRef } from 'react'
 import { applyPackTheme } from '@packs/themeApplier'
 import { requestNewProject, togglePlayPause } from './actions'
 import { audioEngine } from './audioContext'
+import { CreateVersionModal } from './components/CreateVersionModal'
+import { HintsModal } from './components/HintsModal'
 import { HomeView } from './components/HomeView'
 import { PianoRoll } from './components/PianoRoll'
 import { SettingsModal } from './components/SettingsModal'
@@ -9,6 +11,7 @@ import { StageVisualizer } from './components/StageVisualizer'
 import { TrackList } from './components/TrackList'
 import { TransportBar } from './components/TransportBar'
 import { UnsavedChangesModal } from './components/UnsavedChangesModal'
+import { VersionListModal } from './components/VersionListModal'
 import { dispatchKeyboardShortcut, isImeComposing, isTextInputTarget } from './shortcuts'
 import { defaultSaveStrategyRegistry, projectStore, useProjectStore } from './store/useProjectStore'
 import styles from './App.module.css'
@@ -204,6 +207,9 @@ export function App() {
       )}
 
       <SettingsModal />
+      <VersionListModal />
+      <CreateVersionModal />
+      <HintsModal />
       <UnsavedChangesModal />
 
       {statusMessage && (
