@@ -1,5 +1,5 @@
 import type { LeaveDecision } from '@persistence/types'
-import { audioEngine, audioExporterRegistry } from './audioContext'
+import { audioEngine, audioExporterRegistry, versionPreview } from './audioContext'
 import { formatError, sanitizeFileName } from './store/helpers'
 import { defaultPlatform, projectStore } from './store/useProjectStore'
 
@@ -26,14 +26,26 @@ export function togglePlayPause(): void {
     audioEngine.pause()
     state.setIsPlaying(false)
   } else {
+    versionPreview.stop()
     audioEngine.play()
     state.setIsPlaying(true)
   }
 }
 
 export function stopPlayback(): void {
+  versionPreview.stop()
   audioEngine.stop()
   projectStore.getState().setIsPlaying(false)
+}
+
+export function switchProjectVersionWithAudioStop(versionId: string): boolean {
+  stopPlayback()
+  return projectStore.getState().switchProjectVersion(versionId)
+}
+
+export function createProjectVersionWithAudioStop(name: string): boolean {
+  stopPlayback()
+  return projectStore.getState().createProjectVersion(name)
 }
 
 export async function requestReturnToHome(): Promise<boolean> {
