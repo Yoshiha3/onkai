@@ -43,12 +43,20 @@ export function StageVisualizer() {
     readVisualizerThemeColors()
   )
   const [sandboxError, setSandboxError] = useState<VisualizerSandboxError | null>(null)
+  const [redrawNonce, setRedrawNonce] = useState(0)
 
   const paletteRef = useRef<string[]>(palette)
   paletteRef.current = palette
   const ripplesRef = useRef<ActiveRipple[]>([])
   const waveformRef = useRef<Uint8Array<ArrayBuffer>>(new Uint8Array(new ArrayBuffer(512)))
   const frequencyRef = useRef<Uint8Array<ArrayBuffer>>(new Uint8Array(new ArrayBuffer(512)))
+
+  // Redraw stage canvas when seeked or stopped while paused
+  useEffect(() => {
+    return audioEngine.onSeek(() => {
+      setRedrawNonce((n) => n + 1)
+    })
+  }, [])
 
   // Read updated CSS custom properties after active theme packs change
   // biome-ignore lint/correctness/useExhaustiveDependencies: mergedThemePackIds triggers reading updated CSS custom properties
@@ -123,6 +131,8 @@ export function StageVisualizer() {
           preset={preset}
           trackColors={palette}
           theme={resolvedTheme}
+          isPlaying={isPlaying}
+          redrawNonce={redrawNonce}
           getFrameSnapshot={getFrameSnapshot}
           onErrorChange={setSandboxError}
         />

@@ -162,4 +162,90 @@ describe('VisualizerSandboxFrame', () => {
       message: 'ビジュアライザの読み込みがタイムアウトしました'
     })
   })
+
+  it('sends only one initial frame when mounted idle and redraws on demand for redrawNonce changes', () => {
+    const getFrameSnapshot = vi.fn(() => EMPTY_SNAPSHOT)
+    const project = createEmptyProject()
+    const renderWith = (props: { isPlaying: boolean; redrawNonce: number }) => {
+      act(() => {
+        root.render(
+          createElement(VisualizerSandboxFrame, {
+            pack: TEST_PACK,
+            reloadNonce: 0,
+            project,
+            preset: FALLBACK_VISUALIZER_PRESET,
+            trackColors: ['#3b6ea5'],
+            theme: TEST_THEME,
+            isPlaying: props.isPlaying,
+            redrawNonce: props.redrawNonce,
+            getFrameSnapshot
+          })
+        )
+      })
+    }
+
+    renderWith({ isPlaying: false, redrawNonce: 0 })
+    const iframe = container.querySelector('iframe') as HTMLIFrameElement
+    dispatchFromIframe(iframe, { type: 'ready', packId: TEST_PACK.meta.id })
+
+    expect(getFrameSnapshot).toHaveBeenCalledTimes(1)
+
+    // Advancing time while idle does not keep pumping frames
+    act(() => {
+      vi.advanceTimersByTime(1000)
+    })
+    expect(getFrameSnapshot).toHaveBeenCalledTimes(1)
+
+    // Seeking while paused bumps redrawNonce and schedules a single redraw
+    renderWith({ isPlaying: false, redrawNonce: 1 })
+    act(() => {
+      vi.advanceTimersByTime(100)
+    })
+    expect(getFrameSnapshot).toHaveBeenCalledTimes(2)
+  })
+
+  it('pumps continuously while playing and stops after the settle window once paused', () => {
+    const getFrameSnapshot = vi.fn(() => EMPTY_SNAPSHOT)
+    const project = createEmptyProject()
+    const renderWith = (isPlaying: boolean) => {
+      act(() => {
+        root.render(
+          createElement(VisualizerSandboxFrame, {
+            pack: TEST_PACK,
+            reloadNonce: 0,
+            project,
+            preset: FALLBACK_VISUALIZER_PRESET,
+            trackColors: ['#3b6ea5'],
+            theme: TEST_THEME,
+            isPlaying,
+            getFrameSnapshot
+          })
+        )
+      })
+    }
+
+    renderWith(true)
+    const iframe = container.querySelector('iframe') as HTMLIFrameElement
+    dispatchFromIframe(iframe, { type: 'ready', packId: TEST_PACK.meta.id })
+
+    act(() => {
+      vi.advanceTimersByTime(120)
+    })
+    const callsWhilePlaying = getFrameSnapshot.mock.calls.length
+    expect(callsWhilePlaying).toBeGreaterThan(2)
+
+    // Pausing keeps pumping through the settle window so decay animations finish
+    renderWith(false)
+    act(() => {
+      vi.advanceTimersByTime(2500)
+    })
+    const callsAfterSettle = getFrameSnapshot.mock.calls.length
+    expect(callsAfterSettle).toBeGreaterThan(callsWhilePlaying)
+
+    // Once settled, no further frames are pumped while idle
+    act(() => {
+      vi.advanceTimersByTime(2000)
+    })
+    expect(getFrameSnapshot.mock.calls.length).toBe(callsAfterSettle)
+  })
 })
