@@ -3,10 +3,15 @@ import { createDemoProject, createEmptyProject } from '@core/demoProject'
 import { TRACK_TYPE_SPECS } from '@core/trackTypes'
 import { DRUM_LANES } from '@core/types'
 import { FALLBACK_VISUALIZER_PRESET } from '@packs/packMerger'
-import { drawRoundedRect, pitchToVisualYRatio } from '@visualizers/canvasUtils'
+import {
+  computeDrumLaneCount,
+  drawRoundedRect,
+  pitchToVisualYRatio
+} from '@visualizers/canvasUtils'
 import { MinimalFlowRenderer } from '@visualizers/MinimalFlowRenderer'
 import { computePixelStageLayout, PixelStageRenderer } from '@visualizers/PixelStageRenderer'
 import { StudioMonitorRenderer } from '@visualizers/StudioMonitorRenderer'
+import { truncateText } from '@visualizers/studioMonitor/theme'
 import {
   buildChromaPolygonIndices,
   buildKeyboardLayout,
@@ -50,6 +55,7 @@ function createMockCanvas2DContext() {
   } as unknown as CanvasRenderingContext2D & {
     fillRect: ReturnType<typeof vi.fn>
     fillText: ReturnType<typeof vi.fn>
+    measureText: ReturnType<typeof vi.fn>
     arcTo: ReturnType<typeof vi.fn>
     arc: ReturnType<typeof vi.fn>
     fill: ReturnType<typeof vi.fn>
@@ -74,6 +80,10 @@ describe('canvasUtils', () => {
     const lane0 = pitchToVisualYRatio(0, true)
     const lastLane = pitchToVisualYRatio(DRUM_LANES.length - 1, true)
     expect(lastLane).toBeLessThan(lane0)
+
+    // computeDrumLaneCount preserves baseline lane count and expands for higher custom pitches
+    expect(computeDrumLaneCount([])).toBe(DRUM_LANES.length)
+    expect(computeDrumLaneCount([{ pitch: 2 }, { pitch: 15 }])).toBe(16)
   })
 
   it('clamps corner radius in drawRoundedRect to half of min(width, height)', () => {
@@ -82,6 +92,18 @@ describe('canvasUtils', () => {
     expect(ctx.arcTo).toHaveBeenCalledTimes(4)
     expect(ctx.arcTo).toHaveBeenNthCalledWith(1, 50, 20, 50, 30, 5)
     expect(ctx.closePath).toHaveBeenCalledTimes(1)
+  })
+
+  it('caches truncated canvas labels per context, font, and width', () => {
+    const ctx = createMockCanvas2DContext()
+    ctx.font = '10px monospace'
+    const first = truncateText(ctx, 'Very Long Track Name', 50)
+    const callsAfterFirst = ctx.measureText.mock.calls.length
+    expect(first.endsWith('…')).toBe(true)
+
+    const second = truncateText(ctx, 'Very Long Track Name', 50)
+    expect(second).toBe(first)
+    expect(ctx.measureText.mock.calls.length).toBe(callsAfterFirst)
   })
 })
 

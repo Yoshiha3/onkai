@@ -29,11 +29,15 @@ interface VisualizerSandboxFrameProps {
   preset: VisualizerPreset
   trackColors: readonly string[]
   theme: VisualizerThemeColors
+  isPlaying?: boolean
+  redrawNonce?: number
   getFrameSnapshot: (nowMs: number) => VisualizerFrameSnapshot
   onErrorChange?: (error: VisualizerSandboxError | null) => void
 }
 
 const SANDBOX_LOAD_TIMEOUT_MS = 5000
+/** Keep pumping frames briefly after pausing so peak meters, trails, and ripples settle cleanly */
+export const VISUALIZER_IDLE_SETTLE_MS = 2000
 
 type SandboxStatus = 'loading' | 'ready' | 'error'
 
@@ -57,6 +61,8 @@ export function VisualizerSandboxFrame({
   preset,
   trackColors,
   theme,
+  isPlaying = true,
+  redrawNonce = 0,
   getFrameSnapshot,
   onErrorChange
 }: VisualizerSandboxFrameProps) {
@@ -64,6 +70,9 @@ export function VisualizerSandboxFrame({
   const initializedRef = useRef(false)
   const statusRef = useRef<SandboxStatus>('loading')
   const [status, setStatus] = useState<SandboxStatus>('loading')
+  const wasPlayingRef = useRef(isPlaying)
+  const loopActiveRef = useRef(false)
+  const singleRafRef = useRef<number | null>(null)
 
   const latestRef = useRef({
     pack,
@@ -85,6 +94,31 @@ export function VisualizerSandboxFrame({
     getFrameSnapshot,
     onErrorChange
   }
+
+  const sendFrameRef = useRef((nowMs: number): void => {
+    const snapshot = latestRef.current.getFrameSnapshot(nowMs)
+    postToSandbox(iframeRef.current, {
+      type: 'frame',
+      nowMs,
+      currentTick: snapshot.currentTick,
+      isPlaying: snapshot.isPlaying,
+      waveform: snapshot.waveform,
+      frequency: snapshot.frequency,
+      ripples: snapshot.ripples
+    })
+  })
+
+  const scheduleSingleFrameRef = useRef((): void => {
+    if (statusRef.current !== 'ready' || loopActiveRef.current || singleRafRef.current !== null) {
+      return
+    }
+    singleRafRef.current = requestAnimationFrame((nowMs) => {
+      singleRafRef.current = null
+      if (statusRef.current === 'ready') {
+        sendFrameRef.current(nowMs)
+      }
+    })
+  })
 
   // Listen for ready / error messages from the sandbox iframe
   useEffect(() => {
@@ -135,13 +169,25 @@ export function VisualizerSandboxFrame({
   useEffect(() => {
     if (!initializedRef.current) return
     postToSandbox(iframeRef.current, { type: 'project', project })
+    scheduleSingleFrameRef.current()
   }, [project])
 
   // Forward theme & preset updates without remounting the sandbox
   useEffect(() => {
     if (!initializedRef.current) return
     postToSandbox(iframeRef.current, { type: 'theme', preset, trackColors, theme })
+    scheduleSingleFrameRef.current()
   }, [preset, trackColors, theme])
+
+  // Redraw a single frame when an external idle trigger fires (e.g. seek/stop while paused)
+  const prevRedrawNonceRef = useRef(redrawNonce)
+  useEffect(() => {
+    if (prevRedrawNonceRef.current === redrawNonce) return
+    prevRedrawNonceRef.current = redrawNonce
+    if (status === 'ready') {
+      scheduleSingleFrameRef.current()
+    }
+  }, [redrawNonce, status])
 
   // Observe container resize and forward dimensions + DPR
   useEffect(() => {
@@ -156,35 +202,75 @@ export function VisualizerSandboxFrame({
         height: Math.max(1, rect.height),
         dpr: window.devicePixelRatio || 1
       })
+      scheduleSingleFrameRef.current()
     })
     observer.observe(iframe)
     return () => observer.disconnect()
   }, [])
 
-  // Pump animation frames into the sandbox while ready
+  // Pump continuous animation frames only while playing (plus a short settle window after pause);
+  // when already idle, render a single initial frame and wait for state/resize/seek changes.
   useEffect(() => {
-    if (status !== 'ready') return
-    let rafId = 0
-    const sendFrame = (nowMs: number): void => {
-      const snapshot = latestRef.current.getFrameSnapshot(nowMs)
-      postToSandbox(iframeRef.current, {
-        type: 'frame',
-        nowMs,
-        currentTick: snapshot.currentTick,
-        isPlaying: snapshot.isPlaying,
-        waveform: snapshot.waveform,
-        frequency: snapshot.frequency,
-        ripples: snapshot.ripples
-      })
+    if (status !== 'ready') {
+      loopActiveRef.current = false
+      return
     }
-    const tick = (nowMs: number): void => {
-      sendFrame(nowMs)
+
+    if (singleRafRef.current !== null) {
+      cancelAnimationFrame(singleRafRef.current)
+      singleRafRef.current = null
+    }
+
+    if (isPlaying) {
+      wasPlayingRef.current = true
+      loopActiveRef.current = true
+      let rafId = 0
+      const tick = (nowMs: number): void => {
+        sendFrameRef.current(nowMs)
+        rafId = requestAnimationFrame(tick)
+      }
+      sendFrameRef.current(performance.now())
       rafId = requestAnimationFrame(tick)
+      return () => {
+        loopActiveRef.current = false
+        cancelAnimationFrame(rafId)
+      }
     }
-    sendFrame(performance.now())
-    rafId = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(rafId)
-  }, [status])
+
+    if (wasPlayingRef.current) {
+      loopActiveRef.current = true
+      let rafId = 0
+      const settleDeadline = performance.now() + VISUALIZER_IDLE_SETTLE_MS
+      const tickSettle = (nowMs: number): void => {
+        sendFrameRef.current(nowMs)
+        if (performance.now() < settleDeadline) {
+          rafId = requestAnimationFrame(tickSettle)
+        } else {
+          loopActiveRef.current = false
+          wasPlayingRef.current = false
+        }
+      }
+      sendFrameRef.current(performance.now())
+      rafId = requestAnimationFrame(tickSettle)
+      return () => {
+        loopActiveRef.current = false
+        cancelAnimationFrame(rafId)
+      }
+    }
+
+    loopActiveRef.current = false
+    sendFrameRef.current(performance.now())
+    return undefined
+  }, [status, isPlaying])
+
+  useEffect(() => {
+    return () => {
+      if (singleRafRef.current !== null) {
+        cancelAnimationFrame(singleRafRef.current)
+        singleRafRef.current = null
+      }
+    }
+  }, [])
 
   const handleLoad = (): void => {
     const iframe = iframeRef.current

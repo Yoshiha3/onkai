@@ -88,9 +88,8 @@ export class SimpleJsonV2Codec implements ProjectCodec {
   encode(project: Project): string {
     const normalized = ensureProjectVersions(project)
     // Ensure the active version entry reflects the latest top-level music fields without duplicating them in JSON
-    const activeData = extractVersionData(normalized)
     const versions: SerializedVersionV2[] = normalized.versions.map((version) => {
-      const source = version.id === normalized.activeVersionId ? activeData : version
+      const source = version.id === normalized.activeVersionId ? normalized : version
       const soundPacks = validateSoundPackRefs(source.soundPacks)
       return {
         id: version.id,

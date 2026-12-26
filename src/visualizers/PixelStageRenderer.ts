@@ -1,7 +1,8 @@
 import { getAudibleTrackIds } from '@core/musicMath'
 import { getTrackTypeSpec } from '@core/trackTypes'
-import { DRUM_LANES, PPQN, TICKS_PER_BAR, type VisualizerPreset } from '@core/types'
-import { pitchToVisualYRatio } from './canvasUtils'
+import { PPQN, TICKS_PER_BAR, type VisualizerPreset } from '@core/types'
+import { computeDrumLaneCount, pitchToVisualYRatio } from './canvasUtils'
+import { truncateText } from './studioMonitor/theme'
 import {
   computeSpectrumBands,
   findZeroCrossingIndex,
@@ -17,6 +18,60 @@ const TRACK_LED_SEGMENTS = 8
 const SPARK_LIFETIME_MS = 460
 const PEAK_HOLD_DECAY_PER_SEC = 0.72
 const TRACK_LEVEL_DECAY_PER_SEC = 2.8
+
+const CHECKER_TILE_SIZE = 16
+const CHECKER_ALT_COLOR = '#525761'
+const SCANLINE_COLOR = 'rgba(0, 0, 0, 0.1)'
+
+const checkerPatternCache = new WeakMap<CanvasRenderingContext2D, CanvasPattern | null>()
+const scanlinePatternCache = new WeakMap<CanvasRenderingContext2D, CanvasPattern | null>()
+
+function getCheckerPattern(ctx: CanvasRenderingContext2D): CanvasPattern | null {
+  if (checkerPatternCache.has(ctx)) {
+    return checkerPatternCache.get(ctx) ?? null
+  }
+  if (typeof document === 'undefined' || typeof ctx.createPattern !== 'function') {
+    checkerPatternCache.set(ctx, null)
+    return null
+  }
+  const tile = document.createElement('canvas')
+  tile.width = CHECKER_TILE_SIZE * 2
+  tile.height = CHECKER_TILE_SIZE * 2
+  const tctx = tile.getContext('2d')
+  if (!tctx) {
+    checkerPatternCache.set(ctx, null)
+    return null
+  }
+  tctx.fillStyle = CHECKER_ALT_COLOR
+  tctx.fillRect(0, 0, CHECKER_TILE_SIZE, CHECKER_TILE_SIZE)
+  tctx.fillRect(CHECKER_TILE_SIZE, CHECKER_TILE_SIZE, CHECKER_TILE_SIZE, CHECKER_TILE_SIZE)
+  const pattern = ctx.createPattern(tile, 'repeat')
+  checkerPatternCache.set(ctx, pattern)
+  return pattern
+}
+
+function getScanlinePattern(ctx: CanvasRenderingContext2D): CanvasPattern | null {
+  if (scanlinePatternCache.has(ctx)) {
+    return scanlinePatternCache.get(ctx) ?? null
+  }
+  if (typeof document === 'undefined' || typeof ctx.createPattern !== 'function') {
+    scanlinePatternCache.set(ctx, null)
+    return null
+  }
+  const tile = document.createElement('canvas')
+  tile.width = 4
+  tile.height = 4
+  const tctx = tile.getContext('2d')
+  if (!tctx) {
+    scanlinePatternCache.set(ctx, null)
+    return null
+  }
+  tctx.fillStyle = SCANLINE_COLOR
+  tctx.fillRect(0, 0, 4, 2)
+  const pattern = ctx.createPattern(tile, 'repeat')
+  scanlinePatternCache.set(ctx, pattern)
+  return pattern
+}
 
 const SPARK_DIRECTIONS: ReadonlyArray<readonly [number, number]> = [
   [1, 0],
@@ -211,16 +266,26 @@ export class PixelStageRenderer implements VisualizerRenderer {
 
     const pal = resolvePalette(frame, preset)
     const layout = computePixelStageLayout(width, height)
+    const audibleIds = getAudibleTrackIds(frame.project.tracks)
 
-    // 1. Retro gray backdrop + subtle 16px checkerboard
+    // 1. Retro gray backdrop + subtle 16px checkerboard (pattern-cached on real Canvas2D)
     ctx.fillStyle = pal.stageBg
     ctx.fillRect(0, 0, width, height)
-    ctx.fillStyle = '#525761'
-    const tile = 16
-    for (let y = HUD_BAR_HEIGHT; y < height; y += tile) {
-      const startX = (Math.floor((y - HUD_BAR_HEIGHT) / tile) % 2) * tile
-      for (let x = startX; x < width; x += tile * 2) {
-        ctx.fillRect(x, y, tile, tile)
+    const checkerPattern = getCheckerPattern(ctx)
+    if (checkerPattern) {
+      ctx.save()
+      ctx.translate(0, HUD_BAR_HEIGHT)
+      ctx.fillStyle = checkerPattern
+      ctx.fillRect(0, 0, width, Math.max(0, height - HUD_BAR_HEIGHT))
+      ctx.restore()
+    } else {
+      ctx.fillStyle = CHECKER_ALT_COLOR
+      for (let y = HUD_BAR_HEIGHT; y < height; y += CHECKER_TILE_SIZE) {
+        const startX =
+          (Math.floor((y - HUD_BAR_HEIGHT) / CHECKER_TILE_SIZE) % 2) * CHECKER_TILE_SIZE
+        for (let x = startX; x < width; x += CHECKER_TILE_SIZE * 2) {
+          ctx.fillRect(x, y, CHECKER_TILE_SIZE, CHECKER_TILE_SIZE)
+        }
       }
     }
 
@@ -233,18 +298,21 @@ export class PixelStageRenderer implements VisualizerRenderer {
     ctx.fillRect(0, HUD_BAR_HEIGHT - 2, width, 2)
 
     // 3. Collect active tracks & update LED decay
-    const activeTrackIds = this.updateTrackLevels(frame, dtSec)
+    const activeTrackIds = this.updateTrackLevels(frame, audibleIds, dtSec)
 
     // 4. Panels
-    this.renderNoteFlowPanel(ctx, layout.noteFlow, frame, preset, pal)
+    this.renderNoteFlowPanel(ctx, layout.noteFlow, frame, preset, pal, audibleIds)
     this.renderScopePanel(ctx, layout.scope, frame, preset, pal)
     this.renderSpectrumPanel(ctx, layout.spectrum, frame, pal, dtSec)
-    this.renderChannelsPanel(ctx, layout.channels, frame, pal, activeTrackIds)
+    this.renderChannelsPanel(ctx, layout.channels, frame, pal, audibleIds, activeTrackIds)
   }
 
-  private updateTrackLevels(frame: VisualizerFrameState, dtSec: number): Set<string> {
+  private updateTrackLevels(
+    frame: VisualizerFrameState,
+    audibleIds: ReadonlySet<string>,
+    dtSec: number
+  ): Set<string> {
     const { project, currentTick, isPlaying } = frame
-    const audibleIds = getAudibleTrackIds(project.tracks)
     const activeTracks = new Set<string>()
     const decay = dtSec * TRACK_LEVEL_DECAY_PER_SEC
 
@@ -310,7 +378,8 @@ export class PixelStageRenderer implements VisualizerRenderer {
     panel: PanelRect,
     frame: VisualizerFrameState,
     preset: VisualizerPreset,
-    pal: PixelPalette
+    pal: PixelPalette,
+    audibleIds: ReadonlySet<string>
   ): void {
     const { currentTick, project, trackColors, ripples, nowMs, isPlaying } = frame
     const totalTicks = Math.max(TICKS_PER_BAR, project.bars * TICKS_PER_BAR)
@@ -332,10 +401,19 @@ export class PixelStageRenderer implements VisualizerRenderer {
     ctx.rect(innerX, innerY, innerW, innerH)
     ctx.clip()
 
-    // Subtle 4px CRT scanline texture
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.1)'
-    for (let y = innerY; y < innerY + innerH; y += 4) {
-      ctx.fillRect(innerX, y, innerW, 2)
+    // Subtle 4px CRT scanline texture (pattern-cached on real Canvas2D)
+    const scanlinePattern = getScanlinePattern(ctx)
+    if (scanlinePattern) {
+      ctx.save()
+      ctx.translate(innerX, innerY)
+      ctx.fillStyle = scanlinePattern
+      ctx.fillRect(0, 0, innerW, innerH)
+      ctx.restore()
+    } else {
+      ctx.fillStyle = SCANLINE_COLOR
+      for (let y = innerY; y < innerY + innerH; y += 4) {
+        ctx.fillRect(innerX, y, innerW, 2)
+      }
     }
 
     const playheadX = snap2(innerX + innerW * 0.26)
@@ -371,7 +449,6 @@ export class PixelStageRenderer implements VisualizerRenderer {
     ctx.fillRect(playheadX - 2, innerY + 4, 6, 2)
 
     // Flowing 2px beveled notes
-    const audibleIds = getAudibleTrackIds(project.tracks)
     const padTop = innerY + 20
     const padBottom = innerY + innerH - 14
     const usableH = Math.max(16, padBottom - padTop)
@@ -381,9 +458,7 @@ export class PixelStageRenderer implements VisualizerRenderer {
       if (!audibleIds.has(track.id)) continue
       const color = trackColors[track.colorIndex % trackColors.length] ?? pal.accent
       const isDrum = getTrackTypeSpec(track.type).usesDrumLanes
-      const drumLaneCount = isDrum
-        ? Math.max(DRUM_LANES.length, ...track.notes.map((n) => n.pitch + 1))
-        : undefined
+      const drumLaneCount = isDrum ? computeDrumLaneCount(track.notes) : undefined
 
       for (const offset of loopOffsets) {
         for (const note of track.notes) {
@@ -550,10 +625,10 @@ export class PixelStageRenderer implements VisualizerRenderer {
     panel: PanelRect,
     frame: VisualizerFrameState,
     pal: PixelPalette,
+    audibleIds: ReadonlySet<string>,
     activeTrackIds: ReadonlySet<string>
   ): void {
     const { project, trackColors, isPlaying } = frame
-    const audibleIds = getAudibleTrackIds(project.tracks)
 
     drawRaisedPanel(ctx, panel, pal)
     const statusLabel = isPlaying ? 'RUN' : 'STOP'
@@ -609,13 +684,9 @@ export class PixelStageRenderer implements VisualizerRenderer {
         ctx.fillRect(innerX + 2, midY - 2, 4, 4)
       }
 
-      // Truncated track name
+      // Truncated track name (cached per context/font/width)
       ctx.fillStyle = audible ? pal.textPrimary : pal.textMuted
-      let label = track.name
-      while (label.length > 1 && ctx.measureText(label).width > labelMaxW) {
-        label = `${label.slice(0, -2)}…`
-      }
-      ctx.fillText(label, innerX + 14, midY)
+      ctx.fillText(truncateText(ctx, track.name, labelMaxW), innerX + 14, midY)
 
       // 8-segment horizontal LED level meter
       const meterX = innerX + innerW - meterW

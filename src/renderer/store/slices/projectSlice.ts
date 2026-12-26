@@ -66,7 +66,7 @@ export function createProjectSlice(
       selectedTrackId: nextSelectedTrackId,
       selectedNoteIds: [],
       isDirty: true,
-      ...buildProjectSoundPatch(restoredProject, availableSoundPacks)
+      ...buildProjectSoundPatch(restoredProject, availableSoundPacks, currentProject)
     })
     notifyProjectChanged()
   }
