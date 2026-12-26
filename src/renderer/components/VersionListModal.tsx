@@ -26,8 +26,15 @@ function formatDurationSeconds(seconds: number): string {
   return `${mins}:${String(secs).padStart(2, '0')}`
 }
 
+const PREVIEW_SEEK_UPDATE_INTERVAL_MS = 66
+
 export function VersionListModal() {
   const open = useProjectStore((s) => s.versionsModalOpen)
+  if (!open) return null
+  return <VersionListModalContent />
+}
+
+function VersionListModalContent() {
   const setOpen = useProjectStore((s) => s.setVersionsModalOpen)
   const setCreateVersionOpen = useProjectStore((s) => s.setCreateVersionModalOpen)
   const project = useProjectStore((s) => s.project)
@@ -56,6 +63,14 @@ export function VersionListModal() {
       .map((entry) => entry.version)
   }, [normalized.versions])
 
+  const noteCountByVersionId = useMemo(() => {
+    const counts = new Map<string, number>()
+    for (const version of sortedVersions) {
+      counts.set(version.id, countVersionNotes(version))
+    }
+    return counts
+  }, [sortedVersions])
+
   useEffect(() => {
     return versionPreview.subscribe((nextPlayingId) => {
       const prev = playingVersionIdRef.current
@@ -67,35 +82,33 @@ export function VersionListModal() {
     })
   }, [])
 
-  // Stop preview playback and clear editing state whenever the modal closes or unmounts
+  // Stop preview playback whenever the modal closes or unmounts
   useEffect(() => {
-    if (!open) {
-      versionPreview.stop()
-      setEditingId(null)
-      setSeekTicksById({})
-      return
-    }
     return () => {
       versionPreview.stop()
     }
-  }, [open])
+  }, [])
 
-  // Continuously update the active preview seek slider only while a preview is playing
+  // Throttle preview seek slider updates (~15fps) while a preview is playing
   useEffect(() => {
-    if (!open || !playingVersionId) return
+    if (!playingVersionId) return
     let rafId = 0
-    const tickLoop = (): void => {
-      const tick = versionPreview.getCurrentTick()
-      setSeekTicksById((prev) =>
-        prev[playingVersionId] === Math.round(tick)
-          ? prev
-          : { ...prev, [playingVersionId]: Math.round(tick) }
-      )
+    let lastUpdateMs = -Infinity
+    const tickLoop = (nowMs: number): void => {
+      if (nowMs - lastUpdateMs >= PREVIEW_SEEK_UPDATE_INTERVAL_MS) {
+        lastUpdateMs = nowMs
+        const roundedTick = Math.round(versionPreview.getCurrentTick())
+        setSeekTicksById((prev) =>
+          prev[playingVersionId] === roundedTick
+            ? prev
+            : { ...prev, [playingVersionId]: roundedTick }
+        )
+      }
       rafId = requestAnimationFrame(tickLoop)
     }
     rafId = requestAnimationFrame(tickLoop)
     return () => cancelAnimationFrame(rafId)
-  }, [open, playingVersionId])
+  }, [playingVersionId])
 
   useEffect(() => {
     if (!editingId) return
@@ -104,8 +117,6 @@ export function VersionListModal() {
       renameInputRef.current?.select()
     })
   }, [editingId])
-
-  if (!open) return null
 
   const handleClose = (): void => {
     versionPreview.stop()
@@ -202,7 +213,7 @@ export function VersionListModal() {
             const currentTick = Math.min(totalTicks, seekTicksById[version.id] ?? 0)
             const currentSec = ticksToSeconds(currentTick, version.bpm)
             const totalSec = ticksToSeconds(totalTicks, version.bpm)
-            const noteCount = countVersionNotes(version)
+            const noteCount = noteCountByVersionId.get(version.id) ?? 0
             const isEditing = editingId === version.id
 
             return (
