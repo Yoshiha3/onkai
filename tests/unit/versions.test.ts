@@ -139,4 +139,18 @@ describe('core/versions', () => {
     expect(preview.tracks).toEqual(v1.tracks)
     expect(countVersionNotes(v1)).toBeGreaterThan(0)
   })
+
+  it('uses structural sharing in ensureProjectVersions, syncActiveVersion, and getActiveVersion without deep cloning notes', () => {
+    const demo = ensureProjectVersions(createDemoProject(), 1_000)
+
+    // Already-normalized project is returned as-is
+    expect(ensureProjectVersions(demo)).toBe(demo)
+    expect(getActiveVersion(demo)).toBe(demo.versions[0])
+
+    // Syncing an edit reuses untouched track and note references
+    const edited = syncActiveVersion({ ...demo, bpm: 130 }, 2_000)
+    expect(edited.tracks).toBe(demo.tracks)
+    expect(edited.versions[0].tracks).toBe(demo.tracks)
+    expect(edited.versions[0].tracks[0].notes).toBe(demo.tracks[0].notes)
+  })
 })

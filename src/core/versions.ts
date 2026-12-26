@@ -33,6 +33,18 @@ function cloneSoundPacks(soundPacks?: readonly SoundPackRef[]): SoundPackRef[] |
   return soundPacks.map((ref) => ({ ...ref }))
 }
 
+function pickVersionData(source: ProjectVersionData): ProjectVersionData {
+  const soundPacks =
+    source.soundPacks && source.soundPacks.length > 0 ? source.soundPacks : undefined
+  return {
+    bpm: source.bpm,
+    bars: source.bars,
+    loopEnabled: source.loopEnabled,
+    ...(soundPacks ? { soundPacks } : {}),
+    tracks: source.tracks
+  }
+}
+
 export function extractVersionData(source: ProjectVersionData): ProjectVersionData {
   const soundPacks = cloneSoundPacks(source.soundPacks)
   return {
@@ -52,6 +64,7 @@ export function formatDefaultVersionName(index: number): string {
  * Ensures a project always has at least one version and a valid `activeVersionId`.
  * Existing top-level music fields are preserved as the active version when normalizing
  * legacy (v1) projects that had no `versions` array yet.
+ * Returns already-normalized projects as-is to avoid redundant cloning on hot paths.
  */
 export function ensureProjectVersions(
   project: Project,
@@ -59,7 +72,7 @@ export function ensureProjectVersions(
 ): NormalizedProject {
   const rawVersions = project.versions
   if (!rawVersions || rawVersions.length === 0) {
-    const initialData = extractVersionData(project)
+    const initialData = pickVersionData(project)
     const initialVersion: ProjectVersion = {
       id: project.activeVersionId?.trim() || DEFAULT_VERSION_ID,
       name: formatDefaultVersionName(1),
@@ -68,16 +81,23 @@ export function ensureProjectVersions(
     }
     return {
       title: project.title,
-      ...extractVersionData(initialVersion),
+      ...initialData,
       activeVersionId: initialVersion.id,
       versions: [initialVersion]
     }
   }
 
-  const active = rawVersions.find((v) => v.id === project.activeVersionId) ?? rawVersions[0]
+  const matched =
+    project.activeVersionId !== undefined
+      ? rawVersions.find((v) => v.id === project.activeVersionId)
+      : undefined
+  if (matched) {
+    return project as NormalizedProject
+  }
+
+  const active = rawVersions[0]
   return {
-    title: project.title,
-    ...extractVersionData(project),
+    ...project,
     activeVersionId: active.id,
     versions: rawVersions
   }
@@ -85,11 +105,11 @@ export function ensureProjectVersions(
 
 /**
  * Mirrors the current top-level music fields back into the active version entry
- * and updates its `updatedAtMs` timestamp.
+ * and updates its `updatedAtMs` timestamp using structural sharing.
  */
 export function syncActiveVersion(project: Project, nowMs: number = Date.now()): NormalizedProject {
   const normalized = ensureProjectVersions(project, nowMs)
-  const currentData = extractVersionData(normalized)
+  const currentData = pickVersionData(normalized)
   const nextVersions = normalized.versions.map((version) =>
     version.id === normalized.activeVersionId
       ? {
@@ -109,10 +129,12 @@ export function syncActiveVersion(project: Project, nowMs: number = Date.now()):
 }
 
 export function getActiveVersion(project: Project): ProjectVersion {
+  const rawVersions = project.versions
+  if (rawVersions && rawVersions.length > 0) {
+    return rawVersions.find((v) => v.id === project.activeVersionId) ?? rawVersions[0]
+  }
   const normalized = ensureProjectVersions(project)
-  return (
-    normalized.versions.find((v) => v.id === normalized.activeVersionId) ?? normalized.versions[0]
-  )
+  return normalized.versions[0]
 }
 
 /**

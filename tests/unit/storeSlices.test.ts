@@ -541,6 +541,61 @@ describe('Store Slices: projectSlice', () => {
     expect(store.getState().project.versions).toHaveLength(1)
     expect(store.getState().project.activeVersionId).toBe(initialVersionId)
   })
+
+  it('preserves mergedSounds reference across note and transport edits and recalculates when sound dependencies change', async () => {
+    const platform = new MemoryPlatformAdapter(
+      [],
+      [
+        createSampleSoundPack('default-sounds', 'soft-sine'),
+        createSampleSoundPack('extra', 'warm-pad')
+      ]
+    )
+    const store = createProjectStore({
+      platform,
+      codecs: createDefaultCodecRegistry()
+    })
+    await store.getState().initialize()
+
+    const initialMergedSounds = store.getState().mergedSounds
+    const trackId = store.getState().project.tracks[0].id
+
+    // Note edits, BPM changes, volume changes, and Undo/Redo keep mergedSounds stable
+    const added = store.getState().addNote(trackId, {
+      pitch: 64,
+      startTick: 0,
+      durationTick: 480,
+      velocity: 0.8
+    })
+    expect(store.getState().mergedSounds).toBe(initialMergedSounds)
+
+    store.getState().setBpm(140)
+    expect(store.getState().mergedSounds).toBe(initialMergedSounds)
+
+    store.getState().updateTrack(trackId, { volume: 0.5 })
+    expect(store.getState().mergedSounds).toBe(initialMergedSounds)
+
+    store.getState().undo()
+    expect(store.getState().mergedSounds).toBe(initialMergedSounds)
+
+    store.getState().deleteNote(trackId, added.id)
+    expect(store.getState().mergedSounds).toBe(initialMergedSounds)
+
+    // Toggling a sound pack recalculates mergedSounds
+    store.getState().toggleProjectSoundPack('extra')
+    const afterPackToggle = store.getState().mergedSounds
+    expect(afterPackToggle).not.toBe(initialMergedSounds)
+    expect(afterPackToggle.activeSoundPackIds).toContain('extra')
+
+    // Assigning an instrument from an uninstalled pack recalculates missingSoundPacks
+    store.getState().updateTrack(trackId, { instrumentId: 'uninstalled-pack:lead' })
+    const afterMissingInst = store.getState().mergedSounds
+    expect(afterMissingInst).not.toBe(afterPackToggle)
+    expect(afterMissingInst.missingSoundPacks.map((p) => p.id)).toContain('uninstalled-pack')
+
+    // Undoing that instrument change restores missingSoundPacks
+    store.getState().undo()
+    expect(store.getState().mergedSounds.missingSoundPacks).toEqual([])
+  })
 })
 
 describe('Store Slices: workspaceSlice error handling & fallbacks', () => {

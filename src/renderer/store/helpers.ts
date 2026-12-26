@@ -40,13 +40,42 @@ export function sanitizeFileName(rawTitle: string): string {
   return (rawTitle.trim() || 'untitled').replace(/[\\/:*?"<>|]/g, '_')
 }
 
+export function haveProjectSoundDepsChanged(prev: Project, next: Project): boolean {
+  if (prev.soundPacks !== next.soundPacks) {
+    const prevRefs = prev.soundPacks ?? []
+    const nextRefs = next.soundPacks ?? []
+    if (prevRefs.length !== nextRefs.length) return true
+    for (let i = 0; i < prevRefs.length; i++) {
+      if (
+        prevRefs[i].id !== nextRefs[i].id ||
+        prevRefs[i].name !== nextRefs[i].name ||
+        prevRefs[i].version !== nextRefs[i].version
+      ) {
+        return true
+      }
+    }
+  }
+
+  if (prev.tracks !== next.tracks) {
+    if (prev.tracks.length !== next.tracks.length) return true
+    for (let i = 0; i < prev.tracks.length; i++) {
+      if (prev.tracks[i].instrumentId !== next.tracks[i].instrumentId) {
+        return true
+      }
+    }
+  }
+
+  return false
+}
+
 export function buildProjectSoundPatch(
   project: Project,
-  availableSoundPacks: readonly SoundPack[]
+  availableSoundPacks: readonly SoundPack[],
+  prevProject?: Project
 ): Partial<Pick<ProjectStoreState, 'mergedSounds'>> {
-  return availableSoundPacks.length > 0
-    ? { mergedSounds: resolveProjectSounds(project, availableSoundPacks) }
-    : {}
+  if (availableSoundPacks.length === 0) return {}
+  if (prevProject && !haveProjectSoundDepsChanged(prevProject, project)) return {}
+  return { mergedSounds: resolveProjectSounds(project, availableSoundPacks) }
 }
 
 export type LoadedProjectState = Pick<
@@ -143,7 +172,7 @@ export function createSliceRuntime(
       history: nextHistory,
       project: nextProject,
       isDirty: true,
-      ...buildProjectSoundPatch(nextProject, state.availableSoundPacks)
+      ...buildProjectSoundPatch(nextProject, state.availableSoundPacks, state.project)
     })
     notifyProjectChanged()
   }
