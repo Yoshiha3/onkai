@@ -73,19 +73,40 @@ export function resolveMonitorTheme(
   return { ...base, isDark, accent, chromaAccent, waveAccent, panelRadius }
 }
 
+const MAX_TRUNCATE_CACHE_ENTRIES = 128
+const truncateCacheByCtx = new WeakMap<CanvasRenderingContext2D, Map<string, string>>()
+
 export function truncateText(
   ctx: CanvasRenderingContext2D,
   text: string,
   maxWidth: number
 ): string {
   if (maxWidth <= 0) return ''
-  if (ctx.measureText(text).width <= maxWidth) return text
-  const ellipsis = '…'
-  let end = text.length
-  while (end > 1 && ctx.measureText(text.slice(0, end) + ellipsis).width > maxWidth) {
-    end--
+  const quantizedWidth = Math.floor(maxWidth)
+  let cache = truncateCacheByCtx.get(ctx)
+  if (!cache) {
+    cache = new Map<string, string>()
+    truncateCacheByCtx.set(ctx, cache)
   }
-  return text.slice(0, Math.max(1, end)) + ellipsis
+  const key = `${ctx.font}|${quantizedWidth}|${text}`
+  const cached = cache.get(key)
+  if (cached !== undefined) return cached
+
+  let result = text
+  if (ctx.measureText(text).width > maxWidth) {
+    const ellipsis = '…'
+    let end = text.length
+    while (end > 1 && ctx.measureText(text.slice(0, end) + ellipsis).width > maxWidth) {
+      end--
+    }
+    result = text.slice(0, Math.max(1, end)) + ellipsis
+  }
+
+  if (cache.size >= MAX_TRUNCATE_CACHE_ENTRIES) {
+    cache.clear()
+  }
+  cache.set(key, result)
+  return result
 }
 
 export function beginMonitorPanel(

@@ -1,6 +1,6 @@
 import { getAudibleTrackIds } from '@core/musicMath'
 import { getTrackTypeSpec } from '@core/trackTypes'
-import { PPQN, type Project, type Track, type VisualizerPreset } from '@core/types'
+import { PPQN, type Note, type Project, type Track, type VisualizerPreset } from '@core/types'
 import {
   renderOscilloscopePanel,
   renderSpectrumPanel,
@@ -14,12 +14,37 @@ import {
   renderTimelinePanel
 } from './studioMonitor/timelineAndRhythmPanels'
 import {
+  buildKeyboardLayout,
+  computeKeyboardRange,
   computeSpectrumBands,
   computeStudioMonitorLayout,
   isNoteActiveAtTick,
-  SPECTRUM_BANDS
+  SPECTRUM_BANDS,
+  type KeyboardLayout
 } from './studioMonitorGeometry'
 import type { VisualizerFrameState, VisualizerRenderer } from './types'
+
+interface TrackSignatureEntry {
+  id: string
+  type: Track['type']
+  audible: boolean
+  notes: readonly Note[]
+  noteCount: number
+}
+
+interface CachedKeyboardRange {
+  signature: readonly TrackSignatureEntry[]
+  minPitch: number
+  maxPitch: number
+}
+
+interface CachedKeyboardLayout {
+  minPitch: number
+  maxPitch: number
+  x: number
+  width: number
+  layout: KeyboardLayout
+}
 
 function getAudibleDrumTracks(project: Project, audibleIds: ReadonlySet<string>): Track[] {
   return project.tracks.filter(
@@ -28,6 +53,41 @@ function getAudibleDrumTracks(project: Project, audibleIds: ReadonlySet<string>)
       getTrackTypeSpec(track.type).usesDrumLanes &&
       track.notes.length > 0
   )
+}
+
+function matchesTrackSignature(
+  tracks: readonly Track[],
+  audibleIds: ReadonlySet<string>,
+  signature: readonly TrackSignatureEntry[]
+): boolean {
+  if (tracks.length !== signature.length) return false
+  for (let i = 0; i < tracks.length; i++) {
+    const track = tracks[i]
+    const entry = signature[i]
+    if (
+      track.id !== entry.id ||
+      track.type !== entry.type ||
+      audibleIds.has(track.id) !== entry.audible ||
+      track.notes !== entry.notes ||
+      track.notes.length !== entry.noteCount
+    ) {
+      return false
+    }
+  }
+  return true
+}
+
+function buildTrackSignature(
+  tracks: readonly Track[],
+  audibleIds: ReadonlySet<string>
+): TrackSignatureEntry[] {
+  return tracks.map((track) => ({
+    id: track.id,
+    type: track.type,
+    audible: audibleIds.has(track.id),
+    notes: track.notes,
+    noteCount: track.notes.length
+  }))
 }
 
 /**
@@ -44,12 +104,64 @@ export class StudioMonitorRenderer implements VisualizerRenderer {
   private drumLaneGlow = new Map<number, number>()
   private chromaEnergy: number[] = Array(12).fill(0)
   private chromaColors: (string | null)[] = Array(12).fill(null)
+  private keyboardRangeCache: CachedKeyboardRange | null = null
+  private keyboardLayoutCache: CachedKeyboardLayout | null = null
+
+  private resolveKeyboardRange(
+    project: Project,
+    audibleIds: ReadonlySet<string>
+  ): { minPitch: number; maxPitch: number } {
+    if (
+      this.keyboardRangeCache &&
+      matchesTrackSignature(project.tracks, audibleIds, this.keyboardRangeCache.signature)
+    ) {
+      return {
+        minPitch: this.keyboardRangeCache.minPitch,
+        maxPitch: this.keyboardRangeCache.maxPitch
+      }
+    }
+    const range = computeKeyboardRange(project, audibleIds)
+    this.keyboardRangeCache = {
+      signature: buildTrackSignature(project.tracks, audibleIds),
+      minPitch: range.minPitch,
+      maxPitch: range.maxPitch
+    }
+    return range
+  }
+
+  private resolveKeyboardLayout(
+    project: Project,
+    audibleIds: ReadonlySet<string>,
+    x: number,
+    width: number
+  ): KeyboardLayout {
+    const { minPitch, maxPitch } = this.resolveKeyboardRange(project, audibleIds)
+    const cached = this.keyboardLayoutCache
+    if (
+      cached &&
+      cached.minPitch === minPitch &&
+      cached.maxPitch === maxPitch &&
+      cached.x === x &&
+      cached.width === width
+    ) {
+      return cached.layout
+    }
+    const layout = buildKeyboardLayout(minPitch, maxPitch, x, width)
+    this.keyboardLayoutCache = { minPitch, maxPitch, x, width, layout }
+    return layout
+  }
 
   private updateDynamicState(
     frame: VisualizerFrameState,
     audibleIds: ReadonlySet<string>,
-    drumTracks: readonly Track[]
-  ): { rms: number; liveChromaPcs: Set<number> } {
+    drumTracks: readonly Track[],
+    fallbackAccent: string
+  ): {
+    rms: number
+    liveChromaPcs: Set<number>
+    activeKeyColors: Map<number, string>
+    activeSynthCount: number
+  } {
     const dtSec =
       this.lastNowMs > 0
         ? Math.max(0.001, Math.min(0.1, (frame.nowMs - this.lastNowMs) / 1000))
@@ -74,17 +186,20 @@ export class StudioMonitorRenderer implements VisualizerRenderer {
       }
     }
 
-    // Update per-track activity meters and per-pitch-class chroma energy in a single pass
+    // Update per-track activity meters, live keyboard keys, and chroma energy in a single pass
     const trackDecay = Math.exp(-dtSec * 7.5)
     const chromaDecay = Math.exp(-dtSec * 4.2)
     const activeTrackIds = new Set<string>()
     const liveChromaPcs = new Set<number>()
+    const activeKeyColors = new Map<number, string>()
+    let activeSynthCount = 0
 
     for (const track of frame.project.tracks) {
       activeTrackIds.add(track.id)
       const isAudible = audibleIds.has(track.id)
       const isDrum = getTrackTypeSpec(track.type).usesDrumLanes
       const color = frame.trackColors[track.colorIndex % frame.trackColors.length] ?? null
+      const keyColor = color ?? fallbackAccent
       let targetLevel = 0
 
       if (isAudible) {
@@ -96,6 +211,8 @@ export class StudioMonitorRenderer implements VisualizerRenderer {
             targetLevel = Math.max(targetLevel, note.velocity * track.volume * env)
           }
           if (!isDrum) {
+            activeKeyColors.set(note.pitch, keyColor)
+            activeSynthCount++
             const pc = ((note.pitch % 12) + 12) % 12
             liveChromaPcs.add(pc)
             this.chromaEnergy[pc] = Math.max(this.chromaEnergy[pc], 0.55 + note.velocity * 0.45)
@@ -154,7 +271,7 @@ export class StudioMonitorRenderer implements VisualizerRenderer {
       sumSq += v * v
     }
     const rms = wf.length > 0 ? Math.min(1, Math.sqrt(sumSq / wf.length) * 2.2) : 0
-    return { rms, liveChromaPcs }
+    return { rms, liveChromaPcs, activeKeyColors, activeSynthCount }
   }
 
   render(
@@ -167,12 +284,22 @@ export class StudioMonitorRenderer implements VisualizerRenderer {
     const audibleIds = getAudibleTrackIds(project.tracks)
     const drumTracks = getAudibleDrumTracks(project, audibleIds)
     const layout = computeStudioMonitorLayout(width, height, drumTracks.length > 0)
-    const { rms, liveChromaPcs } = this.updateDynamicState(frame, audibleIds, drumTracks)
+    const { rms, liveChromaPcs, activeKeyColors, activeSynthCount } = this.updateDynamicState(
+      frame,
+      audibleIds,
+      drumTracks,
+      theme.accent
+    )
 
     ctx.fillStyle = preset.background
     ctx.fillRect(0, 0, width, height)
 
-    renderFallingNoteFlowPanel(ctx, layout.noteFlow, frame, preset, theme, audibleIds)
+    renderFallingNoteFlowPanel(ctx, layout.noteFlow, frame, preset, theme, audibleIds, {
+      activeKeyColors,
+      activeSynthCount,
+      getKeyboardLayout: (innerX, innerW) =>
+        this.resolveKeyboardLayout(project, audibleIds, innerX, innerW)
+    })
     renderTimelinePanel(ctx, layout.timeline, frame, theme)
     if (layout.rhythm) {
       renderRhythmPanel(ctx, layout.rhythm, frame, theme, drumTracks, this.drumLaneGlow)

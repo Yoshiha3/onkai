@@ -5,10 +5,48 @@ import {
   buildKeyboardLayout,
   computeKeyboardRange,
   isNoteActiveAtTick,
+  type KeyboardLayout,
   type PanelRect
 } from '../studioMonitorGeometry'
 import type { VisualizerFrameState } from '../types'
 import { beginMonitorPanel, type ResolvedMonitorTheme } from './theme'
+
+export interface NoteFlowPrecomputedState {
+  readonly activeKeyColors: ReadonlyMap<number, string>
+  readonly activeSynthCount: number
+  readonly getKeyboardLayout?: (innerX: number, innerW: number) => KeyboardLayout
+}
+
+interface PendingFallingNote {
+  barX: number
+  clippedTop: number
+  barW: number
+  h: number
+  color: string
+  isActive: boolean
+}
+
+function drawFallingNoteBar(
+  ctx: CanvasRenderingContext2D,
+  barX: number,
+  clippedTop: number,
+  barW: number,
+  h: number,
+  color: string,
+  isActive: boolean,
+  noteOpacity: number,
+  surfaceColor: string
+): void {
+  ctx.fillStyle = color
+  ctx.globalAlpha = isActive ? 1.0 : noteOpacity * 0.78
+  drawRoundedRect(ctx, barX, clippedTop, barW, h, Math.min(4, barW / 2))
+  ctx.fill()
+
+  ctx.strokeStyle = surfaceColor
+  ctx.globalAlpha = isActive ? 0.55 : 0.25
+  ctx.lineWidth = 1
+  ctx.stroke()
+}
 
 /**
  * Top-down falling notes aligned with a live-highlighted piano keyboard at the bottom.
@@ -19,24 +57,34 @@ export function renderFallingNoteFlowPanel(
   frame: VisualizerFrameState,
   preset: VisualizerPreset,
   theme: ResolvedMonitorTheme,
-  audibleIds: ReadonlySet<string>
+  audibleIds: ReadonlySet<string>,
+  precomputed?: NoteFlowPrecomputedState
 ): void {
   const { project, currentTick, trackColors } = frame
   const totalTicks = Math.max(TICKS_PER_BAR, project.bars * TICKS_PER_BAR)
 
-  // Collect currently sounding synth notes by pitch so the bottom keyboard lights up per-key
-  const activeKeyColors = new Map<number, string>()
-  let activeSynthCount = 0
-  for (const track of project.tracks) {
-    if (!audibleIds.has(track.id)) continue
-    if (getTrackTypeSpec(track.type).usesDrumLanes) continue
-    const color = trackColors[track.colorIndex % trackColors.length] ?? theme.accent
-    for (const note of track.notes) {
-      if (isNoteActiveAtTick(note, currentTick)) {
-        activeKeyColors.set(note.pitch, color)
-        activeSynthCount++
+  // Use precomputed active synth key map when supplied by StudioMonitorRenderer
+  let activeKeyColors: ReadonlyMap<number, string>
+  let activeSynthCount: number
+  if (precomputed) {
+    activeKeyColors = precomputed.activeKeyColors
+    activeSynthCount = precomputed.activeSynthCount
+  } else {
+    const collected = new Map<number, string>()
+    let count = 0
+    for (const track of project.tracks) {
+      if (!audibleIds.has(track.id)) continue
+      if (getTrackTypeSpec(track.type).usesDrumLanes) continue
+      const color = trackColors[track.colorIndex % trackColors.length] ?? theme.accent
+      for (const note of track.notes) {
+        if (isNoteActiveAtTick(note, currentTick)) {
+          collected.set(note.pitch, color)
+          count++
+        }
       }
     }
+    activeKeyColors = collected
+    activeSynthCount = count
   }
 
   const inner = beginMonitorPanel(ctx, rect, theme, 'NOTE FLOW', {
@@ -44,8 +92,12 @@ export function renderFallingNoteFlowPanel(
     highlight: activeSynthCount > 0 && frame.isPlaying
   })
 
-  const { minPitch, maxPitch } = computeKeyboardRange(project, audibleIds)
-  const layout = buildKeyboardLayout(minPitch, maxPitch, inner.x, inner.w)
+  const layout = precomputed?.getKeyboardLayout
+    ? precomputed.getKeyboardLayout(inner.x, inner.w)
+    : (() => {
+        const { minPitch, maxPitch } = computeKeyboardRange(project, audibleIds)
+        return buildKeyboardLayout(minPitch, maxPitch, inner.x, inner.w)
+      })()
 
   const keyboardH = Math.max(36, Math.min(54, Math.floor(inner.h * 0.23)))
   const fallTop = inner.y
@@ -111,46 +163,64 @@ export function renderFallingNoteFlowPanel(
   }
   ctx.globalAlpha = 1
 
-  // 3. Falling synth notes (render white-key notes first, black-key notes on top)
+  // 3. Falling synth notes (single pass: draw white-key notes immediately, defer visible black-key notes on top)
   const loopOffsets = project.loopEnabled ? [0, totalTicks] : [0]
-  for (const passBlack of [false, true]) {
-    for (const track of project.tracks) {
-      if (!audibleIds.has(track.id)) continue
-      if (getTrackTypeSpec(track.type).usesDrumLanes) continue
-      const color = trackColors[track.colorIndex % trackColors.length] ?? theme.accent
+  const deferredBlackNotes: PendingFallingNote[] = []
+  for (const track of project.tracks) {
+    if (!audibleIds.has(track.id)) continue
+    if (getTrackTypeSpec(track.type).usesDrumLanes) continue
+    const color = trackColors[track.colorIndex % trackColors.length] ?? theme.accent
 
-      for (const offset of loopOffsets) {
-        for (const note of track.notes) {
-          const slot = layout.slots.get(note.pitch)
-          if (!slot || slot.isBlack !== passBlack) continue
+    for (const offset of loopOffsets) {
+      for (const note of track.notes) {
+        const nStart = note.startTick + offset
+        const nEnd = nStart + note.durationTick
+        if (nEnd < startVisibleTick || nStart > endVisibleTick) continue
 
-          const nStart = note.startTick + offset
-          const nEnd = nStart + note.durationTick
-          if (nEnd < startVisibleTick || nStart > endVisibleTick) continue
+        const slot = layout.slots.get(note.pitch)
+        if (!slot) continue
 
-          const yBottom = hitLineY - (nStart - currentTick) * pxPerTick
-          const yTop = hitLineY - (nEnd - currentTick) * pxPerTick
-          const clippedBottom = Math.min(hitLineY, yBottom)
-          const clippedTop = Math.max(fallTop - 4, yTop)
-          const h = Math.max(4, clippedBottom - clippedTop)
-          const isActive = nStart <= currentTick && nEnd > currentTick
+        const yBottom = hitLineY - (nStart - currentTick) * pxPerTick
+        const yTop = hitLineY - (nEnd - currentTick) * pxPerTick
+        const clippedBottom = Math.min(hitLineY, yBottom)
+        const clippedTop = Math.max(fallTop - 4, yTop)
+        const h = Math.max(4, clippedBottom - clippedTop)
+        const isActive = nStart <= currentTick && nEnd > currentTick
 
-          const inset = slot.isBlack ? 0.5 : 1.2
-          const barX = slot.x + inset
-          const barW = Math.max(3, slot.w - inset * 2)
+        const inset = slot.isBlack ? 0.5 : 1.2
+        const barX = slot.x + inset
+        const barW = Math.max(3, slot.w - inset * 2)
 
-          ctx.fillStyle = color
-          ctx.globalAlpha = isActive ? 1.0 : preset.noteOpacity * 0.78
-          drawRoundedRect(ctx, barX, clippedTop, barW, h, Math.min(4, barW / 2))
-          ctx.fill()
-
-          ctx.strokeStyle = theme.surface
-          ctx.globalAlpha = isActive ? 0.55 : 0.25
-          ctx.lineWidth = 1
-          ctx.stroke()
+        if (slot.isBlack) {
+          deferredBlackNotes.push({ barX, clippedTop, barW, h, color, isActive })
+        } else {
+          drawFallingNoteBar(
+            ctx,
+            barX,
+            clippedTop,
+            barW,
+            h,
+            color,
+            isActive,
+            preset.noteOpacity,
+            theme.surface
+          )
         }
       }
     }
+  }
+  for (const item of deferredBlackNotes) {
+    drawFallingNoteBar(
+      ctx,
+      item.barX,
+      item.clippedTop,
+      item.barW,
+      item.h,
+      item.color,
+      item.isActive,
+      preset.noteOpacity,
+      theme.surface
+    )
   }
   ctx.globalAlpha = 1
   ctx.restore()

@@ -1,5 +1,5 @@
 import { TRACK_TYPE_SPECS } from '@core/trackTypes'
-import { DRUM_LANES } from '@core/types'
+import { DRUM_LANES, type Note } from '@core/types'
 
 /**
  * Traces a rounded rectangle path on a 2D canvas context.
@@ -20,6 +20,21 @@ export function drawRoundedRect(
   ctx.arcTo(x, y + h, x, y, radius)
   ctx.arcTo(x, y, x + w, y, radius)
   ctx.closePath()
+}
+
+/**
+ * Computes the minimum drum lane count needed to display all notes on a drum track
+ * without allocating intermediate arrays or risking Math.max spread stack limits.
+ */
+export function computeDrumLaneCount(notes: readonly Pick<Note, 'pitch'>[]): number {
+  let maxCount: number = DRUM_LANES.length
+  for (let i = 0; i < notes.length; i++) {
+    const candidate = notes[i].pitch + 1
+    if (candidate > maxCount) {
+      maxCount = candidate
+    }
+  }
+  return maxCount
 }
 
 /**

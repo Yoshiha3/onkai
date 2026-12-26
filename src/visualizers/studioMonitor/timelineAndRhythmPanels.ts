@@ -150,11 +150,23 @@ export function renderRhythmPanel(
   const barProgress = Math.max(0, Math.min(1, (frame.currentTick - barStart) / TICKS_PER_BAR))
 
   const laneColorMap = new Map<number, string>()
+  const notesByLane = new Map<
+    number,
+    Array<{ startTick: number; velocity: number; color: string }>
+  >()
   for (const track of drumTracks) {
     const color = frame.trackColors[track.colorIndex % frame.trackColors.length] ?? theme.accent
     for (const note of track.notes) {
       if (!laneColorMap.has(note.pitch)) {
         laneColorMap.set(note.pitch, color)
+      }
+      if (note.startTick >= barStart && note.startTick < barEnd) {
+        let bucket = notesByLane.get(note.pitch)
+        if (!bucket) {
+          bucket = []
+          notesByLane.set(note.pitch, bucket)
+        }
+        bucket.push({ startTick: note.startTick, velocity: note.velocity, color })
       }
     }
   }
@@ -221,30 +233,27 @@ export function renderRhythmPanel(
     ctx.stroke()
     ctx.globalAlpha = 1
 
-    for (const track of drumTracks) {
-      const tColor = frame.trackColors[track.colorIndex % frame.trackColors.length] ?? laneColor
-      for (const note of track.notes) {
-        if (note.pitch !== lanePitch) continue
-        if (note.startTick < barStart || note.startTick >= barEnd) continue
-
-        const ratio = (note.startTick - barStart) / TICKS_PER_BAR
+    const laneNotes = notesByLane.get(lanePitch)
+    if (laneNotes) {
+      for (const item of laneNotes) {
+        const ratio = (item.startTick - barStart) / TICKS_PER_BAR
         const nx = trackX + ratio * trackW
-        const delta = frame.currentTick - note.startTick
+        const delta = frame.currentTick - item.startTick
         const isHitting = frame.isPlaying && delta >= 0 && delta <= PPQN * 0.3
-        const passed = frame.currentTick >= note.startTick
-        const dotR = isHitting ? 4.8 : 2.8 + note.velocity * 1.1
+        const passed = frame.currentTick >= item.startTick
+        const dotR = isHitting ? 4.8 : 2.8 + item.velocity * 1.1
 
         if (isHitting) {
           ctx.beginPath()
           ctx.arc(nx, cy, dotR + 3.5, 0, Math.PI * 2)
-          ctx.fillStyle = tColor
+          ctx.fillStyle = item.color
           ctx.globalAlpha = 0.28
           ctx.fill()
         }
 
         ctx.beginPath()
         ctx.arc(nx, cy, dotR, 0, Math.PI * 2)
-        ctx.fillStyle = tColor
+        ctx.fillStyle = item.color
         ctx.globalAlpha = isHitting ? 1 : passed ? 0.85 : 0.42
         ctx.fill()
       }
